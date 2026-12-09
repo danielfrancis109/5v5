@@ -1,0 +1,10 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+# local test output
+node_modules/
+screenshots/
+*.log

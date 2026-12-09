@@ -1,1 +1,109 @@
-# 5v5
+# Ascent Arena
+
+A mobile-first MOBA that runs in the browser: 25 heroes, a 4-lane map, 5v5 against AI, and no install or build step.
+
+Every hero starts equally slow and weak (move speed 25, 0.55 attacks per second). Experience grows speed, attack speed, power, shield and health along a gentle curve, and gold buys items that can be upgraded 3 to 5 times.
+
+## Run it
+
+Open `index.html` in a browser. That's all: there is no build step and no dependencies.
+
+If your browser blocks scripts on `file://` pages, serve the folder instead:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+Turn a phone sideways for the best view.
+
+## Controls
+
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Move | Drag on the left half of the screen | WASD or arrow keys |
+| Attack | Hold Attack (standing still auto-attacks) | Space |
+| Skills | Tap to auto-target, drag to aim, hold to read what it does | 1, 2, 3 |
+| Battle spell | Spell button | F |
+| Ward | Ward button | V |
+| Active item | Item button | G |
+| Recall to base | Home | B |
+| Shop | Shop | P |
+| Look around the map | Tap and drag the minimap | |
+| Ping | Hold on the minimap | |
+
+## Features
+
+- **Heroes:** 25 heroes in 6 roles (Tank, Fighter, Assassin, Mage, Marksman, Support). Each hero has:
+  - its own basic-attack style;
+  - a finisher that fires every 3rd to 5th hit;
+  - a passive;
+  - 3 skills with ranks: taunts, knock-ups, transformations, attack-speed frenzies, untargetable strikes, summons, clones, traps, walls, arenas, channelled barrages, map-wide ultimates, silences and guardian saves.
+- **Map:**
+  - 4 lanes with 2 towers each plus a core per team;
+  - a jungle with 12 camps, the Red and Blue buffs, and the Drake and Titan bosses;
+  - river runes, supply crates every 45 seconds, bushes, tree walls, fog of war and day/night;
+  - Summer and Winter themes.
+- **Economy:** 24 items, most of them built from cheaper parts. Items have 3 to 5 upgrade tiers, 4 have active abilities, and you can save a build per hero.
+- **Modes:**
+  - Classic 5v5 with a ban and pick draft;
+  - 1v1 Duel, 3v3 Brawl and Custom matches;
+  - a tutorial;
+  - 3 mini games: Skillshot Dodge, Last Hit Master and Jungle Rush.
+- **AI:** Easy, Normal and Hard difficulty. AI heroes:
+  - group up for objectives and defend towers;
+  - roam to help other lanes;
+  - dodge skillshots and open fights with crowd control;
+  - answer quick-chat pings.
+- **Progression:** account level, coins, hero mastery, match history, and optional hero unlocks (all heroes are free by default).
+- **Interface:**
+  - kill feed, scoreboard and death recap;
+  - objective timers, off-screen enemy arrows and segmented health bars;
+  - a button layout editor;
+  - Full, Minimal and Clean interface modes;
+  - synthesized sound and music;
+  - colour-blind team colours.
+
+## Project structure
+
+Plain JavaScript, loaded in order by `index.html`. Each later file wraps or extends the engine through its global functions and the `HOOK` extension points.
+
+| File | What it holds |
+| --- | --- |
+| `index.html` | Every screen's markup and style |
+| `js/data.js` | Roles, the 25 heroes, items, monsters, map layout (lanes, camps, rocks, bushes, crates) |
+| `js/art.js` | Hero portraits (SVG) and in-battle hero figures (canvas), lobby art |
+| `js/env.js` | Environment kit: ground patterns, props, zones, tree walls, map painter |
+| `js/engine.js` | Simulation, movement, combat, AI, rendering, minimap |
+| `js/systems.js` | Settings, sound, match stats, bounties, targeting, health bars, ambient effects |
+| `js/combat.js` | Skill ranks, drag-to-aim, passives, battle spells, armour and magic resist, balance values |
+| `js/map.js` | Fog of war, day/night, wards, siege beast, match modes |
+| `js/items_ai.js` | Recipes, active items, saved builds, shop helpers, AI difficulty and teamwork, pings |
+| `js/kits.js` | Signature specials (taunt, transform, summons, walls and the rest) |
+| `js/ui.js` | Menus, hero gallery, draft, shop, battle HUD, mini games, main loop |
+| `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
+| `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
+| `tools/balance_sim.js` | The duel simulation used to tune hero damage and health |
+
+## Common changes
+
+- **Add a hero:**
+  1. Add a `hero(...)` line in `js/data.js`: key, name, role, colours, look, attack style, and 3 skills. Each skill is `[name, type, cooldown, range, params]`.
+  2. Add a finisher in the `FIN` table in `data.js`.
+  3. Add a passive in `PASS` in `combat.js`.
+  4. Optionally, add a look in `LOOKX` in `art.js`.
+- **Add painted art:**
+  - For a hero, set `HEROES[key].sprite = {img, frames:{idle:[...], walk:[...], attack:[...], cast:[...]}, fw, fh}`. The game uses it in place of the code-drawn figure.
+  - For the ground, set `ENV.images[name]` to a seamless tile image. It replaces the pattern of the same name.
+- **Rebalance:** run `tools/balance_sim.js` in the browser console on a loaded game page to get duel win rates. Then adjust the `BAL` table in `combat.js`.
+- **Tune speed:** `BASE_SPD` in `data.js` sets the starting speed of both heroes and minions.
+
+## Roadmap
+
+- **Online multiplayer:** this needs a game server that keeps every player in sync, for example Colyseus, Nakama or Photon, plus accounts and matchmaking. The hero, item and balance data carries over.
+- **Art:** painted hero sprite sheets and environment tiles to replace the code-drawn placeholders.
+- **Match length:** with the slow starting speed, AI-only test matches ran past 30 minutes. Late-game tower damage or faster minions would shorten them.
+
+## License
+
+No license has been chosen yet, so all rights are reserved by default. Add a `LICENSE` file before sharing or accepting contributions.

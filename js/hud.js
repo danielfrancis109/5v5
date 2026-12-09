@@ -1,0 +1,65 @@
+const HUDPARTS=[['stats','stats bar'],['level','level and XP'],['items','item bar, quick-buy and buffs'],['timers','objective timers'],['minimap','minimap'],['feed','kill feed'],['chat','chat button and messages'],['extra','extra buttons (Minion, Tower, Ward, item)']];
+// ===== Ascent Arena — battle HUD extras and settings =====
+{
+const $=id=>document.getElementById(id),esc=uiEsc,clock=uiClock;
+const mini=h=>`<span class="mp" style="--c:${h.col}">${portrait(h.H||h)}</span>`;
+
+// ---------- kill feed (#28) ----------
+UI.feed=(k,v,shut)=>{const el=document.createElement('div');el.className='fe';const side=u=>u.team===G.me.team?'al':'en';
+  const who=u=>u.kind==='hero'?`${mini(u)}<b class="${side(u)}">${esc(u.H.name)}</b>`:`<b class="${u.team===2?'':side(u)}">${u.kind==='tower'?'Tower':u.kind==='minion'?'Minions':u.M?esc(u.M.n):'Fountain'}</b>`;
+  const what=v.kind==='tower'?`<b class="${side(v)}">${v.core?'Core':'Tower'}</b>`:v.kind==='monster'?`<b>${esc(v.M.n)}</b>`:who(v);
+  el.innerHTML=`${who(k)}<i>${v.kind==='hero'?'slew':'destroyed'}</i>${what}${shut?'<em>Shutdown</em>':''}`;if(k===G.me||v===G.me)el.classList.add('me');
+  $('feed').prepend(el);setTimeout(()=>el.classList.add('out'),4200);setTimeout(()=>el.remove(),4800);while($('feed').children.length>3)$('feed').lastChild.remove()};
+
+// ---------- scoreboard (#29) ----------
+function board(){const me=G.me,rows=t=>heroes().filter(h=>h.team===t).map(h=>{statInit(h);return`<tr class="${h===me?'you':''}"><td>${mini(h)} ${esc(h.H.name)}${h===me?' (you)':''}<small>${LANE_N[h.lane]}</small></td><td>${h.lv}</td><td>${h.k}/${h.d}/${h.a}</td><td>${Math.round(h.dmgDealt/100)/10}k</td><td class="its">${h.items.map(i=>`<i style="background:${CATC[i.c]}">${i.n.split(/\s+/).map(w=>w[0]).join('').slice(0,2)}<sup>${i.tier}</sup></i>`).join('')}</td></tr>`}).join('');
+  $('boardBody').innerHTML=[0,1].map(t=>`<h3 class="${t===me.team?'al':'en'}">${t===me.team?'Your team':'Enemy team'} · ${G.kills[t]} kills</h3><table><tr><th>Hero</th><th>Lv</th><th>K/D/A</th><th>Damage</th><th>Items</th></tr>${rows(t)}</table>`).join('')}
+$('scoreChip').onclick=e=>{if(e.target.closest('button'))return;board();$('board').hidden=false};$('boardClose').onclick=()=>$('board').hidden=true;
+
+// ---------- death recap (#30) ----------
+let recapShown=false;
+function recap(){const me=G.me,since=G.T-12,by={};statInit(me);for(const r of me.recv)if(r.T>since&&r.amt>0){by[r.n]=by[r.n]||{n:r.n,hero:r.hero,amt:0};by[r.n].amt+=r.amt}
+  const list=Object.values(by).sort((a,b)=>b.amt-a.amt).slice(0,4),tot=list.reduce((s,x)=>s+x.amt,0)||1,k=list[0];
+  $('recap').innerHTML=`<h3>Slain${k?' by '+esc(k.n):''}</h3>${list.map(x=>`<div class="rr"><span>${x.hero?mini({H:HEROES[x.hero],col:HEROES[x.hero].c1}):''}${esc(x.n)}</span><div><i style="width:${x.amt/tot*100}%"></i></div><b>${Math.round(x.amt)}</b></div>`).join('')}<small>Damage taken in the last 12 seconds</small>`;$('recap').hidden=false}
+
+// ---------- objective timers (#34) ----------
+function timers(){const t=[];for(const c of G.camps)if(MON[c.k].boss)t.push([MON[c.k].n.split(' ').pop(),c.alive?'Up':clock(c.timer),c.alive]);
+  for(const r of G.runes)t.push(['Rune',r.alive?'Up':clock(r.timer),r.alive]);if(G.mode==='classic')t.push(['Crates',clock(G.crateT),false]);
+  $('timers').innerHTML=t.map(([n,v,up])=>`<span class="${up?'up':''}">${n}<b>${v}</b></span>`).join('')}
+
+// ---------- hide parts of the screen: Full / Minimal / Clean, or pick each part in Settings ----------
+const HUDPRESET={full:[],min:['stats','timers','chat','items'],clean:['stats','timers','chat','items','extra','feed','minimap','level']};
+function applyHud(){SET.hide=SET.hide||{};for(const[k]of HUDPARTS)document.body.classList.toggle('h-'+k,!!SET.hide[k]);const m=SET.hudMode||'full';$('eyeB').title='Interface: '+({full:'Full',min:'Minimal',clean:'Clean',custom:'Custom'})[m];$('eyeB').dataset.m=m}
+$('eyeB').onclick=()=>{const order=['full','min','clean'],cur=order.indexOf(SET.hudMode);const m=order[(cur+1)%3];SET.hudMode=m;SET.hide={};for(const k of HUDPRESET[m])SET.hide[k]=true;saveSet();applyHud();
+  UI.flash(({full:'Full interface',min:'Minimal interface: stats, timers, chat and item bar hidden',clean:'Clean interface: only movement, skills and health'})[m])};
+// ---------- per-frame HUD work ----------
+let acc=0;
+HOOK.frame.push(dt=>{document.body.classList.toggle('battle',!!G.running&&$('mgplay').hidden);if(!G.running||!G.me)return;acc+=dt;const me=G.me;
+  if(me.dead&&!recapShown){recapShown=true;recap()}if(!me.dead&&recapShown){recapShown=false;$('recap').hidden=true}
+  if(acc>.25){acc=0;timers();if(!$('board').hidden)board()}});
+
+// ---------- hit-minion / hit-tower buttons (#4) ----------
+for(const[id,m]of[['hitM','minion'],['hitT','tower']]){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();input.mode=m;b.setPointerCapture(e.pointerId)});
+  for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{if(input.mode===m)input.mode=null})}
+
+// ---------- settings (#37, #45, #50) ----------
+const ROWS=[['Camera zoom','zoom','range',.75,1.4,.05],['Interface size','ui','range',.8,1.3,.05],['Sound effects','sfx','range',0,1,.05],['Music','music','range',0,1,.05],
+  ['Floating joystick (off = fixed)','joyFixed','flip'],['Auto-attack when standing still','autoAtk','check'],['High-quality effects','fx','fx'],['Colour-blind team colours (blue / orange)','cb','check'],
+  ['Free play: all heroes unlocked','free','check'],
+  ...HUDPARTS.map(([k,l])=>['Show '+l,k,'show']),['Screen shake','shake','check'],['Show frame rate','fps','check'],['Customize button layout (during a match)','layout','action']];
+function renderSettings(){$('setBody').innerHTML=ROWS.map(([l,k,t,a,b,st])=>{const v=SET[k];if(t==='action')return`<div class="sr ck"><span>${l}</span><button class="back" data-act="${k}">Edit</button></div>`;
+  if(t==='range')return`<label class="sr"><span>${l}<b>${k==='zoom'||k==='ui'?Math.round(v*100)+'%':Math.round(v*100)+'%'}</b></span><input type="range" data-s="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
+  const on=t==='show'?!SET.hide[k]:t==='flip'?!v:t==='fx'?v==='high':!!v;return`<label class="sr ck"><span>${l}</span><input type="checkbox" data-s="${k}" data-t="${t}" ${on?'checked':''}></label>`}).join('')}
+$('setBody').addEventListener('input',e=>{const i=e.target,k=i.dataset.s;if(!k)return;if(i.type==='range')SET[k]=+i.value;else{const t=i.dataset.t;if(t==='show'){SET.hide[k]=!i.checked;SET.hudMode='custom';applyHud()}else SET[k]=t==='flip'?!i.checked:t==='fx'?(i.checked?'high':'low'):i.checked}saveSet();renderSettings();if(k==='free'&&window.renderLobby)renderLobby()});
+let pausedBySet=false;
+function openSettings(){renderSettings();$('settings').hidden=false;if(G.running&&!G.paused){G.paused=true;pausedBySet=true}}
+$('setClose').onclick=()=>{$('settings').hidden=true;if(pausedBySet){G.paused=false;pausedBySet=false}};
+for(const b of document.querySelectorAll('[data-settings]'))b.onclick=openSettings;
+$('setBody').addEventListener('click',e=>{const b=e.target.closest('[data-act=layout]');if(b)window.editLayout()});
+$('setReset').onclick=()=>{Object.assign(SET,SET_DEF);saveSet();renderSettings()};
+
+// ---------- phone polish: fullscreen and rotate prompt (#49) ----------
+for(const b of document.querySelectorAll('[data-fs]'))b.onclick=()=>{try{const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else(d.requestFullscreen||d.webkitRequestFullscreen).call(d).catch?.(()=>UI.flash('Fullscreen is not available here'))}catch(e){UI.flash('Fullscreen is not available here')}};
+$('rotOk').onclick=()=>{document.body.classList.add('rotok')};
+if(!SET.hide){SET.hide={};SET.hudMode='full'}applyHud();applySet();
+}
