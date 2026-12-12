@@ -37,7 +37,7 @@ const myName = () => store.get('name', '') || 'Player';
 function onMsg(m) {
   switch (m.t) {
     case 'joined': NET.code = m.code; NET.pid = m.pid; NET.cat = m.catalog; store.set('pid_' + m.code, m.pid); setRoomUrl(m.code); return;
-    case 'room': NET.room = m; if (!G.net || !G.running) renderOnline(); return;
+    case 'room': NET.room = m; NET.roomAt = performance.now(); if (!G.net || !G.running) renderOnline(); return;
     case 'err': if (m.code === 'noroom') { NET.code = null; NET.room = null; setRoomUrl(null) } NET.err = m.m; if (G.net && G.running) UI.flash(m.m); else renderOnline(); return;
     case 'start': return beginMatch(m);
     case 's': return onSnap(m);
@@ -60,7 +60,8 @@ function renderOnline() {
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
   if (!R || !NET.code) {
     el.innerHTML = `${err}<div class="onCard"><label>Your name<input id="onName" maxlength="16" value="${esc(store.get('name', ''))}" placeholder="Player"></label>
-      <button class="cta" data-on="create">Create a room</button><small>You get a link to send to friends. Empty seats are filled with AI heroes.</small></div>
+      <button class="cta" data-on="quick">Quick match</button><small>Puts you in an open lobby with other players, or starts one. The match starts on a short countdown, and AI heroes fill the empty seats.</small></div>
+      <div class="onCard"><button class="back" data-on="create">Create a lobby</button><small>Your own lobby with a link to send to friends. You choose whether quick match players can join too.</small></div>
       <div class="onCard"><label>Room code<input id="onCode" maxlength="5" autocapitalize="characters" placeholder="ABCDE"></label><button class="back" data-on="join">Join</button></div>`;
     return;
   }
@@ -83,21 +84,28 @@ function renderOnline() {
     <div class="chips"><span class="lab">Spell</span>${C.spells.map(k => chip(me.spell === k, `data-on="spell" data-v="${k}"`, esc(SPELLS[k].n))).join('')}</div>
     <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${portrait(h)}<span class="hn">${esc(h.name)}</span><span class="hr">${h.role}</span></button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
-  const blocked = !ready.length ? 'Join a team to start' : ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
+  const blocked = !ready.length ? 'Join a team to start' : !R.startIn && ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
+  const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdText()}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';
+  const pubRow = R.state !== 'lobby' ? '' : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
+    : `<p class="onMode">${R.pub ? 'Open lobby: players looking for a quick match are placed here.' : 'Friends-only lobby: people join with the link.'}</p>`;
   const foot = R.state === 'match' ? `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`
-    : host ? `<button class="cta" data-on="start" ${blocked ? 'disabled' : ''}>${blocked || 'Start match'}</button>` : `<p class="onMode">${blocked || 'Waiting for the host to start'}</p>`;
+    : host ? `${R.startIn ? '<button class="back" data-on="wait">More time</button>' : ''}<button class="cta" data-on="start" ${blocked ? 'disabled' : ''}>${blocked || (R.startIn ? 'Start now' : 'Start match')}</button>`
+    : `<p class="onMode">${R.startIn ? 'Pick a hero, or one is picked for you at the start.' : blocked || 'Waiting for the host to start'}</p>`;
   el.innerHTML = `${err}<div class="onShare"><div><small>Room</small><b>${esc(R.code)}</b></div><input readonly value="${esc(roomLink())}" aria-label="Room link"><button class="back" data-on="copy">Copy link</button>${navigator.share ? '<button class="back" data-on="share">Share</button>' : ''}${NET.pingMs ? `<small>${NET.pingMs} ms</small>` : ''}</div>
-    ${opts}<div class="onTeams">${team(0)}${team(1)}</div>${watchers.length ? `<p class="onMode">Watching: ${watchers.map(p => esc(p.name)).join(', ')}</p>` : ''}${seated || R.state !== 'lobby' ? '' : '<p class="onMode">Pick a team to play.</p>'}
+    ${pubRow}${cd}${opts}<div class="onTeams">${team(0)}${team(1)}</div>${watchers.length ? `<p class="onMode">Watching: ${watchers.map(p => esc(p.name)).join(', ')}</p>` : ''}${seated || R.state !== 'lobby' ? '' : '<p class="onMode">Pick a team to play.</p>'}
     ${pick}<div class="dfoot onFoot">${seated && R.state === 'lobby' ? `<button class="back" data-on="team" data-v="-1">Watch instead</button>` : ''}${foot}</div>`;
 }
+// the countdown of an open lobby, from the server's last word on it
+function cdText() { const R = NET.room; if (!R || !R.startIn) return ''; const s = Math.max(0, Math.ceil((R.startIn - (performance.now() - NET.roomAt)) / 1000)); return s ? 'Match starts in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '.' : 'Starting…' }
+setInterval(() => { const e = $('onCd'); if (e && !$('online').hidden) e.textContent = cdText() }, 250);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-on]'); if (!b || !b.closest('#online')) return;
   const k = b.dataset.on, v = b.dataset.v, R = NET.room;
-  if (k === 'create' || k === 'join') {
+  if (k === 'create' || k === 'join' || k === 'quick') {
     const n = ($('onName') && $('onName').value.trim()) || store.get('name', ''); store.set('name', n);
     const code = k === 'join' ? ($('onCode').value || '').trim().toUpperCase() : null;
     if (k === 'join' && code.length < 4) { NET.err = 'Type the room code from the link.'; return renderOnline() }
-    NET.err = ''; connect(() => send(k === 'create' ? {t: 'create', name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
+    NET.err = ''; connect(() => send(k !== 'join' ? {t: k, name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
   }
   else if (k === 'team') send({t: 'pick', team: +v});
   else if (k === 'hero') send({t: 'pick', hero: v, lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
@@ -105,6 +113,8 @@ document.addEventListener('click', e => {
   else if (k === 'spell') send({t: 'pick', spell: v});
   else if (k === 'opt') send({t: 'opts', opts: {[b.dataset.k]: v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v}});
   else if (k === 'start') send({t: 'start'});
+  else if (k === 'wait') send({t: 'wait'});
+  else if (k === 'pub') send({t: 'opts', opts: {pub: v === 'true'}});
   else if (k === 'watch') { if (NET.started) enterMatch(); else send({t: 'join', code: NET.code, pid: NET.pid, name: myName()}) }
   else if (k === 'copy') { const i = b.parentNode.querySelector('input'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(roomLink()) : Promise.reject()).then(() => { b.textContent = 'Copied' }, () => { document.execCommand && document.execCommand('copy'); b.textContent = 'Copied' }) }
   else if (k === 'share') navigator.share({title: 'Ascent Arena', text: 'Join my Ascent Arena room', url: roomLink()}).catch(() => {});

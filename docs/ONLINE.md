@@ -4,10 +4,25 @@ Online matches run on a small Node server (`server/`). The server runs the real 
 
 ## How a room works
 
-1. A player opens the game and taps **Play online**, then **Create a room**.
-2. They send the link (`https://your-domain/?room=ABCDE`) to friends. Opening it joins the room.
-3. Each player picks a team (or watches), a hero, a lane and a spell. The host picks the mode, AI difficulty and map.
-4. The host taps **Start match**. Up to 10 players fit in a room; extra people watch.
+A player taps **Play online** and chooses one of two ways in:
+
+- **Quick match** puts them in an open lobby where other players are waiting, the one with the most players first, on the team with fewer people. If no open lobby has a free seat, it starts a new one.
+- **Create a lobby** makes a lobby of their own. The host chooses whether quick match players can join (**Yes**, the default, or **No, friends only**).
+
+Every lobby has a link (`https://your-domain/?room=ABCDE`) and a code to send to friends, open or not.
+
+In a lobby each player picks a team (or watches), a hero, a lane and a spell. The host picks the mode, AI difficulty and map.
+
+An open lobby starts by itself, like other 5v5 games:
+
+- The countdown starts at 45 seconds when the first player arrives, and drops to 5 seconds once every seat is taken.
+- Someone who joins near the end still gets 15 seconds to pick.
+- When it runs out, anyone who hasn't picked gets a free hero, and AI heroes play every empty seat.
+- The host can tap **Start now**, or **More time** for 30 seconds more.
+
+A friends-only lobby waits for the host to tap **Start match**.
+
+Up to 10 players fit in a room. Extra people watch, and a player who drops out is played by the AI until they come back.
 
 ## Run it on your own computer
 
@@ -105,6 +120,7 @@ The service file sets these. Change them there, then run `sudo systemctl restart
 | --- | --- | --- |
 | `PORT` | 8080 | Port the game server listens on |
 | `HOST` | 0.0.0.0 (127.0.0.1 in the service file) | Address it listens on |
+| `QUICK_WAIT_MS` | 45000 | How long an open lobby waits for players before it starts, in milliseconds |
 | `MAX_ROOMS` | 30 | Rooms at once. Each match uses about 3 to 7 ms of CPU per step, so a 1-CPU VPS runs about 5 to 8 busy matches |
 
 ## The iPhone app later
@@ -119,7 +135,7 @@ With that set, the app connects to your VPS even though its pages load from insi
 
 ## Limits for now
 
-- No accounts: a player is remembered per room in the browser, so they can reload or come back to the same hero.
+- No accounts or skill ratings: quick match places players by who is waiting, not by skill. A player is remembered per room in the browser, so they can reload or come back to the same hero.
 - Fog of war is drawn on each player's screen, so the server sends every unit's position. A determined cheater could read hidden positions.
 - Chat is the set quick messages only, so nothing anyone types reaches other players.
 - One server process holds every room in memory. A restart ends the matches being played.
