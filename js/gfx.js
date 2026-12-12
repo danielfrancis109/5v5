@@ -5,7 +5,7 @@
 // drawProj, drawParts, drawFx, heroBar, bar, shakeOff) and adds ground decals, afterimages, lighting and screen effects.
 // Turning off "High-quality effects" in Settings skips glows, lights, cloud shadows and long trails.
 
-const GFX={parts:[],decals:[],after:[],dt:1/60,last:0,hurtT:-9,hurtA:0,seen:new WeakMap()};
+const GFX={parts:[],decals:[],after:[],dt:1/60,last:0,hurtT:-9,hurtA:0,seen:new WeakMap(),hook0:HOOK.update.length};   // hook0: update hooks from here on only animate
 const gHi=()=>SET.fx!=='low';
 const gClamp=v=>v<0?0:v>1?1:v,gLerp=(a,b,t)=>a+(b-a)*t,gEase=t=>1-(1-t)*(1-t)*(1-t);
 // any CSS colour to #rrggbb (cached)
@@ -390,8 +390,10 @@ drawFx=function(f,a){const g=cx,hiq=gHi(),p=1-a;
 shakeOff=function(){const s=G.shk;if(!s)return[0,0];const t=performance.now()/1000;return[(Math.sin(t*67)+Math.sin(t*41.3)*.6)*s*.38,(Math.cos(t*59)+Math.sin(t*33.7)*.6)*s*.38]};
 
 // ---------- per-unit visual state: facing, attack timing, deaths, respawns, level-ups, teleports, afterimages ----------
-{const _ta=tryAttack;tryAttack=function(u,t){const before=u.atkCd;const r=_ta(u,t);if(r&&before<=0&&u.atkCd>0){u._atkT=G.T;if(t){const d=t.x-u.x;if(Math.abs(d)>2)u._fx=d<0?-1:1}
-    if(u.kind==='tower'&&gHi()&&onCam(u.x,u.y)){const big=u.core?1.35:1;FX.flash(u.x,u.y-88*big-18,TC[u.team],50*big,.25)}}return r}}
+// GFX.onAtk, onDie and onHurt are also called by the online client, which gets these moments from the server
+GFX.onAtk=(u,t)=>{u._atkT=G.T;if(t){const d=t.x-u.x;if(Math.abs(d)>2)u._fx=d<0?-1:1}
+  if(u.kind==='tower'&&gHi()&&onCam(u.x,u.y)){const big=u.core?1.35:1;FX.flash(u.x,u.y-88*big-18,TC[u.team],50*big,.25)}};
+{const _ta=tryAttack;tryAttack=function(u,t){const before=u.atkCd;const r=_ta(u,t);if(r&&before<=0&&u.atkCd>0)GFX.onAtk(u,t);return r}}
 HOOK.update.push(dt=>{const hiq=gHi();
   for(const u of G.units){const k=u.kind;if(k==='crate'||k==='ward')continue;
     const s=GFX.seen.get(u);if(!s){GFX.seen.set(u,{x:u.x,y:u.y,dead:u.dead,lv:u.lv,rec:u.recallT||0});continue}
@@ -405,19 +407,20 @@ HOOK.update.push(dt=>{const hiq=gHi();
       if(!u.dead&&u.recallT>0&&hiq&&Math.random()<.5&&onCam(u.x,u.y))FX.motes(u.x+(Math.random()-.5)*30,u.y+u.r*.5,'#9fd8ff',1,10,60);
       if(u._spawn>0)u._spawn=Math.max(0,u._spawn-dt*1.6)}
     s.x=u.x;s.y=u.y;s.dead=u.dead;s.lv=u.lv;s.rec=u.recallT||0}});
-{const _die=die;die=function(t,src){const was=t.dead;_die(t,src);if(was||!t.dead||!onCam(t.x,t.y,200))return;const k=t.kind;
+GFX.onDie=t=>{if(!onCam(t.x,t.y,200))return;const k=t.kind;
   if(k==='hero'){FX.ring(t.x,t.y+t.r*.7,t.col,80,7,.5);FX.motes(t.x,t.y-t.r,shade(gHex(t.col),.35),22,34,90);FX.flash(t.x,t.y-t.r,t.col,60,.3);FX.smoke(t.x,t.y,4,'#1e1814',12);FX.decal(t.x,t.y+t.r*.6,30,'scorch',9);gPart({k:'mote',x:t.x,y:t.y-t.r,vx:0,vy:-55,c:'#ffffff',s:5,T:1.3})}
   else if(k==='tower'){const big=t.core?1.35:1;FX.flash(t.x,t.y-50*big,'#ffb04a',140*big,.5);FX.ring(t.x,t.y+16,'#ffcf5a',220*big,10,.7);FX.debris(t.x,t.y-40*big,gHi()?26:10);FX.smoke(t.x,t.y-30,14,'#2a2420',22);FX.embers(t.x,t.y-40,'#ff8a3a',20,60);FX.decal(t.x,t.y+14,70*big,'crater',60)}
   else if(k==='minion'){FX.smoke(t.x,t.y,2,'#3a3430',7);FX.motes(t.x,t.y,TC[t.team]||t.col,4,16,40)}
-  else if(k==='monster'){FX.smoke(t.x,t.y,t.M&&t.M.boss?12:4,'#2a2420',t.r*.6);FX.motes(t.x,t.y,'#ffe9a8',t.M&&t.M.boss?24:6,t.r,60);if(t.M&&t.M.boss){FX.ring(t.x,t.y+t.r*.6,'#ffcf5a',200,9,.7);FX.flash(t.x,t.y,'#ffcf5a',140,.45);FX.decal(t.x,t.y+t.r*.5,t.r*1.4,'scorch',20)}}}}
+  else if(k==='monster'){FX.smoke(t.x,t.y,t.M&&t.M.boss?12:4,'#2a2420',t.r*.6);FX.motes(t.x,t.y,'#ffe9a8',t.M&&t.M.boss?24:6,t.r,60);if(t.M&&t.M.boss){FX.ring(t.x,t.y+t.r*.6,'#ffcf5a',200,9,.7);FX.flash(t.x,t.y,'#ffcf5a',140,.45);FX.decal(t.x,t.y+t.r*.5,t.r*1.4,'scorch',20)}}};
+{const _die=die;die=function(t,src){const was=t.dead;_die(t,src);if(!was&&t.dead)GFX.onDie(t)}}
 // impacts: sparks on every hit, a ring and a flash on heavy ones, a red edge pulse when the player takes a big hit
-{const _hurt=hurt;hurt=function(src,t,a,atk){const ok=t&&!t.dead&&t.kind!=='ward'&&t.kind!=='crate',hp0=ok?t.hp+(t.sh||0):0;const r=_hurt(src,t,a,atk);
-  if(ok&&a>0){const lost=hp0-(t.hp+Math.max(0,t.sh||0)),me=G.me;
+GFX.onHurt=(src,t,lost)=>{const me=G.me;
     if(t===me&&lost>me.maxHp*.06){GFX.hurtT=G.T;GFX.hurtA=Math.min(1,lost/(me.maxHp*.25));if(lost>me.maxHp*.14)shake(3)}
     if(onCam(t.x,t.y,60)){const c=src&&src.col?gHex(src.col):'#ffffff',dir=src?Math.atan2(t.y-src.y,t.x-src.x):null,ix=t.x-(src?Math.cos(dir)*t.r*.5:0),iy=t.y-t.r*.4-(src?Math.sin(dir)*t.r*.5:0),heavy=lost>t.maxHp*.08;
       FX.sparks(ix,iy,shade(c,.35),t.kind==='minion'?2:heavy?9:4,heavy?260:170,dir);if(heavy&&gHi()){FX.flash(ix,iy,c,30+t.r,.16);if(t.kind!=='minion')FX.ring(t.x,t.y+t.r*.6,c,40+t.r*1.4,4,.3)}
-      if(src&&src.kind==='tower')FX.flash(t.x,t.y-t.r*.4,TC[src.team],40,.2)}}
-  return r}}
+      if(src&&src.kind==='tower')FX.flash(t.x,t.y-t.r*.4,TC[src.team],40,.2)}};
+{const _hurt=hurt;hurt=function(src,t,a,atk){const ok=t&&!t.dead&&t.kind!=='ward'&&t.kind!=='crate',hp0=ok?t.hp+(t.sh||0):0;const r=_hurt(src,t,a,atk);
+  if(ok&&a>0)GFX.onHurt(src,t,hp0-(t.hp+Math.max(0,t.sh||0)));return r}}
 
 // ---------- world layers drawn under the units: ground decals, rubble, fountains, river glints, afterimages ----------
 const GLINTS=(()=>{const rn=mkRnd(321),out=[];for(let i=0;i<260;i++){const t=rn(),p=t*W,bx=p+Math.sin(t*12)*40,by=p-Math.sin(t*12)*40,o=(rn()-.5)*190;out.push([bx+o*.707,by+o*.707,rn()*6.283,.6+rn()*1.2])}return out})();

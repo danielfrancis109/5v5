@@ -1,0 +1,180 @@
+// ===== Ascent Arena — a game room: lobby, match and the players' connections =====
+'use strict';
+const vm = require('vm');
+const crypto = require('crypto');
+const { makeContext } = require('./sandbox');
+
+const TICK = 1 / 20;              // the match advances 20 times a second, and every step is sent to the players
+const MAX_PLAYERS = 10;
+const END_HOLD_MS = 8000;         // after a win the room stays on the result before returning to the lobby
+
+// heroes, spells and modes come from the game files themselves
+let CATALOG = null;
+function catalog() {
+  if (!CATALOG) CATALOG = vm.runInContext(
+    '({heroes:Object.keys(HEROES),spells:Object.keys(SPELLS),lanes:LANE_KEYS,modes:Object.keys(MODES).filter(m=>m!=="brawl"),diffs:Object.keys(DIFF)})', makeContext());
+  return CATALOG;
+}
+
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(crypto.randomBytes(5), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+const newPid = () => crypto.randomBytes(12).toString('base64url');
+const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Player';
+
+class Room {
+  constructor(code, onEmpty) {
+    this.code = code;
+    this.onEmpty = onEmpty;
+    this.players = new Map();     // pid -> {pid, name, team, hero, lane, spell, ws, seat}
+    this.host = null;
+    this.state = 'lobby';
+    this.opts = { mode: 'classic', size: 5, lanes: 4, fog: true, night: true, speed: 1, theme: 'summer', diff: 'normal' };
+    this.ctx = null; this.SV = null; this.timer = null; this.emptySince = Date.now();
+  }
+
+  // ---------- people ----------
+  join(ws, msg) {
+    let p = msg.pid && this.players.get(msg.pid);
+    if (p) { if (p.ws && p.ws !== ws) { try { p.ws.close(4000, 'Opened in another tab') } catch (e) {} } p.ws = ws; p.name = cleanName(msg.name || p.name) }
+    else {
+      if (this.players.size >= MAX_PLAYERS) return this.err(ws, 'This room is full (10 players).');
+      p = { pid: newPid(), name: cleanName(msg.name), team: this.openTeam(), hero: null, lane: null, spell: 'flicker', ws, seat: null };
+      this.players.set(p.pid, p);
+    }
+    ws.room = this; ws.pid = p.pid;
+    if (!this.host || !this.players.get(this.host)) this.host = p.pid;
+    this.emptySince = null;
+    this.send(ws, { t: 'joined', code: this.code, pid: p.pid, catalog: catalog() });
+    if (this.state === 'match') {
+      // back in a match: take the hero over from the AI again. Someone new watches until the next match.
+      if (p.seat) this.SV.setAI(p.pid, false);
+      this.send(ws, { t: 'start', seats: this.seats, opts: this.opts, you: p.seat ? p.seat.n : 0 });
+      p.needFull = true;
+    }
+    this.broadcastRoom();
+  }
+  leave(ws) {
+    const p = this.players.get(ws.pid); if (!p || p.ws !== ws) return;
+    p.ws = null;
+    if (this.state === 'match' && p.seat) this.SV.setAI(p.pid, true);   // the hero plays on as AI
+    if (this.state === 'lobby' || !p.seat) this.players.delete(p.pid);
+    if (this.host === p.pid) { const next = [...this.players.values()].find(o => o.ws); this.host = next ? next.pid : null }
+    if (![...this.players.values()].some(o => o.ws)) { this.emptySince = Date.now() }
+    this.broadcastRoom();
+  }
+  openTeam() { const n = t => [...this.players.values()].filter(p => p.team === t).length; return n(0) <= n(1) ? 0 : 1 }
+  teamSize() { return this.opts.mode === 'duel' ? 1 : this.opts.mode === 'custom' ? this.opts.size : 5 }
+  laneList() { const C = catalog(); if (this.opts.mode === 'duel') return ['upm']; const l = this.opts.mode === 'custom' ? C.lanes.slice(0, this.opts.lanes) : C.lanes; return this.teamSize() >= 3 ? [...l, 'jungle'] : l }
+
+  // ---------- messages from a player ----------
+  handle(ws, m) {
+    const p = this.players.get(ws.pid); if (!p || p.ws !== ws) return;
+    const C = catalog();
+    switch (m.t) {
+      case 'pick': {
+        if (this.state !== 'lobby') return;
+        if (m.team === 0 || m.team === 1) { const n = [...this.players.values()].filter(o => o !== p && o.team === m.team).length; if (n < this.teamSize()) p.team = m.team; else this.err(ws, 'That team is full.') }
+        if (m.team === -1) p.team = -1;   // watch the lobby without a seat
+        if (m.hero === null || (typeof m.hero === 'string' && C.heroes.includes(m.hero))) {
+          if (m.hero && [...this.players.values()].some(o => o !== p && o.hero === m.hero)) this.err(ws, 'Another player already picked that hero.'); else p.hero = m.hero;
+        }
+        if (typeof m.lane === 'string' && (C.lanes.includes(m.lane) || m.lane === 'jungle')) p.lane = m.lane;
+        if (typeof m.spell === 'string' && C.spells.includes(m.spell)) p.spell = m.spell;
+        if (typeof m.name === 'string') p.name = cleanName(m.name);
+        return this.broadcastRoom();
+      }
+      case 'opts': {
+        if (this.state !== 'lobby' || p.pid !== this.host || !m.opts) return;
+        const o = m.opts, O = this.opts;
+        if (C.modes.includes(o.mode)) O.mode = o.mode;
+        if ([1, 2, 3, 4, 5].includes(o.size)) O.size = o.size;
+        if ([1, 2, 3, 4].includes(o.lanes)) O.lanes = o.lanes;
+        for (const k of ['fog', 'night']) if (typeof o[k] === 'boolean') O[k] = o[k];
+        if ([1, 1.5, 2].includes(o.speed)) O.speed = o.speed;
+        if (['summer', 'snow'].includes(o.theme)) O.theme = o.theme;
+        if (C.diffs.includes(o.diff)) O.diff = o.diff;
+        // players over the new team size watch until a seat opens
+        for (const t of [0, 1]) { const on = [...this.players.values()].filter(q => q.team === t); on.slice(this.teamSize()).forEach(q => { q.team = -1 }) }
+        return this.broadcastRoom();
+      }
+      case 'start': {
+        if (this.state !== 'lobby' || p.pid !== this.host) return;
+        const seated = [...this.players.values()].filter(q => q.ws && (q.team === 0 || q.team === 1));
+        if (!seated.length) return this.err(ws, 'Pick a team first.');
+        if (seated.some(q => !q.hero)) return this.err(ws, 'Everyone on a team needs to pick a hero.');
+        return this.startMatch(seated);
+      }
+      case 'in': if (this.state === 'match') this.SV.input(p.pid, m); return;
+      case 'act': if (this.state === 'match') this.SV.act(p.pid, m); return;
+      case 'ping': return this.send(ws, { t: 'pong', c: m.c });
+    }
+  }
+
+  // ---------- the match ----------
+  startMatch(seated) {
+    this.ctx = makeContext();
+    this.SV = vm.runInContext('SV', this.ctx);
+    const lanes = this.laneList();
+    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell })));
+    this.seats = seats;
+    for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
+    this.state = 'match';
+    this.SV.delta();            // first change set: everything, kept for players who join
+    for (const q of this.players.values()) if (q.ws) { this.send(q.ws, { t: 'start', seats, opts: this.opts, you: q.seat ? q.seat.n : 0 }); q.needFull = true }
+    this.broadcastRoom();
+    let next = Date.now();
+    const loop = () => {
+      if (this.state !== 'match') return;
+      const now = Date.now();
+      if (now - next > 1000) next = now;   // the server stalled: carry on rather than race to catch up
+      let steps = 0;
+      while (next <= now && steps < 5) { this.step(); next += TICK * 1000; steps++ }
+      this.timer = setTimeout(loop, Math.max(1, next - Date.now()));
+    };
+    loop();
+  }
+  step() {
+    try { this.SV.step(TICK) } catch (e) { console.error('room', this.code, 'step failed:', e); }
+    const { snap, ev } = this.SV.delta();
+    // events go to everyone, to one team, or to one player
+    const common = [], byTeam = [[], []], byHero = new Map();
+    for (const e of ev) {
+      const s = JSON.stringify(e);
+      if (Array.isArray(e) || (e.to == null && e.tm == null)) common.push(s);
+      else if (e.to != null) { if (!byHero.has(e.to)) byHero.set(e.to, []); byHero.get(e.to).push(s) }
+      else if (e.tm === 0 || e.tm === 1) byTeam[e.tm].push(s);
+      else common.push(s);
+    }
+    let full = null;
+    for (const p of this.players.values()) {
+      const ws = p.ws; if (!ws || ws.readyState !== 1) continue;
+      if (ws.bufferedAmount > 512 * 1024) { p.needFull = true; continue }   // a slow connection catches up with one full copy later
+      const team = p.seat ? p.seat.team : -1, mine = p.seat ? byHero.get(p.seat.n) : null;
+      const parts = common.concat(team >= 0 ? byTeam[team] : [], mine || []);
+      const s = p.needFull ? (full = full || this.SV.full()) : snap;
+      p.needFull = false;
+      ws.send('{"t":"s","s":' + s + ',"e":[' + parts.join(',') + ']}');
+    }
+    if (this.SV.over != null && !this.endAt) this.endAt = Date.now() + END_HOLD_MS;
+    if (this.endAt && Date.now() > this.endAt) this.toLobby();
+  }
+  toLobby() {
+    clearTimeout(this.timer); this.timer = null;
+    this.state = 'lobby'; this.ctx = null; this.SV = null; this.seats = null; this.endAt = 0;
+    for (const p of [...this.players.values()]) { p.seat = null; if (!p.ws) this.players.delete(p.pid) }
+    if (this.host && !this.players.has(this.host)) { const n = [...this.players.values()][0]; this.host = n ? n.pid : null }
+    this.broadcastRoom();
+  }
+  close() { clearTimeout(this.timer); this.state = 'closed'; this.ctx = null; this.SV = null }
+
+  // ---------- sending ----------
+  roomInfo() {
+    return { t: 'room', code: this.code, host: this.host, state: this.state, opts: this.opts, size: this.teamSize(), lanes: this.laneList(),
+      players: [...this.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, hero: p.hero, lane: p.lane, spell: p.spell, online: !!p.ws, n: p.seat ? p.seat.n : 0 })) };
+  }
+  broadcastRoom() { const s = JSON.stringify(this.roomInfo()); for (const p of this.players.values()) if (p.ws && p.ws.readyState === 1) p.ws.send(s) }
+  send(ws, o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)) }
+  err(ws, m) { this.send(ws, { t: 'err', m }) }
+}
+
+module.exports = { Room, newCode, catalog, TICK };

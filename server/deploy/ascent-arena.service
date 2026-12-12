@@ -1,0 +1,25 @@
+# systemd service for the Ascent Arena online server.
+# Copy to /etc/systemd/system/ascent-arena.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now ascent-arena
+[Unit]
+Description=Ascent Arena online server
+After=network.target
+
+[Service]
+Type=simple
+User=arena
+WorkingDirectory=/opt/ascent-arena/server
+ExecStart=/usr/bin/node server.js
+Environment=PORT=8080
+Environment=HOST=127.0.0.1
+Environment=MAX_ROOMS=30
+Restart=always
+RestartSec=3
+# keep the game server away from the rest of the machine
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

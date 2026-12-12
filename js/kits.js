@@ -87,9 +87,9 @@ SK.guardian=(h,t,p)=>{const a=allies(h,400).sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxH
   if(src&&src.bigT>0){a*=1.4;if(atk&&!G._cleave){G._cleave=1;for(const o of G.units)if(o!==t&&!o.dead&&o.team!==src.team&&o.team!==2&&o.kind!=='tower'&&dist(o,t)<75+o.r)_h(src,o,a*.4,false);G._cleave=0}}
   if(src&&src.frzT>0&&atk)src.frz=Math.min(8,(src.frz||0)+1);return _h(src,t,a,atk)}}
 {const _ab=asBonus;asBonus=function(u){return _ab(u)+(u.frzT>0?.1*(u.frz||0):0)}}
-{const _c=cast;cast=function(h,i,aim){if(h.silT>0||h.tauntT>0||h.chanT>0){if(h===G.me)UI.flash(h.silT>0?'Silenced':h.tauntT>0?'Taunted':'Channelling');return false}const r=_c(h,i,aim);if(r&&h.H.sk[i].p.reset){h.resetI=i;h.resetT=G.T+3}return r}}
+{const _c=cast;cast=function(h,i,aim){if(h.silT>0||h.tauntT>0||h.chanT>0){UI.flashFor(h,h.silT>0?'Silenced':h.tauntT>0?'Taunted':'Channelling');return false}const r=_c(h,i,aim);if(r&&h.H.sk[i].p.reset){h.resetI=i;h.resetT=G.T+3}return r}}
 {const _d=die;die=function(t,src){if(!t.dead&&t.kind==='hero'&&t.guardT>0){t.hp=1;return}const was=t.dead;_d(t,src);
-  if(!was&&t.kind==='hero'){const credit=[src,...(t.contrib?[...t.contrib.keys()]:[])];for(const h of new Set(credit))if(h&&h.kind==='hero'&&h.resetT>G.T){h.cds[h.resetI]=0;h.resetT=0;if(h===G.me)UI.flash('Reset!')}}}}
+  if(!was&&t.kind==='hero'){const credit=[src,...(t.contrib?[...t.contrib.keys()]:[])];for(const h of new Set(credit))if(h&&h.kind==='hero'&&h.resetT>G.T){h.cds[h.resetI]=0;h.resetT=0;UI.flashFor(h,'Reset!')}}}}
 function forced(u,dt){const by=u.tauntBy;if(!(u.tauntT>0)||!by||by.dead)return false;if(!tryAttack(u,by))goTo(u,by.x,by.y,dt);return true}
 {const _a=aiUpdate;aiUpdate=function(h,dt){if(h.chanT>0||forced(h,dt))return;return _a(h,dt)}}
 {const _p=playerUpdate;playerUpdate=function(h,dt){if(h.chanT>0||forced(h,dt))return;return _p(h,dt)}}

@@ -17,6 +17,7 @@
 11. `hud.js`
 12. `meta.js`
 13. `gfx.js`
+14. `net.js` (online play; does nothing in a match against AI)
 
 All are classic scripts sharing one global scope.
 
@@ -65,3 +66,14 @@ Skill descriptions are generated from `SKD`, so the text always matches the numb
 - It wraps `tryAttack`, `hurt` and `die` only to read what happened (attack timing, damage taken, deaths) and start effects. Each wrapper returns the original result.
 - Turning off "High-quality effects" in Settings skips glows, lights, cloud shadows and long trails, and caps its particles lower.
 - To remove the layer, delete its `<script>` line in `index.html`. The game falls back to the original drawing.
+
+## Online play
+
+The server (`server/`) loads the same scripts, in the same order, into one Node `vm` context per room, with a stand-in DOM (`server/sandbox.js`). `server/hooks.js` then turns that copy into a match host:
+
+- Players' heroes have `ai:false`. Before each of them updates, the server sets `input` and `SET.autoAtk` from that player's latest input, then runs `playerUpdate`, the same code a single-player match uses.
+- `G.me` on the server is a spectator that is not in `G.units`, so no hero gets special treatment.
+- Messages meant for one player or one team go through `UI.flashFor`, `UI.bannerFor`, `UI.teamBanner`, `UI.meBanner` and `UI.endFor`. In a single-player match these show the message when it is for `G.me`; on the server they become events sent only to that player or team. Use them for new messages about one hero.
+- Every step the server sends what changed (units, projectiles, fields, traps, walls, arenas, camps, runes and a few `G` values) and a list of events (hits, deaths, attacks, bursts, casts, banners, chat, pings). New players get one full copy.
+
+In the browser, `js/net.js` replaces `update` during an online match. It glides units between updates, plays the events through the same effects (`GFX.onHurt`, `GFX.onDie`, `GFX.onAtk`, `burst`, sounds), and sends button presses (`cast`, `buy`, `learn` and the rest) to the server instead of running them. A new state field on a unit is sent automatically, unless its name starts with `_` or it is in `SKIP` in `hooks.js`.

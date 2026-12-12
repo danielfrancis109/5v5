@@ -1,5 +1,8 @@
 // ===== Ascent Arena — engine: simulation, AI, rendering =====
-const UI={flash(){},banner(){},end(){},hudPts(){},rushDone(){},feed(){}};
+const UI={flash(){},banner(){},end(){},hudPts(){},rushDone(){},feed(){},
+  // messages meant for one hero's player or one team: the online server sends these to the right players
+  flashFor(h,s,snd){if(h===G.me){UI.flash(s);if(snd)Snd.play(snd)}},bannerFor(h,s){if(h===G.me)UI.banner(s)},
+  teamBanner(t,ours,theirs){UI.banner(G.me&&t===G.me.team?ours:theirs)},meBanner(h,mine,other){UI.banner(h===G.me?mine:other)},endFor(t){UI.end(!!G.me&&t===G.me.team)}};
 const HOOK={world:[],screen:[],update:[],frame:[],ground:[],post:[]};   // extension points used by systems.js and hud.js
 const G={units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],me:null,T:0,waveT:3,running:false,paused:false,mode:'classic',kills:[0,0],drakeT:[0,0],titanT:[0,0],camX:0,camY:0,sc:1};
 const cv=document.getElementById('cv'),cx=cv.getContext('2d');let dpr=1;
@@ -20,14 +23,14 @@ function hurt(src,t,a,atk){if(!t||t.dead)return;if(t.kind==='crate'){if(src.kind
     if(atk&&src.pas.has('ember')&&t.kind!=='tower')a+=t.maxHp*PAS.ember.v(src.pasT.ember);src.fhT=0;src.atkT=G.T}
   if(t.kind==='monster'&&src.kind==='hero')for(const o of t.camp.mons)if(!o.dead)o.aggro=src;
   a=Math.max(1,Math.round(a));if(t.kind==='hero'||t.kind==='monster'||src===G.me)burst(t.x,t.y-6,(t.sh||0)>0?'#bfe6ff':'#ffd9a0',3,120);if(t===G.me&&a>G.me.maxHp*.08)shake(4);const s=Math.min(t.sh||0,a);if(t.sh)t.sh-=s;t.hp-=a-s;t.hitT=G.T;
-  if(t.kind==='hero'){t.fhT=0;if(t.recallT>0){t.recallT=0;if(t===G.me)UI.flash('Recall interrupted')}}
+  if(t.kind==='hero'){t.fhT=0;if(t.recallT>0){t.recallT=0;UI.flashFor(t,'Recall interrupted')}}
   if(t===G.me||src===G.me||t.kind==='hero')G.fx.push({k:'num',x:t.x+(Math.random()*16-8),y:t.y-t.r-10,t:t._big?1.1:.8,T:t._big?1.1:.8,txt:a,sz:t._big?24:src===G.me?17:15,col:s>=a?'#9fd8ff':t===G.me?'#ff9aa4':t._big?'#ffcf5a':'#fff'});
   if(atk&&src.kind==='hero'&&src.st.ls)healU(src,a*src.st.ls,true);
   if(atk&&t.kind==='hero'&&src.kind!=='tower'&&!src.dead){if(t.pas.has('thorn'))hurt(t,src,a*PAS.thorn.v(t.pasT.thorn));if(t.pas.has('frost')){src.slowT=1;src.slow=PAS.frost.v(t.pasT.frost)}}
   if(t.hp<=0)die(t,src)}
 function hitCrate(c,h){c.hp--;c.hitT=G.T;G.fx.push({k:'ring',x:c.x,y:c.y,r:18,t:.2,T:.2,col:CRATES[c.type].col});if(c.hp>0)return;c.dead=true;
   const t=c.type,C=CRATES[t];if(t==='heal')healU(h,h.maxHp*.35);else if(t==='shield')h.sh=Math.max(h.sh,h.st.sh*1.5);else if(t==='haste'){h.spdT=8;h.spdV=.5}else if(t==='power')h.furyT=Math.max(h.furyT,12);else gainGold(h,80);
-  G.fx.push({k:'ring',x:c.x,y:c.y,r:50,t:.5,T:.5,col:C.col});G.fx.push({k:'num',x:c.x,y:c.y-30,t:1.2,T:1.2,txt:C.n+'!',col:C.col});if(h===G.me)UI.flash(C.n+' crate: '+C.d)}
+  G.fx.push({k:'ring',x:c.x,y:c.y,r:50,t:.5,T:.5,col:C.col});G.fx.push({k:'num',x:c.x,y:c.y-30,t:1.2,T:1.2,txt:C.n+'!',col:C.col});UI.flashFor(h,C.n+' crate: '+C.d)}
 function spawnCrates(){let n=0;for(const[x,y]of CRATE_SPOTS){if(G.units.some(u=>u.kind==='crate'&&!u.dead&&u.x===x&&u.y===y))continue;const ks=Object.keys(CRATES);
   G.units.push({kind:'crate',team:2,x,y,r:16,hp:3,maxHp:3,type:ks[Math.random()*ks.length|0],hitT:-9});n++}if(n)UI.flash('Supply crates have appeared')}
 function healU(u,a,quiet){if(u.dead)return;u.hp=Math.min(u.maxHp,u.hp+a);if(!quiet&&a>=8)G.fx.push({k:'num',x:u.x,y:u.y-u.r-14,t:.8,T:.8,txt:'+'+Math.round(a),col:'#8fe3a8'})}
@@ -143,9 +146,9 @@ function die(t,src){if(t.dead)return;t.dead=true;t.hp=0;burst(t.x,t.y,t.kind==='
   else if(t.kind==='monster'){const Mn=t.M,c=t.camp;if(killer){gainGold(killer,Mn.gold*(1+killer.st.mg));if(Mn.buff==='red')killer.redT=70;if(Mn.buff==='blue')killer.blueT=70}
     for(const o of near)gainXp(o,Mn.xp);
     if(Mn.boss&&kt<2){for(const o of heroes())if(o.team===kt){gainGold(o,Mn.gold);gainXp(o,200)}if(t.MK==='drake')G.drakeT[kt]=90;else G.titanT[kt]=90;
-      UI.banner((kt===me.team?'Your team':'Enemy team')+' slew the '+Mn.n)}
+      UI.teamBanner(kt,'Your team slew the '+Mn.n,'Enemy team slew the '+Mn.n)}
     if(c.mons.every(m=>m.dead)){c.alive=false;c.timer=Mn.re;if(G.mode==='rush'&&G.camps.every(k=>!k.alive))UI.rushDone()}}
-  else if(t.kind==='tower'){for(const o of heroes())if(o.team===kt)gainGold(o,300);if(t.core)setTimeout(()=>UI.end(kt===me.team),900);else UI.banner((t.team===me.team?'Your':'Enemy')+' tower destroyed')}}
+  else if(t.kind==='tower'){for(const o of heroes())if(o.team===kt)gainGold(o,300);if(t.core)setTimeout(()=>UI.endFor(kt),900);else UI.teamBanner(t.team,'Your tower destroyed','Enemy tower destroyed')}}
 function revive(h){h.dead=false;h.hp=h.maxHp;h.sh=h.st.sh;h.x=FOUNT[h.team][0];h.y=FOUNT[h.team][1];h.stunT=h.slowT=h.dashT=0;h.retreat=false;h.fhT=18}
 
 // ---------- world setup ----------
@@ -188,10 +191,11 @@ function tryAttack(u,t){const base=u.kind==='hero'?u.st.rng:u.rng,rng=base+t.r+u
 const input={keys:{},joy:{x:0,y:0},atk:false};
 const cdr=h=>Math.min(.55,h.st.cdr+(h.blueT>0?.2:0));
 function cast(h,i,aim){const s=h.H.sk[i];if(h.dead||!skReady(h,i)||h.cds[i]>0||h.stunT>0)return false;const t=SELF.has(s.t)?null:aim?aimTarget(h,s,aim):nearestEnemy(h,(s.r||200)+40);
-  if(SK[s.t](h,t,s.p,s)){h.cds[i]=s.cd*(1-cdr(h));h.recallT=0;h.castA=1;h.fhT=0;if(s.t!=='stealth')h.stealthT=0;return true}if(h===G.me)UI.flash('No target in range');return false}
+  if(SK[s.t](h,t,s.p,s)){h.cds[i]=s.cd*(1-cdr(h));h.recallT=0;h.castA=1;h.fhT=0;if(s.t!=='stealth')h.stealthT=0;return true}UI.flashFor(h,'No target in range');return false}
 function recall(h){if(h.dead||h.recallT>0)return;h.recallT=3.5}
+function train(h,k){if(!h.pts||!(k in TP)||h.tp[k]>=5)return false;h.tp[k]++;h.pts--;calc(h);return true}   // spend a level-up point on a stat
 function playerUpdate(h,dt){const k=input.keys,dx=input.joy.x+((k.d||k.arrowright)?1:0)-((k.a||k.arrowleft)?1:0),dy=input.joy.y+((k.s||k.arrowdown)?1:0)-((k.w||k.arrowup)?1:0),m=Math.hypot(dx,dy);
-  if(m>.12){if(h.recallT>0){h.recallT=0;UI.flash('Recall cancelled')}const n=Math.max(1,m);moveU(h,dx/n,dy/n,dt);h.fx=dx/m;h.fy=dy/m;
+  if(m>.12){if(h.recallT>0){h.recallT=0;UI.flashFor(h,'Recall cancelled')}const n=Math.max(1,m);moveU(h,dx/n,dy/n,dt);h.fx=dx/m;h.fy=dy/m;
     if(h.H.atk==='kite'){const t=nearestEnemy(h,h.st.rng+10);if(t){const a=h.fx,b=h.fy;tryAttack(h,t);h.fx=a;h.fy=b}}return}
   if(h.recallT>0)return;const held=input.atk||k[' ']||!!input.mode;if(!held&&!SET.autoAtk)return;const t=pickTarget(h,h.st.rng+(held?220:0)+20);
   if(t){face(h,t);if(!tryAttack(h,t)&&held)goTo(h,t.x,t.y,dt)}}
@@ -241,7 +245,7 @@ function update(dt){if(G.hitstop>0){G.hitstop-=dt;return}G.T+=dt;const T=G.T,me=
   for(const c of G.camps)if(!c.alive&&G.mode==='classic'){c.timer-=dt;if(c.timer<=0){G.units=G.units.filter(u=>u.camp!==c);spawnCamp(c);if(MON[c.k].boss)UI.banner(MON[c.k].n+' has appeared')}}
   if(G.mode==='classic'){G.crateT-=dt;if(G.crateT<=0){G.crateT=CRATE_EVERY;spawnCrates()}}
   for(const r of G.runes){if(!r.alive){r.timer-=dt;if(r.timer<=0){r.alive=true;r.type=['swift','fury','mend'][Math.random()*3|0];UI.banner(RUNES[r.type].n+' spawned in the river')}continue}
-    for(const h of heroes())if(!h.dead&&Math.hypot(h.x-r.x,h.y-r.y)<40){r.alive=false;r.timer=60;if(r.type==='swift'){h.spdT=20;h.spdV=.4}else if(r.type==='fury')h.furyT=25;else{healU(h,h.maxHp*.4);h.sh=h.st.sh}if(h===me)UI.banner(RUNES[r.type].n+': '+RUNES[r.type].d);break}}
+    for(const h of heroes())if(!h.dead&&Math.hypot(h.x-r.x,h.y-r.y)<40){r.alive=false;r.timer=60;if(r.type==='swift'){h.spdT=20;h.spdV=.4}else if(r.type==='fury')h.furyT=25;else{healU(h,h.maxHp*.4);h.sh=h.st.sh}UI.bannerFor(h,RUNES[r.type].n+': '+RUNES[r.type].d);break}}
   for(const tm of G.timers){tm.t-=dt;if(tm.t<=0)tm.f()}G.timers=G.timers.filter(t=>t.t>0);
   for(const f of G.fields){f.t-=dt;f.tick-=dt;if(f.tick<=0){f.tick=.5;aoe(f.src,f.x,f.y,f.r,f.dps*.5,f.slow?o=>{o.slowT=.6;o.slow=f.slow}:null,false,true)}}G.fields=G.fields.filter(f=>f.t>0);
   for(const u of G.units){u.mv=false;if(u.kind==='crate'||u.kind==='ward')continue;if(u.dead){if(u.kind==='hero'){u.respawn-=dt;if(u.respawn<=0)revive(u)}continue}
@@ -255,7 +259,7 @@ function update(dt){if(G.hitstop>0){G.hitstop-=dt;return}G.T+=dt;const T=G.T,me=
     u.hp=Math.min(u.maxHp,u.hp+u.maxHp*(fd<240?.14:.004+u.st.reg+(u.blueT>0?.006:0))*dt);
     const EF=FOUNT[1-u.team];if(G.mode==='classic'&&Math.hypot(u.x-EF[0],u.y-EF[1])<170)hurt({kind:'tower',team:1-u.team},u,500*dt);
     gainXp(u,(G.mode==='rush'?0:1.2)*dt);u.gold+=2.4*dt;
-    if(u.recallT>0){u.recallT-=dt;if(u.recallT<=0){u.x=F[0];u.y=F[1];u.fhT=18;if(u===me)UI.flash('Home')}continue}
+    if(u.recallT>0){u.recallT-=dt;if(u.recallT<=0){u.x=F[0];u.y=F[1];u.fhT=18;UI.flashFor(u,'Home')}continue}
     if(u.dashT>0){u.dashT-=dt;u.x+=u.dvx*dt;u.y+=u.dvy*dt;clampU(u);continue}
     u===me?playerUpdate(u,dt):aiUpdate(u,dt)}
   // collisions

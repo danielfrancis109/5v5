@@ -54,7 +54,7 @@ const _die=die;
 die=function(t,src){if(t.dead)return _die(t,src);
   if(t.kind==='hero'){statInit(t);const killer=src.kind==='hero'?src:null,shut=t.streak>=2?60*Math.min(t.streak,5):0;
     _die(t,src);t.d++;t.streak=0;
-    if(killer){statInit(killer);killer.k++;killer.streak++;if(shut){gainGold(killer,shut);UI.banner((killer===G.me?'Shutdown! ':'')+killer.H.name+' ended '+t.H.name+'’s streak (+'+shut+' gold)')}}
+    if(killer){statInit(killer);killer.k++;killer.streak++;if(shut){gainGold(killer,shut);{const m=killer.H.name+' ended '+t.H.name+'’s streak (+'+shut+' gold)';UI.meBanner(killer,'Shutdown! '+m,m)}}}
     for(const[h,at]of t.contrib)if(h!==killer&&h.team!==t.team&&G.T-at<10){statInit(h);h.a++}t.contrib.clear();
     UI.feed(killer||src,t,shut);if(t===G.me)Snd.play('death');else if(killer===G.me)Snd.play('kill');return}
   _die(t,src);if(t.kind==='tower'){UI.feed(src,t,0);if(near(t.x,t.y)||true)Snd.play('tower')}

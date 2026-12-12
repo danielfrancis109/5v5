@@ -6,7 +6,7 @@ const maxRank=i=>i<2?5:3;
 const learnLv=(i,r)=>i===2?[0,6,10,14][r]:i===0?2*r-1:2*r;   // level needed for rank r
 const skReady=(h,i)=>!h.sr||h.sr[i]>0;
 const canLearn=(h,i)=>!!h.sr&&h.sp>0&&h.sr[i]<maxRank(i)&&h.lv>=learnLv(i,h.sr[i]+1);
-function learn(h,i){if(!canLearn(h,i))return false;h.sr[i]++;h.sp--;if(h===G.me){UI.flash(h.H.sk[i].n+' rank '+h.sr[i]);Snd.play('lvl')}return true}
+function learn(h,i){if(!canLearn(h,i))return false;h.sr[i]++;h.sp--;UI.flashFor(h,h.H.sk[i].n+' rank '+h.sr[i],'lvl');return true}
 function aiLearn(h){let g=0;while(h.sp>0&&g++<6){if(canLearn(h,2))learn(h,2);else if(canLearn(h,h.sr[0]<=h.sr[1]?0:1))learn(h,h.sr[0]<=h.sr[1]?0:1);else if(canLearn(h,0))learn(h,0);else if(canLearn(h,1))learn(h,1);else break}}
 function skBadge(b,me,i){let el=b.querySelector('.lp');const on=canLearn(me,i);if(on&&!el){el=document.createElement('b');el.className='lp';el.textContent='+';b.appendChild(el)}if(!on&&el)el.remove();
   let r=b.querySelector('.rk');if(!r){r=document.createElement('u');r.className='rk';b.appendChild(r)}r.innerHTML=Array.from({length:maxRank(i)},(_,k)=>`<i class="${k<me.sr[i]?'on':''}"></i>`).join('')}
@@ -102,7 +102,7 @@ const SPELLS={flicker:{n:'Flicker',cd:100,d:'Blink a short distance in the direc
 function castSpell(h,dir){if(h.dead||h.spellCd>0)return false;const s=h.spell;
   if(s==='flicker'){const[dx,dy]=dir||[h.fx,h.fy];G.fx.push({k:'ghost',x:h.x,y:h.y,h,t:.4,T:.4});h.x+=dx*220;h.y+=dy*220;clampU(h);burst(h.x,h.y,'#ffe08a',14,160)}
   else if(s==='heal'){healU(h,h.maxHp*.18);for(const o of allies(h,300))if(o!==h)healU(o,o.maxHp*.12);burst(h.x,h.y,'#8fe3a8',18,120,60)}
-  else if(s==='execute'){const t=nearestEnemy(h,320,o=>o.kind==='hero');if(!t){if(h===G.me)UI.flash('No enemy hero in range');return false}hurt(h,t,100+h.lv*25+(t.maxHp-t.hp)*.12);G.fx.push({k:'cross',x:t.x,y:t.y,t:.4,T:.4,col:'#ff3a3a'})}
+  else if(s==='execute'){const t=nearestEnemy(h,320,o=>o.kind==='hero');if(!t){UI.flashFor(h,'No enemy hero in range');return false}hurt(h,t,100+h.lv*25+(t.maxHp-t.hp)*.12);G.fx.push({k:'cross',x:t.x,y:t.y,t:.4,T:.4,col:'#ff3a3a'})}
   else if(s==='purify'){h.stunT=0;h.slowT=0;h.ccImm=2;burst(h.x,h.y,'#ffffff',16,140)}
   else if(s==='sprint'){h.sprintT=5;burst(h.x,h.y,'#7fe0ff',10,100)}
   h.spellCd=SPELLS[s].cd;if(near(h.x,h.y))Snd.play('spell');return true}

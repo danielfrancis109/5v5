@@ -23,8 +23,8 @@ HOOK.world.unshift((L,R,Tp,B)=>{const me=G.me;if(!me)return;const ww=innerWidth/
   cx.imageSmoothingEnabled=true;cx.drawImage(fogc,x0,y0,w/q,h/q)});
 
 // ---------- wards (#11) ----------
-function placeWard(h,x,y){if(h.wardCh<=0)return false;h.wardCh--;G.units.push({kind:'ward',team:h.team,x,y,r:10,hp:3,maxHp:3,life:90,vis:false,owner:h});if(h===G.me){UI.flash('Ward placed');Snd.play('ping')}return true}
-{const _h=hurt;hurt=function(src,t,a,atk){if(t&&t.kind==='ward'){if(!t.dead&&src.kind==='hero'){t.hp--;burst(t.x,t.y,'#ffffff',4,80);if(t.hp<=0){t.dead=true;if(src===G.me)UI.flash('Ward destroyed')}}return}return _h(src,t,a,atk)}}
+function placeWard(h,x,y){if(h.wardCh<=0)return false;h.wardCh--;G.units.push({kind:'ward',team:h.team,x,y,r:10,hp:3,maxHp:3,life:90,vis:false,owner:h});UI.flashFor(h,'Ward placed','ping');return true}
+{const _h=hurt;hurt=function(src,t,a,atk){if(t&&t.kind==='ward'){if(!t.dead&&src.kind==='hero'){t.hp--;burst(t.x,t.y,'#ffffff',4,80);if(t.hp<=0){t.dead=true;UI.flashFor(src,'Ward destroyed')}}return}return _h(src,t,a,atk)}}
 HOOK.update.push(dt=>{for(const h of G.units){if(h.kind!=='hero')continue;if(h.wardCh==null){h.wardCh=2;h.wardRe=0}if(h.wardCh<2){h.wardRe+=dt;if(h.wardRe>=45){h.wardRe=0;h.wardCh++}}
     if(h.ai&&!h.dead&&h.wardCh>0&&(h.lane==='jungle'||h.H.role==='Support')&&riverD(h.x,h.y)<160&&!G.units.some(w=>w.kind==='ward'&&!w.dead&&w.team===h.team&&dist(w,h)<500))placeWard(h,h.x,h.y)}
   for(const w of G.units)if(w.kind==='ward'&&!w.dead){w.life-=dt;if(w.life<=0)w.dead=true;w.vis=G.units.some(o=>o.kind==='hero'&&!o.dead&&o.team!==w.team&&dist(o,w)<150)}});
@@ -39,7 +39,7 @@ HOOK.frame.push(()=>{if(!G.running||!G.me)return;const b=document.getElementById
 {const _d=die;die=function(t,src){const was=t.dead;_d(t,src);if(!was&&t.kind==='monster'&&t.MK==='titan'&&src.team<2&&G.mode==='classic'){const tm=src.team,lanes=G.lanesOn||LANE_KEYS;
   const k=lanes.map(l=>[l,G.units.filter(u=>u.kind==='tower'&&!u.dead&&u.team!==tm&&u.lane===l).length]).sort((a,b)=>a[1]-b[1])[0][0],path=teamPath(k,tm),hp=5200*(1+G.T/600);
   G.units.push({kind:'minion',siege:true,team:tm,lane:k,path,wi:1,col:TC[tm],x:path[0][0],y:path[0][1],r:28,hp,maxHp:hp,dmg:150,rng:45,spd:45,atkCd:0,as:.55,stunT:0,slowT:0,slow:0});
-  UI.banner((tm===G.me.team?'Your':'The enemy')+' Siege Beast marches down '+LANE_N[k].toLowerCase())}}}
+  UI.teamBanner(tm,'Your Siege Beast marches down '+LANE_N[k].toLowerCase(),'The enemy Siege Beast marches down '+LANE_N[k].toLowerCase())}}}
 {const _dm=drawMinion;drawMinion=function(u){if(!u.siege)return _dm(u);const c=TC[u.team],r=u.r,bob=Math.sin(G.T*5)*2,x=u.x,y=u.y-bob;
   cx.fillStyle='rgba(0,0,0,.45)';cx.beginPath();cx.ellipse(u.x,u.y+r*.7,r*1.3,r*.5,0,0,7);cx.fill();const g=cx.createRadialGradient(x-r*.3,y-r*.5,2,x,y,r*1.2);g.addColorStop(0,'#c9c2ad');g.addColorStop(1,'#4a463c');cx.fillStyle=g;
   cx.beginPath();cx.roundRect(x-r,y-r*1.1,r*2,r*1.8,r*.5);cx.fill();cx.strokeStyle=c;cx.lineWidth=3;cx.stroke();cx.fillStyle=c;cx.shadowColor=c;cx.shadowBlur=14;cx.beginPath();cx.arc(x-r*.35,y-r*.5,4,0,7);cx.arc(x+r*.35,y-r*.5,4,0,7);cx.fill();cx.shadowBlur=0;
