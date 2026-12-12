@@ -6,7 +6,7 @@ Every hero starts equally slow and weak (move speed 25, 0.55 attacks per second)
 
 ## Run it
 
-Open `index.html` in a browser. That's all: there is no build step and no dependencies.
+Open `index.html` in a browser to play against AI. That's all: there is no build step and no dependencies.
 
 If your browser blocks scripts on `file://` pages, serve the folder instead:
 
@@ -16,6 +16,17 @@ python3 -m http.server 8000
 ```
 
 Turn a phone sideways for the best view.
+
+## Play online
+
+Online rooms need the small game server in `server/` (Node 22.8 or newer):
+
+```bash
+cd server && npm install && npm start
+# then open http://localhost:8080 and tap Play online
+```
+
+Create a room, send the link, and friends join from it. Empty seats are played by the AI. [docs/ONLINE.md](docs/ONLINE.md) explains how it works and how to put it on a VPS with HTTPS.
 
 ## Controls
 
@@ -84,6 +95,12 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
+| `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
+| `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
+| `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
+| `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
+| `server/test/` | Tests with several simulated players (`npm test`) |
+| `server/deploy/` | VPS files: systemd service, Caddy HTTPS config, update script |
 | `tools/balance_sim.js` | The duel simulation used to tune hero damage and health |
 
 ## Common changes
@@ -101,7 +118,8 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 
 ## Roadmap
 
-- **Online multiplayer:** this needs a game server that keeps every player in sync, for example Colyseus, Nakama or Photon, plus accounts and matchmaking. The hero, item and balance data carries over.
+- **Online:** rooms from a link work now. Accounts, matchmaking with strangers, ranked play and server-side fog of war are next.
+- **iPhone app:** wrap the page with Capacitor and set `window.AA_SERVER` to the VPS address (see [docs/ONLINE.md](docs/ONLINE.md)).
 - **Art:** painted hero sprite sheets and environment tiles to replace the code-drawn placeholders.
 - **Match length:** with the slow starting speed, AI-only test matches ran past 30 minutes. Late-game tower damage or faster minions would shorten them.
 

@@ -9,7 +9,7 @@ const ownedParts=(h,it)=>{const used=new Set(),idx=[];for(const p of it.parts||[
 const recipeCost=(h,it)=>it.cost-ownedParts(h,it).reduce((s,i)=>s+IT[h.items[i].id].cost,0);
 canBuy=function(h,it){const parts=ownedParts(h,it);if(h.items.length-parts.length>=6)return'Slots full';if(h.items.some(i=>i.id===it.id))return'Owned';if(it.c==='Boots'&&h.items.some(i=>i.c==='Boots'))return'One boots only';const c=recipeCost(h,it);if(h.gold<c)return'Need '+Math.ceil(c-h.gold);return''};
 buy=function(h,id){const it=IT[id];if(canBuy(h,it))return false;const parts=ownedParts(h,it).sort((a,b)=>b-a);h.gold-=recipeCost(h,it);let spent=0;for(const i of parts){spent+=h.items[i].spent;h.items.splice(i,1)}
-  const o=Object.create(it);o.tier=1;o.spent=it.cost;h.items.push(o);calc(h);if(h===G.me&&parts.length)UI.flash('Built '+it.n+' from '+parts.length+' part'+(parts.length>1?'s':''));return true};
+  const o=Object.create(it);o.tier=1;o.spent=it.cost;h.items.push(o);calc(h);if(parts.length)UI.flashFor(h,'Built '+it.n+' from '+parts.length+' part'+(parts.length>1?'s':''));return true};
 const partOfOwned=(h,id)=>h.items.some(o=>(IT[o.id].parts||[]).includes(id)||(IT[o.id].parts||[]).some(p=>(IT[p].parts||[]).includes(id)));
 const finalsOf=b=>[...new Set(b.filter((id,i)=>!b.slice(i+1).some(r=>(IT[r].parts||[]).includes(id))))];
 nextBuild=h=>{for(const id of finalsOf(h.build)){const it=IT[id];if(!it||h.items.some(i=>i.id===id)||partOfOwned(h,id))continue;if(it.c==='Boots'&&h.items.some(i=>i.c==='Boots'))continue;
@@ -86,9 +86,9 @@ HOOK.update.push(dt=>{if(G.mode!=='classic')return;goalT-=dt;if(goalT>0)return;g
     // gank: help an ally fighting an enemy hero nearby
     for(const a of team){if(a.dead)continue;const e=nearestEnemy(a,280,o=>o.kind==='hero');if(!e)continue;for(const h of ai)if(h!==a&&!h.goal&&dist(h,a)<900&&dist(h,a)>350&&h.hp>h.maxHp*.6&&!nearestEnemy(h,340,o=>o.kind==='hero'))h.goal={x:a.x,y:a.y,until:T+8,why:'gank'}}
     // objectives: group for Drake or Titan
-    const avg=team.reduce((s,h)=>s+h.lv,0)/Math.max(1,team.length),alive=ai.length+(G.me.team===tm&&!G.me.dead?1:0);
+    const avg=team.reduce((s,h)=>s+h.lv,0)/Math.max(1,team.length),alive=ai.length+team.filter(h=>!h.ai&&!h.dead).length;
     if(T>360&&avg>=7&&alive>=3)for(const c of G.camps){if(!MON[c.k].boss||!c.alive)continue;if((G.objT||[])[tm]>T)continue;(G.objT=G.objT||[])[tm]=T+40;
-      for(const h of ai)h.goal={x:c.x,y:c.y,until:T+30,why:'obj',camp:c};if(tm===G.me.team){chat(ai[0]||G.me,'Gather at '+MON[c.k].n+'!');pingAt(c.x,c.y)}break}}});
+      for(const h of ai)h.goal={x:c.x,y:c.y,until:T+30,why:'obj',camp:c};const human=team.find(h=>!h.ai);if(human){chat(ai[0]||human,'Gather at '+MON[c.k].n+'!');pingAt(c.x,c.y,tm)}break}}});
 {const _au=aiUpdate;aiUpdate=function(h,dt){
   if(enemyAI(h)||diff().dodge>0){const thr=dodgeThreat(h);if(thr&&Math.random()<(enemyAI(h)?diff().dodge:.5)){moveU(h,thr[0],thr[1],dt);return}}
   if(enemyAI(h)&&h.hp<h.maxHp*diff().retreat)h.retreat=true;
@@ -100,25 +100,25 @@ function dodgeThreat(h){for(const p of G.projs){if(p.home||p.team===h.team||p.sr
   const pp=rx*uy-ry*ux;if(Math.abs(pp)<h.r+p.r+12){const s=pp>=0?1:-1;return[uy*s,-ux*s]}}return null}
 
 // ---------- pings, quick chat (#25) and tappable minimap (#32) ----------
-function pingAt(x,y){G.pings.push({x,y,T:G.T});G.fx.push({k:'ring',x,y,r:60,t:1.2,T:1.2,col:'#ffcf5a'});Snd.play('ping',.3)}
+function pingAt(x,y,team){G.pings.push({x,y,T:G.T,team});G.fx.push({k:'ring',x,y,r:60,t:1.2,T:1.2,col:'#ffcf5a'});Snd.play('ping',.3)}
 function chat(h,msg){const el=document.createElement('div');el.className='cm';el.innerHTML=`<b style="color:${h.team===G.me.team?'#8fc1ff':'#ff9aa4'}">${uiEsc(h.H.name)}:</b> ${uiEsc(msg)}`;const box=document.getElementById('chat');box.append(el);
   setTimeout(()=>el.classList.add('out'),5500);setTimeout(()=>el.remove(),6000);while(box.children.length>4)box.firstChild.remove()}
 const QUICK=[['Attack!','attack'],['Retreat!','retreat'],['Gather at Drake','drake'],['Gather at Titan','titan'],['Help me!','help'],['On my way','omw']];
-function quick(k){const me=G.me,ai=heroes().filter(h=>h.ai&&!h.dead&&h.team===me.team),T=G.T;const msg=QUICK.find(q=>q[1]===k)[0];chat(me,msg);
-  if(k==='drake'||k==='titan'){const c=G.camps.find(c=>c.k===k);pingAt(c.x,c.y);for(const h of ai)h.goal={x:c.x,y:c.y,until:T+30,why:'obj',camp:c.alive?c:null};if(ai[0])setTimeout(()=>chat(ai[0],'On my way'),700)}
-  else if(k==='help'){pingAt(me.x,me.y);ai.sort((a,b)=>dist(a,me)-dist(b,me)).slice(0,2).forEach(h=>h.goal={x:me.x,y:me.y,until:T+15,why:'help'});if(ai[0])setTimeout(()=>chat(ai[0],'Coming!'),600)}
+function quick(k,me){me=me||G.me;const ai=heroes().filter(h=>h.ai&&!h.dead&&h.team===me.team),T=G.T;const msg=QUICK.find(q=>q[1]===k)[0];chat(me,msg);
+  if(k==='drake'||k==='titan'){const c=G.camps.find(c=>c.k===k);pingAt(c.x,c.y,me.team);for(const h of ai)h.goal={x:c.x,y:c.y,until:T+30,why:'obj',camp:c.alive?c:null};if(ai[0])setTimeout(()=>chat(ai[0],'On my way'),700)}
+  else if(k==='help'){pingAt(me.x,me.y,me.team);ai.sort((a,b)=>dist(a,me)-dist(b,me)).slice(0,2).forEach(h=>h.goal={x:me.x,y:me.y,until:T+15,why:'help'});if(ai[0])setTimeout(()=>chat(ai[0],'Coming!'),600)}
   else if(k==='retreat'){for(const h of ai)if(dist(h,me)<900){h.retreat=true;h.goal=null}}
-  else if(k==='attack'){const t=me.lock&&!me.lock.dead?me.lock:nearestEnemy(me,600,o=>o.kind==='hero')||nearestEnemy(me,600);if(t){pingAt(t.x,t.y);for(const h of ai)if(dist(h,me)<1000)h.goal={x:t.x,y:t.y,until:T+8,why:'attack'}}}
-  else pingAt(me.x,me.y);document.getElementById('qwheel').hidden=true}
+  else if(k==='attack'){const t=me.lock&&!me.lock.dead?me.lock:nearestEnemy(me,600,o=>o.kind==='hero')||nearestEnemy(me,600);if(t){pingAt(t.x,t.y,me.team);for(const h of ai)if(dist(h,me)<1000)h.goal={x:t.x,y:t.y,until:T+8,why:'attack'}}}
+  else pingAt(me.x,me.y,me.team);if(me===G.me)document.getElementById('qwheel').hidden=true}
 document.getElementById('pingB').addEventListener('click',()=>{const w=document.getElementById('qwheel');w.hidden=!w.hidden;if(!w.hidden)w.innerHTML=QUICK.map(([t,k])=>`<button data-q="${k}">${t}</button>`).join('')});
 document.getElementById('qwheel').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)quick(b.dataset.q)});
 // AI says something when it retreats or sets off for an objective
-{let lastLow=0;HOOK.update.push(()=>{if(G.mode!=='classic'||G.T-lastLow<12)return;const h=heroes().find(x=>x.ai&&x.team===G.me.team&&!x.dead&&x.retreat&&x.hp<x.maxHp*.3&&dist(x,G.me)<1400);if(h){lastLow=G.T;chat(h,'Low health, retreating')}})}
+{let lastLow=0;HOOK.update.push(()=>{if(G.mode!=='classic'||G.T-lastLow<12)return;const hs=heroes().filter(x=>!x.ai&&!x.dead),h=heroes().find(x=>x.ai&&!x.dead&&x.retreat&&x.hp<x.maxHp*.3&&hs.some(p=>p.team===x.team&&dist(x,p)<1400));if(h){lastLow=G.T;chat(h,'Low health, retreating')}})}
 // minimap: tap to look, hold to ping
 let mmHold=null;
 const mmRect=()=>{const vw=innerWidth,ms=Math.min(150,vw*.2);return{x:vw-ms-10,y:62,s:ms}};
 cv.addEventListener('pointerdown',e=>{if(!G.running)return;const r=mmRect();if(e.clientX<r.x||e.clientX>r.x+r.s||e.clientY<r.y||e.clientY>r.y+r.s)return;e.stopImmediatePropagation();
-  const wx=(e.clientX-r.x)/r.s*W,wy=(e.clientY-r.y)/r.s*H;G.look={x:wx,y:wy};mmHold={t:setTimeout(()=>{pingAt(wx,wy);chat(G.me,'Look here!');mmHold=null},450)};cv.setPointerCapture(e.pointerId)},{capture:true});
+  const wx=(e.clientX-r.x)/r.s*W,wy=(e.clientY-r.y)/r.s*H;G.look={x:wx,y:wy};mmHold={t:setTimeout(()=>{pingAt(wx,wy,G.me.team);chat(G.me,'Look here!');mmHold=null},450)};cv.setPointerCapture(e.pointerId)},{capture:true});
 cv.addEventListener('pointermove',e=>{if(!G.look)return;const r=mmRect();G.look={x:Math.max(0,Math.min(1,(e.clientX-r.x)/r.s))*W,y:Math.max(0,Math.min(1,(e.clientY-r.y)/r.s))*H}});
 const mmEnd=()=>{if(mmHold){clearTimeout(mmHold.t);mmHold=null}G.look=null};cv.addEventListener('pointerup',mmEnd);cv.addEventListener('pointercancel',mmEnd);
 

@@ -78,7 +78,7 @@ UI.flash=t=>{$('msg').textContent=t;msgT=1.4};UI.banner=t=>{$('msg').textContent
 let ptsOpen=false;
 UI.hudPts=()=>{const p=$('pts'),me=G.me;p.hidden=!me.pts;if(!me.pts){p.innerHTML='';ptsOpen=false;return}
   p.innerHTML=`<button class="tp" data-tog="1">Train ×${me.pts} ${ptsOpen?'‹':'›'}</button>`+(ptsOpen?ST.map(([k,l,v])=>`<button data-k="${k}" ${me.tp[k]>=5?'disabled':''}>${l} +${v} <small>${me.tp[k]}/5</small></button>`).join(''):'')};
-$('pts').addEventListener('click',e=>{const b=e.target.closest('button'),me=G.me;if(!b)return;if(b.dataset.tog){ptsOpen=!ptsOpen;UI.hudPts();return}if(!me.pts)return;me.tp[b.dataset.k]++;me.pts--;calc(me);hudT=0;UI.hudPts()});
+$('pts').addEventListener('click',e=>{const b=e.target.closest('button'),me=G.me;if(!b)return;if(b.dataset.tog){ptsOpen=!ptsOpen;UI.hudPts();return}if(!me.pts)return;train(me,b.dataset.k);hudT=0;UI.hudPts()});
 function hud(dt){const me=G.me;if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
   if(me.dead)$('msg').textContent='Respawning in '+Math.ceil(me.respawn);else if(msgT<=0)$('msg').textContent='';
   if((hudT-=dt)>0)return;hudT=.15;const s=me.st;$('lvN').textContent=me.lv;$('xpB').style.width=(me.lv>=MAXLV?100:me.xp/need(me.lv)*100)+'%';
@@ -181,8 +181,9 @@ function mgDraw(){const S=MGS;if(!S)return;const{w,h}=S;mx.setTransform(dpr,0,0,
   if(S.msgT>0){mx.globalAlpha=Math.min(1,S.msgT*2);mx.font='700 30px Cinzel,serif';mx.textAlign='center';mx.fillStyle=S.msgC;mx.fillText(S.msg,w/2,h*.25);mx.globalAlpha=1}}
 
 // ---------- main loop ----------
+// an online match (G.net) keeps running while the shop is open
 let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
-  if(MGS&&!$('mgplay').hidden){mgStep(dt);mgDraw()}else{if(G.running&&!G.paused){update(dt*(G.speedMul||1));hud(dt)}draw()}for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
+  if(MGS&&!$('mgplay').hidden){mgStep(dt);mgDraw()}else{if(G.running&&(!G.paused||G.net)){update(dt*(G.speedMul||1));hud(dt)}draw()}for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
 Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS});
 show('lobby');requestAnimationFrame(loop);
 }
