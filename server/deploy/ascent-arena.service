@@ -13,6 +13,7 @@ ExecStart=/usr/bin/node server.js
 Environment=PORT=8080
 Environment=HOST=127.0.0.1
 Environment=MAX_ROOMS=30
+Environment=QUICK_WAIT_MS=45000
 Restart=always
 RestartSec=3
 # keep the game server away from the rest of the machine
