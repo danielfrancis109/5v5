@@ -1,6 +1,6 @@
 // ===== Ascent Arena — engine: simulation, AI, rendering =====
 const UI={flash(){},banner(){},end(){},hudPts(){},rushDone(){},feed(){}};
-const HOOK={world:[],screen:[],update:[],frame:[]};   // extension points used by systems.js and hud.js
+const HOOK={world:[],screen:[],update:[],frame:[],ground:[],post:[]};   // extension points used by systems.js and hud.js
 const G={units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],me:null,T:0,waveT:3,running:false,paused:false,mode:'classic',kills:[0,0],drakeT:[0,0],titanT:[0,0],camX:0,camY:0,sc:1};
 const cv=document.getElementById('cv'),cx=cv.getContext('2d');let dpr=1;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -327,22 +327,12 @@ function drawHero(h){const me=G.me,ally=h.team===me.team;if(h.hidden){if(!ally&&
   cx.fillStyle='#1b140c';circ(h.x-32,y+1,8);cx.fill();txt(h.lv,h.x-32,y+2,11,'#ffcf5a');txt(h.H.name,h.x,y-16,12,ally?'#cfe0ff':'#ffc2c8');
   if(h.stunT>0){cx.strokeStyle='#ffcf5a';cx.setLineDash([4,4]);cx.lineWidth=2;circ(h.x,y-28,8);cx.stroke();cx.setLineDash([])}
   if(h.slowT>0){cx.strokeStyle='#9fd8ff88';cx.lineWidth=2;circ(h.x,h.y,h.r+8);cx.stroke()}}
-function draw(){const vw=innerWidth,vh=innerHeight,me=G.me;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0c0907';cx.fillRect(0,0,vw,vh);if(!me||!G.running&&!G.shown)return;
-  G.sc=Math.min(vw/640,vh/440)*SET.zoom;const sc=G.sc,ww=vw/sc,wh=vh/sc,F=FOUNT[me.team],tx=G.look?G.look.x:me.dead?F[0]:me.x,ty=G.look?G.look.y:me.dead?F[1]:me.y;
-  G.camX=Math.max(0,Math.min(W-ww,tx-ww/2));G.camY=Math.max(0,Math.min(H-wh,ty-wh/2));const camX=G.camX,camY=G.camY;
-  const sx=(Math.random()-.5)*G.shk,sy=(Math.random()-.5)*G.shk;cx.setTransform(dpr*sc,0,0,dpr*sc,(-camX+sx)*dpr*sc,(-camY+sy)*dpr*sc);cx.drawImage(ground,0,0,W,H);drawAnimProps(cx,G.T,camX-80,camY-80,camX+ww+80,camY+wh+80);
-  cx.strokeStyle='rgba(210,240,255,.16)';cx.lineWidth=3;for(let i=0;i<26;i++){const t=((i*.0385+G.T*.004)%1),p=t*W,x=p+Math.sin(t*12)*40+Math.sin(i*7)*60,y=p-Math.sin(t*12)*40-Math.sin(i*7)*60;if(x<camX-60||x>camX+ww+60||y<camY-60||y>camY+wh+60)continue;cx.beginPath();cx.moveTo(x-22,y-22);cx.quadraticCurveTo(x,y-14+Math.sin(G.T*2+i)*6,x+22,y+22);cx.stroke()}
-  for(const t of[0,1]){const[x,y]=FOUNT[t],g=cx.createRadialGradient(x,y,4,x,y,70);g.addColorStop(0,'#fff');g.addColorStop(.4,TC[t]+'cc');g.addColorStop(1,TC[t]+'00');cx.fillStyle=g;circ(x,y,70);cx.fill()}
-  for(const r of G.runes)if(r.alive){const c=RUNES[r.type].col,p=1+Math.sin(G.T*4)*.15;cx.fillStyle=c;cx.shadowColor=c;cx.shadowBlur=18;cx.beginPath();cx.moveTo(r.x,r.y-16*p);cx.lineTo(r.x+11*p,r.y);cx.lineTo(r.x,r.y+16*p);cx.lineTo(r.x-11*p,r.y);cx.fill();cx.shadowBlur=0;txt(RUNES[r.type].n,r.x,r.y-28,13,c)}
-  for(const f of G.fields){cx.fillStyle=f.src.col+'33';circ(f.x,f.y,f.r);cx.fill();cx.strokeStyle=f.src.col+'aa';cx.lineWidth=2;cx.setLineDash([6,6]);cx.lineDashOffset=-G.T*20;circ(f.x,f.y,f.r);cx.stroke();cx.setLineDash([])}
-  for(const c of G.camps)if(!c.alive&&c.x>camX&&c.x<camX+ww&&c.y>camY&&c.y<camY+wh)txt(Math.ceil(c.timer)+'s',c.x,c.y,16,'rgba(243,234,216,.6)');
-  const L=camX-80,R=camX+ww+80,Tp=camY-130,B=camY+wh+80;
-  const vis=G.units.filter(u=>!u.dead&&u.x>L&&u.x<R&&u.y>Tp&&u.y<B&&seeOK(u)).sort((a,b)=>a.y-b.y);
-  for(const u of vis)u.kind==='ward'?drawWard(u):u.kind==='crate'?drawCrate(u):u.kind==='tower'?drawTower(u):u.kind==='minion'?drawMinion(u):u.kind==='monster'?drawMonster(u):drawHero(u);
-  for(const p of G.projs){if(p.x<L||p.x>R||p.y<Tp||p.y>B)continue;const dx=p.x-(p.px??p.x),dy=p.y-(p.py??p.y),m=Math.hypot(dx,dy);if(m>.1){const tl=Math.min(60,p.r*7);cx.strokeStyle=p.col;cx.globalAlpha=.45;cx.lineWidth=p.r*1.3;cx.lineCap='round';cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x-dx/m*tl,p.y-dy/m*tl);cx.stroke();cx.globalAlpha=1}
+// drawing pieces that later files can replace (gfx.js upgrades them)
+function shakeOff(){return[(Math.random()-.5)*G.shk,(Math.random()-.5)*G.shk]}
+function drawProj(p){const dx=p.x-(p.px??p.x),dy=p.y-(p.py??p.y),m=Math.hypot(dx,dy);if(m>.1){const tl=Math.min(60,p.r*7);cx.strokeStyle=p.col;cx.globalAlpha=.45;cx.lineWidth=p.r*1.3;cx.lineCap='round';cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x-dx/m*tl,p.y-dy/m*tl);cx.stroke();cx.globalAlpha=1}
     cx.fillStyle=p.col;cx.shadowColor=p.col;cx.shadowBlur=p.fin?22:12;circ(p.x,p.y,p.r);cx.fill();cx.fillStyle='#fff';circ(p.x,p.y,p.r*.45);cx.fill();cx.shadowBlur=0}
-  cx.globalCompositeOperation='lighter';for(const q of G.parts){if(q.x<L||q.x>R||q.y<Tp||q.y>B)continue;cx.globalAlpha=Math.min(1,q.t/q.T*2);cx.fillStyle=q.col;circ(q.x,q.y,q.s);cx.fill()}cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
-  for(const f of G.fx){const a=f.t/f.T;cx.globalAlpha=Math.min(1,a*1.4);
+function drawParts(L,R,Tp,B){cx.globalCompositeOperation='lighter';for(const q of G.parts){if(q.x<L||q.x>R||q.y<Tp||q.y>B)continue;cx.globalAlpha=Math.min(1,q.t/q.T*2);cx.fillStyle=q.col;circ(q.x,q.y,q.s);cx.fill()}cx.globalAlpha=1;cx.globalCompositeOperation='source-over';}
+function drawFx(f,a){cx.globalAlpha=Math.min(1,a*1.4);
     if(f.k==='num')txt(f.txt,f.x,f.y-(1-a)*34,f.sz||16,f.col);
     else if(f.k==='bigslash'){const p=1-a,s0=f.a-1.3+p*1.2;cx.lineCap='round';cx.shadowColor=f.col;cx.shadowBlur=16;cx.strokeStyle=f.col;cx.lineWidth=14;cx.beginPath();cx.arc(f.x,f.y,f.r,s0,s0+1.7);cx.stroke();cx.shadowBlur=0;cx.strokeStyle='#fff';cx.lineWidth=4;cx.beginPath();cx.arc(f.x,f.y,f.r,s0+.25,s0+1.5);cx.stroke()}
     else if(f.k==='spin'){const p=1-a;cx.strokeStyle=f.col;cx.lineWidth=10;cx.shadowColor=f.col;cx.shadowBlur=14;cx.beginPath();cx.arc(f.h.x,f.h.y,f.r*(.6+p*.4),p*9,p*9+4.5);cx.stroke();cx.shadowBlur=0}
@@ -352,10 +342,24 @@ function draw(){const vw=innerWidth,vh=innerHeight,me=G.me;cx.setTransform(dpr,0
     else if(f.k==='slash'){const p=1-a,r=f.r||22,s0=f.a-.9+p*.6;cx.lineCap='round';cx.strokeStyle=f.col;cx.lineWidth=7;cx.beginPath();cx.arc(f.x,f.y,r,s0,s0+1.2);cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2.5;cx.beginPath();cx.arc(f.x,f.y,r,s0+.2,s0+1.1);cx.stroke()}
     else if(f.k==='line'){cx.strokeStyle=f.col;cx.lineWidth=f.w*1.2;cx.lineCap='round';cx.beginPath();cx.moveTo(f.x,f.y);cx.lineTo(f.x+f.dx*f.len,f.y+f.dy*f.len);cx.stroke()}
     else if(f.k==='bolt'){cx.strokeStyle='#fff7a8';cx.lineWidth=3;cx.beginPath();cx.moveTo(f.x+10,f.y-120);cx.lineTo(f.x-8,f.y-60);cx.lineTo(f.x+6,f.y-40);cx.lineTo(f.x,f.y);cx.stroke()}
-    else if(f.k==='lvl'&&!f.h.dead){cx.strokeStyle='#ffcf5a';cx.lineWidth=3;circ(f.h.x,f.h.y,f.h.r+8+(1-a)*40);cx.stroke()}
-    cx.globalAlpha=1}
+    else if(f.k==='lvl'&&!f.h.dead){cx.strokeStyle='#ffcf5a';cx.lineWidth=3;circ(f.h.x,f.h.y,f.h.r+8+(1-a)*40);cx.stroke()}}
+function draw(){const vw=innerWidth,vh=innerHeight,me=G.me;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0c0907';cx.fillRect(0,0,vw,vh);if(!me||!G.running&&!G.shown)return;
+  G.sc=Math.min(vw/640,vh/440)*SET.zoom;const sc=G.sc,ww=vw/sc,wh=vh/sc,F=FOUNT[me.team],tx=G.look?G.look.x:me.dead?F[0]:me.x,ty=G.look?G.look.y:me.dead?F[1]:me.y;
+  G.camX=Math.max(0,Math.min(W-ww,tx-ww/2));G.camY=Math.max(0,Math.min(H-wh,ty-wh/2));const camX=G.camX,camY=G.camY;
+  const[sx,sy]=shakeOff();cx.setTransform(dpr*sc,0,0,dpr*sc,(-camX+sx)*dpr*sc,(-camY+sy)*dpr*sc);cx.drawImage(ground,0,0,W,H);drawAnimProps(cx,G.T,camX-80,camY-80,camX+ww+80,camY+wh+80);
+  const L=camX-80,R=camX+ww+80,Tp=camY-130,B=camY+wh+80;for(const f of HOOK.ground)f(L,R,Tp,B);
+  cx.strokeStyle='rgba(210,240,255,.16)';cx.lineWidth=3;for(let i=0;i<26;i++){const t=((i*.0385+G.T*.004)%1),p=t*W,x=p+Math.sin(t*12)*40+Math.sin(i*7)*60,y=p-Math.sin(t*12)*40-Math.sin(i*7)*60;if(x<camX-60||x>camX+ww+60||y<camY-60||y>camY+wh+60)continue;cx.beginPath();cx.moveTo(x-22,y-22);cx.quadraticCurveTo(x,y-14+Math.sin(G.T*2+i)*6,x+22,y+22);cx.stroke()}
+  for(const t of[0,1]){const[x,y]=FOUNT[t],g=cx.createRadialGradient(x,y,4,x,y,70);g.addColorStop(0,'#fff');g.addColorStop(.4,TC[t]+'cc');g.addColorStop(1,TC[t]+'00');cx.fillStyle=g;circ(x,y,70);cx.fill()}
+  for(const r of G.runes)if(r.alive){const c=RUNES[r.type].col,p=1+Math.sin(G.T*4)*.15;cx.fillStyle=c;cx.shadowColor=c;cx.shadowBlur=18;cx.beginPath();cx.moveTo(r.x,r.y-16*p);cx.lineTo(r.x+11*p,r.y);cx.lineTo(r.x,r.y+16*p);cx.lineTo(r.x-11*p,r.y);cx.fill();cx.shadowBlur=0;txt(RUNES[r.type].n,r.x,r.y-28,13,c)}
+  for(const f of G.fields){cx.fillStyle=f.src.col+'33';circ(f.x,f.y,f.r);cx.fill();cx.strokeStyle=f.src.col+'aa';cx.lineWidth=2;cx.setLineDash([6,6]);cx.lineDashOffset=-G.T*20;circ(f.x,f.y,f.r);cx.stroke();cx.setLineDash([])}
+  for(const c of G.camps)if(!c.alive&&c.x>camX&&c.x<camX+ww&&c.y>camY&&c.y<camY+wh)txt(Math.ceil(c.timer)+'s',c.x,c.y,16,'rgba(243,234,216,.6)');
+  const vis=G.units.filter(u=>!u.dead&&u.x>L&&u.x<R&&u.y>Tp&&u.y<B&&seeOK(u)).sort((a,b)=>a.y-b.y);
+  for(const u of vis)u.kind==='ward'?drawWard(u):u.kind==='crate'?drawCrate(u):u.kind==='tower'?drawTower(u):u.kind==='minion'?drawMinion(u):u.kind==='monster'?drawMonster(u):drawHero(u);
+  for(const p of G.projs){if(p.x<L||p.x>R||p.y<Tp||p.y>B)continue;drawProj(p)}
+  drawParts(L,R,Tp,B);
+  for(const f of G.fx){drawFx(f,f.t/f.T);cx.globalAlpha=1}
   for(const f of HOOK.world)f(L,R,Tp,B);
-  cx.setTransform(dpr,0,0,dpr,0,0);const vg=cx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*.35,vw/2,vh/2,Math.max(vw,vh)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(10,6,4,.55)');cx.fillStyle=vg;cx.fillRect(0,0,vw,vh);
+  cx.setTransform(dpr,0,0,dpr,0,0);for(const f of HOOK.post)f(vw,vh,ww,wh);const vg=cx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*.35,vw/2,vh/2,Math.max(vw,vh)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(10,6,4,.55)');cx.fillStyle=vg;cx.fillRect(0,0,vw,vh);
   if(me.dead){cx.fillStyle='rgba(30,20,20,.35)';cx.fillRect(0,0,vw,vh)}if(!(SET.hide&&SET.hide.minimap))drawMinimap(vw,ww,wh);for(const f of HOOK.screen)f(vw,vh,ww,wh)}
 function drawMinimap(vw,ww,wh){const me=G.me,ms=Math.min(150,vw*.2),mx=vw-ms-10,my=62,k=ms/W;
   cx.drawImage(ground,mx,my,ms,ms);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(mx,my,ms,ms);

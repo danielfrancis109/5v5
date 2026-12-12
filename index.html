@@ -295,6 +295,22 @@ body.ledit #btns button,body.ledit #ring{outline:2px dashed var(--gold);outline-
 .brow{display:flex;gap:8px;margin-top:8px;align-items:center}#spells .lab{color:var(--mute);margin-right:4px}#spells .spd{flex-basis:100%;color:var(--mute)}
 @media (orientation:portrait) and (max-width:700px){body.battle:not(.rotok) #rotate{display:grid;position:fixed;inset:0;z-index:9;background:rgba(10,8,6,.95);place-items:center;text-align:center;padding:24px}}
 #rotate h2{font:900 28px Cinzel,serif;color:var(--gold);margin:0 0 6px}#rotate p{color:var(--mute)}
+/* motion polish (works with js/gfx.js); turned off by the reduced-motion rule at the top */
+.screen:not([hidden]){animation:scrIn .35s ease-out}
+@keyframes scrIn{from{opacity:0}to{opacity:1}}
+.modes .mode{animation:modeIn .45s cubic-bezier(.2,.9,.3,1.15) backwards}
+.modes .mode:nth-child(2){animation-delay:.05s}.modes .mode:nth-child(3){animation-delay:.1s}.modes .mode:nth-child(4){animation-delay:.15s}.modes .mode:nth-child(5){animation-delay:.2s}.modes .mode:nth-child(6){animation-delay:.25s}
+@keyframes modeIn{from{opacity:0;translate:28px 0}}
+.mode{transition:transform .2s,box-shadow .2s}.mode.main{overflow:hidden}
+.mode.main::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);translate:-120% 0;animation:shine 3.4s ease-in-out 1.2s infinite;pointer-events:none}
+@keyframes shine{0%{translate:-120% 0}30%,100%{translate:120% 0}}
+.hc{transition:translate .18s ease-out,box-shadow .18s,border-color .18s}.hc:hover{translate:0 -4px;box-shadow:0 10px 22px rgba(0,0,0,.45),0 0 14px rgba(255,207,90,.25)}
+.sk.pop{animation:skPop .5s ease-out}
+@keyframes skPop{0%{scale:1}30%{scale:1.2;box-shadow:0 0 0 4px rgba(255,230,150,.6),0 0 28px rgba(255,207,90,.75)}100%{scale:1}}
+#msg.pop{animation:msgPop .42s cubic-bezier(.2,1.6,.4,1)}
+@keyframes msgPop{from{scale:.6;opacity:0}}
+#hud:not([hidden]) #btns{animation:hudIn .5s ease-out}
+@keyframes hudIn{from{opacity:0;translate:0 30px}}
 </style>
 <div id="hud" hidden>
   <div class="htop">
@@ -332,4 +348,5 @@ body.ledit #btns button,body.ledit #ring{outline:2px dashed var(--gold);outline-
 <script src="js/ui.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/meta.js"></script>
+<script src="js/gfx.js"></script>
 </body></html>

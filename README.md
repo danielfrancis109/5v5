@@ -83,6 +83,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ui.js` | Menus, hero gallery, draft, shop, battle HUD, mini games, main loop |
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
+| `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `tools/balance_sim.js` | The duel simulation used to tune hero damage and health |
 
 ## Common changes
