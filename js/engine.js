@@ -9,7 +9,10 @@ const cv=document.getElementById('cv'),cx=cv.getContext('2d');let dpr=1;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inR=(h,t,r)=>t&&!t.dead&&dist(h,t)<r+t.r;
 const heroes=()=>G.units.filter(u=>u.kind==='hero');
-function nearestEnemy(u,r,f){let best=null,bd=r;for(const o of G.units){if(o.dead||o.team===u.team)continue;if(o.team===2&&u.kind!=='hero')continue;if(o.kind==='ward'&&(u.kind!=='hero'||!o.vis))continue;if(o.kind==='hero'&&!o.vis&&u.kind!=='tower')continue;if(f&&!f(o))continue;const d=dist(u,o)-o.r;if(d<bd){bd=d;best=o}}return best}
+function nearestEnemy(u,r,f){let best=null,bd=r;for(const o of G.units){if(o.dead||o.team===u.team)continue;if(o.team===2&&u.kind!=='hero')continue;if(o.kind==='ward'&&(u.kind!=='hero'||!o.vis))continue;if(o.kind==='hero'&&!o.vis&&u.kind!=='tower')continue;if(f&&!f(o))continue;const d=dist(u,o)-o.r;if(d<bd){bd=d;best=o}}
+  // decoys look closer than they are, so bots chase the copy instead of the hero
+  if(u&&u.ai&&u.kind==='hero')for(const o of G.units){if(o.dead||o.pet!=='clone'||o.team===u.team)continue;if(f&&!f(o))continue;const d=(dist(u,o)-o.r)*.55;if(d<bd){bd=d;best=o}}
+  return best}
 const dirOf=(h,t)=>{if(t){const d=dist(h,t)||1;return[(t.x-h.x)/d,(t.y-h.y)/d]}return[h.fx,h.fy]};
 const face=(h,t)=>{const[a,b]=dirOf(h,t);h.fx=a;h.fy=b};
 const guarded=t=>t.core?t.inners.every(i=>!i.dead):!!(t.guard&&!t.guard.dead);
@@ -117,10 +120,19 @@ const SELF=new Set(['shield','rage','heal','haste','stealth']);
 
 // ---------- heroes ----------
 const growth=lv=>(lv-1)+(lv-1)**2/28; // lv1:0, lv5:4.6, lv10:11.9, lv15:21
-function heroStats(H,lv,tp){const R=ROLE[H.role],g=R.g,l=growth(lv);tp=tp||{spd:0,as:0,dmg:0,sh:0};
-  return{hp:R.hp+g.hp*l,spd:BASE_SPD+g.spd*l+tp.spd*TP.spd,as:R.as+g.as*l+tp.as*TP.as,dmg:R.dmg+g.dmg*l+tp.dmg*TP.dmg,sh:R.sh+g.sh*l+tp.sh*TP.sh}}
-function calc(h){const H=h.H,R=ROLE[H.role],g=R.g,l=growth(h.lv),old=h.maxHp;
-  const s={hp:R.hp+g.hp*l,spd:BASE_SPD+g.spd*l+h.tp.spd*TP.spd,as:R.as+g.as*l+h.tp.as*TP.as,dmg:R.dmg+g.dmg*l+h.tp.dmg*TP.dmg,sh:R.sh+g.sh*l+h.tp.sh*TP.sh,rng:H.rng||R.rng,cdr:0,ls:0,reg:0,mon:0,mg:0,amp:0};
+// Move speed: every hero starts at HERO_SPD (20). Role pace (g.spd) is scaled by SPD_K so the
+// fastest role, assassin at +5.2, reaches 46 at level 15 (growth 21) and nobody's level speed
+// passes SPD_CAP (48). Training points and items add after that cap.
+// Short range: strike range under MELEE_LINE (140) is disadvantaged. short = (140 - range) / 140.
+// Attack speed is multiplied by 1 + 0.70*short and power by 1 + 0.45*short. Ranged heroes get 1.
+function strikeStats(H,lv,tp){const R=ROLE[H.role],g=R.g,l=growth(lv);tp=tp||{spd:0,as:0,dmg:0,sh:0};
+  const rng=H.rng||R.rng,short=Math.max(0,(MELEE_LINE-rng)/MELEE_LINE);
+  return{hp:R.hp+g.hp*l,spd:Math.min(SPD_CAP,HERO_SPD+g.spd*SPD_K*l)+tp.spd*TP.spd,
+    as:(R.as+g.as*l+tp.as*TP.as)*(1+.70*short),dmg:(R.dmg+g.dmg*l+tp.dmg*TP.dmg)*(1+.45*short),
+    sh:R.sh+g.sh*l+tp.sh*TP.sh,rng}}
+function heroStats(H,lv,tp){const s=strikeStats(H,lv,tp);return{hp:s.hp,spd:s.spd,as:s.as,dmg:s.dmg,sh:s.sh}}
+function calc(h){const H=h.H,old=h.maxHp,b=strikeStats(H,h.lv,h.tp);
+  const s={hp:b.hp,spd:b.spd,as:b.as,dmg:b.dmg,sh:b.sh,rng:b.rng,cdr:0,ls:0,reg:0,mon:0,mg:0,amp:0};
   for(const it of h.items){const is=itemStats(it,it.tier);for(const k in is)s[k]+=is[k]}
   s.cdr=Math.min(.4,s.cdr);s.as=Math.min(2.5,s.as);h.st=s;h.pasT={};for(const i of h.items)if(i.p)h.pasT[i.p]=i.tier;h.pas=new Set(Object.keys(h.pasT));
   if(old)h.hp+=s.hp-old;h.maxHp=s.hp;h.hp=Math.min(h.hp,h.maxHp)}
