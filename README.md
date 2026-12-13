@@ -26,7 +26,7 @@ cd server && npm install && npm start
 # then open http://localhost:8080 and tap Play online
 ```
 
-Create a room, send the link, and friends join from it. Empty seats are played by the AI. [docs/ONLINE.md](docs/ONLINE.md) explains how it works and how to put it on a VPS with HTTPS.
+Tap **Quick match** to join an open lobby with other players, or create a lobby of your own and send its link to friends. Open lobbies start on a short countdown, and AI heroes play the empty seats. [docs/ONLINE.md](docs/ONLINE.md) explains how it works and how to put it on a VPS with HTTPS.
 
 ## Controls
 
@@ -118,7 +118,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 
 ## Roadmap
 
-- **Online:** rooms from a link work now. Accounts, matchmaking with strangers, ranked play and server-side fog of war are next.
+- **Online:** quick match and lobbies from a link work now. Accounts, skill-based matchmaking, ranked play and server-side fog of war are next.
 - **iPhone app:** wrap the page with Capacitor and set `window.AA_SERVER` to the VPS address (see [docs/ONLINE.md](docs/ONLINE.md)).
 - **Art:** painted hero sprite sheets and environment tiles to replace the code-drawn placeholders.
 - **Match length:** with the slow starting speed, AI-only test matches ran past 30 minutes. Late-game tower damage or faster minions would shorten them.

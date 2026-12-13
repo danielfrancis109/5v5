@@ -115,7 +115,7 @@ function browserClient(port, search) {
 }
 
 function startServer(port) {
-  const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), HOST: '127.0.0.1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), HOST: '127.0.0.1', QUICK_WAIT_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; p.stdout.on('data', d => { log += d }); p.stderr.on('data', d => { log += d });
   p.log = () => log;
   return p;
@@ -166,7 +166,7 @@ async function server() {
 
     const A = new Client(port, 'A'), B = new Client(port, 'B'), C = new Client(port, 'C');
     await test('server: create a room, others join with its code', async () => {
-      await A.open(); A.send({ t: 'create', name: 'Ann' });
+      await A.open(); A.send({ t: 'create', name: 'Ann', pub: false });
       await A.until(() => A.room, 3000, 'the room');
       assert.match(A.code, /^[A-Z0-9]{5}$/); assert.strictEqual(A.room.host, A.pid);
       await B.open(); B.send({ t: 'join', code: A.code.toLowerCase(), name: 'Ben<script>' });
@@ -253,7 +253,7 @@ async function server() {
     });
 
     await test('server: rooms do not leak between each other', async () => {
-      const E = new Client(port, 'E'); await E.open(); E.send({ t: 'create', name: 'Eve' });
+      const E = new Client(port, 'E'); await E.open(); E.send({ t: 'create', name: 'Eve', pub: false });
       await E.until(() => E.room, 3000, 'a room');
       assert.notStrictEqual(E.code, A.code);
       assert.strictEqual(E.room.players.length, 1);
@@ -265,7 +265,7 @@ async function server() {
 
     await test('browser: two players create and join from the page, play, buy and see each other', async () => {
       const P = browserClient(port, '');
-      P.run(`showOnline();NET.connect(()=>NET.send({t:'create',name:'Pat'}))`);
+      P.run(`showOnline();NET.connect(()=>NET.send({t:'create',name:'Pat',pub:false}))`);
       for (let i = 0; i < 100 && !P.run('NET.room'); i++) await sleep(20);
       const code = P.run('NET.code'); assert.match(code, /^[A-Z0-9]{5}$/);
       assert.ok(P.el('onBody').innerHTML.includes(code), 'the room screen shows the code');
@@ -312,7 +312,7 @@ async function server() {
 
     await test('browser: a fast match (double speed) shows fights, damage and deaths without page errors', async () => {
       const P = browserClient(port, '');
-      P.run(`NET.connect(()=>NET.send({t:'create',name:'Solo'}))`);
+      P.run(`NET.connect(()=>NET.send({t:'create',name:'Solo',pub:false}))`);
       for (let i = 0; i < 100 && !P.run('NET.room'); i++) await sleep(20);
       P.run(`NET.send({t:'opts',opts:{mode:'custom',size:5,lanes:4,speed:2}});NET.send({t:'pick',team:0,hero:'warden',lane:NET.room.lanes[0]})`);
       await sleep(200);
@@ -328,6 +328,58 @@ async function server() {
       console.log('     page saw', seen, 'in', Math.round((Date.now() - t0) / 1000), 's');
       P.run('NET.ws&&NET.ws.close()');
       assert.deepStrictEqual(P.errors, [], 'page errors:\n' + P.errors.slice(0, 5).join('\n'));
+    });
+
+    await test('quick match: players land in the same open lobby, never in a friends-only one', async () => {
+      const X = new Client(port, 'X'); await X.open(); X.send({ t: 'create', name: 'Xan', pub: false });
+      await X.until(() => X.room, 3000, 'a room');
+      assert.strictEqual(X.room.pub, false); assert.strictEqual(X.room.startIn, 0, 'a friends-only lobby has no countdown');
+      const Q1 = new Client(port, 'Q1'), Q2 = new Client(port, 'Q2');
+      await Q1.open(); Q1.send({ t: 'quick', name: 'Quinn' });
+      await Q1.until(() => Q1.room, 3000, 'a room');
+      assert.notStrictEqual(Q1.code, X.code, 'not placed in the friends-only lobby');
+      assert.ok(Q1.room.pub && Q1.room.startIn > 0, 'an open lobby counts down');
+      await Q2.open(); Q2.send({ t: 'quick', name: 'Quill' });
+      await Q2.until(() => Q2.room, 3000, 'a room');
+      assert.strictEqual(Q2.code, Q1.code, 'the second quick match player joins the first');
+      assert.deepStrictEqual(Q2.room.players.map(p => p.team).sort(), [0, 1], 'one on each team');
+      Q1.send({ t: 'pick', hero: 'warden', lane: 'top' });   // Q2 picks nothing: a hero is picked for them
+      // the countdown runs out and the match starts with AI in the other eight seats
+      await Promise.all([Q1, Q2].map(c => c.until(() => c.start && c.ready, 9000, 'the match to start by itself')));
+      assert.ok(Q1.start.you > 0 && Q2.start.you > 0);
+      await Q1.until(() => Q1.me() && Q1.units.get(Q2.start.you), 3000, 'both heroes');
+      assert.strictEqual(Q1.me().key, 'warden');
+      const q2 = Q1.units.get(Q2.start.you);
+      assert.ok(q2.key && q2.key !== 'warden' && q2.ai === false, 'Q2 got a free hero of their own');
+      assert.strictEqual([...Q1.units.values()].filter(u => u.kind === 'hero').length, 10);
+      // a third quick match player is not put into a match being played: they get the open lobby X opens
+      X.send({ t: 'opts', opts: { pub: true } });
+      await X.until(() => X.room.pub && X.room.startIn > 0, 3000, 'the lobby to open');
+      const Q3 = new Client(port, 'Q3'); await Q3.open(); Q3.send({ t: 'quick', name: 'Quentin' });
+      await Q3.until(() => Q3.room, 3000, 'a room');
+      assert.strictEqual(Q3.code, X.code, 'placed in the lobby that was opened');
+      // the host closes it again, and the countdown stops
+      X.send({ t: 'opts', opts: { pub: false } });
+      await X.until(() => !X.room.pub && X.room.startIn === 0, 3000, 'the lobby to close');
+      // more time from the host
+      X.send({ t: 'opts', opts: { pub: true } });
+      await X.until(() => X.room.pub && X.room.startIn > 0, 3000, 'the lobby to open');
+      const before = X.room.startIn; X.send({ t: 'wait' });
+      await X.until(() => X.room.startIn > before + 20000, 3000, 'more time');
+      for (const c of [X, Q1, Q2, Q3]) c.close();
+    });
+
+    await test('browser: the Quick match button puts the page in an open lobby with a countdown', async () => {
+      const P = browserClient(port, '');
+      P.run(`showOnline()`);
+      assert.ok(P.el('onBody').innerHTML.includes('data-on="quick"'), 'the Quick match button is shown');
+      P.run(`NET.connect(()=>NET.send({t:'quick',name:'Pia'}))`);
+      for (let i = 0; i < 100 && !P.run('NET.room'); i++) await sleep(20);
+      const html = P.el('onBody').innerHTML;
+      assert.ok(/Match starts in 0:0\d/.test(html), 'the countdown shows');
+      assert.ok(html.includes('Quick match players can join') && html.includes('Start now'), 'the host can close the lobby or start now');
+      P.run('NET.ws&&NET.ws.close()');
+      assert.deepStrictEqual(P.errors, []);
     });
 
     B.close(); C.close();

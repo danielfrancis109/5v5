@@ -44,11 +44,16 @@ wss.on('connection', ws => {
     if (--budget < 0) return;
     let m; try { m = JSON.parse(raw) } catch (e) { return }
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'create') {
-      if (ws.room) ws.room.leave(ws);
+    if (m.t === 'create' || m.t === 'quick') {
+      if (ws.room) { ws.room.leave(ws); ws.room = null }
+      // quick match: the open lobby with the most players waiting, else a new open lobby
+      if (m.t === 'quick') {
+        const best = [...rooms.values()].filter(r => r.canQuickJoin()).sort((a, b) => b.seated() - a.seated() || a.created - b.created)[0];
+        if (best) return best.join(ws, { name: m.name });
+      }
       if (rooms.size >= MAX_ROOMS) return ws.send(JSON.stringify({ t: 'err', m: 'The server is busy. Try again in a few minutes.' }));
       let code; do code = newCode(); while (rooms.has(code));
-      const room = new Room(code); rooms.set(code, room); room.join(ws, m); return;
+      const room = new Room(code, { pub: m.t === 'quick' || m.pub !== false }); rooms.set(code, room); room.join(ws, { name: m.name }); return;
     }
     if (m.t === 'join') {
       const room = rooms.get(String(m.code || '').toUpperCase());
