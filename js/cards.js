@@ -1,0 +1,348 @@
+// ===== Ascent Arena — Hero Cards: a real-time card battle mini game (rules only) =====
+// No DOM here: js/cardsui.js draws the arena and takes input, server/test/cards.test.js runs matches in Node.
+//
+// The arena is 18 x 32 tiles. Side 0 plays from the bottom, side 1 from the top. A river crosses the middle (y 16)
+// with a bridge in each lane. Each side has two spires and a keep. The keep sleeps until it is hit or a spire falls.
+// Players spend Aether (up to 10, refilling over time, twice as fast in the last minute) to deploy hero cards on
+// their own half, or in an enemy lane whose spire has fallen. A spire is worth 1 crown, the keep ends the match.
+// 3 minutes, then 1 minute of overtime if the crowns are level.
+//
+// Every hero in HEROES (all 50, and any added later) is a card:
+//  - health, damage, speed and reach come from its role (scaled by the hero's own reach); its cost from the role
+//  - its basic attack style (cleave, splash, bounce, chain, lifesteal...) and its finisher every Nth attack
+//  - its three skills, cast on their own cooldowns when the moment fits (a leap when a foe is near, a heal when hurt...)
+const CB=(()=>{
+const W=18,H=32,RIV=16,BR=[3.5,14.5],BRW=1.15,K=1/65,MATCH=180,OT=60,MAXA=10,AREG=1/2.8,DEPLOY=1;
+const ROLES={
+  Tank:    {hp:1900,dmg:92, hit:1.5, rng:1.05,spd:.9, cost:5,sight:5.5,r:.62},
+  Fighter: {hp:1150,dmg:120,hit:1.2, rng:1.05,spd:1.15,cost:4,sight:5.5,r:.5},
+  Assassin:{hp:720, dmg:140,hit:.95, rng:.9, spd:1.5, cost:3,sight:6,  r:.44},
+  Mage:    {hp:560, dmg:112,hit:1.5, rng:5,   spd:1,   cost:4,sight:6,  r:.45,ranged:1},
+  Marksman:{hp:500, dmg:84, hit:1.05,rng:6,   spd:1.05,cost:3,sight:6.5,r:.44,ranged:1},
+  Support: {hp:660, dmg:62, hit:1.3, rng:5,   spd:1,   cost:3,sight:6,  r:.45,ranged:1}};
+// per-hero touches: siege heroes only go for buildings, a few fly over the river, a few cost one less
+const TWEAK={
+  warden:{cost:4,hp:1650},tidewall:{cost:4,hp:1550},
+  bastion:{tgt:'build'},grumhorn:{tgt:'build',spd:1.05},emberhide:{tgt:'build'},ironhoof:{tgt:'build',spd:1.15,hp:1350,cost:5},
+  kestrel:{fly:1},corvin:{fly:1},pip:{cost:2,hp:380},kaida:{cost:3,hp:900}};
+const BUILD={spire:{hp:4400,dmg:125,hit:.8,rng:7.6,r:1.05},keep:{hp:6400,dmg:145,hit:.9,rng:7.6,r:1.45}};
+const SUSTAIN=new Set(['heal','shield','wall','stealth','clone','guardian','rewind','roll','transform','taunt']);
+const SKILL_CD=s=>Math.max(SUSTAIN.has(s.t)?9:4,Math.min(16,(s.cd||10)*.55));
+
+// ---------- the cards ----------
+const descS={
+  bash:p=>`Stuns the foe in front for ${p.stun||1}s`,leap:p=>'Leaps onto a foe and slams the area'+(p.stun||p.air?', stunning':''),
+  dash:p=>'Dashes onto a foe and strikes'+(p.stun?', stunning':''),charge:()=>'Charges through every foe in a line',
+  pull:()=>'Hooks a foe and drags it in',line:()=>'A long strike through a whole line',execute:()=>'A heavy blow that grows on wounded foes',
+  stealth:p=>`Vanishes for ${p.dur||3}s; the next hit deals double`,blink:()=>'Blinks behind the enemy back line',roll:()=>'Rolls clear; the next hit deals double',
+  bolt:p=>(p.boom?'An exploding bolt':p.pierce?'A piercing shot down the lane':'A skillshot')+(p.stun?' that stuns':p.slow?' that slows':''),
+  fan:p=>`${p.n||5} shots in a fan`,haste:p=>'Speeds up '+(p.ally?'nearby allies':'itself'),heal:()=>'Heals itself and nearby allies',
+  nova:p=>'Blasts everything around it'+(p.stun||p.air?', stunning':p.slow?', slowing':''),zone:p=>`A burning field for ${p.dur||4}s`+(p.slow?' that slows':''),
+  rage:()=>'Attacks much faster for a while',meteor:()=>'Calls a strike down on a crowd',shield:p=>'Shields '+(p.ally?'itself and allies':'itself'),
+  taunt:()=>'Taunts nearby foes into attacking it',wall:()=>'Raises a barrier that shields nearby allies',transform:()=>'Grows huge: more damage and a shield',
+  frenzy:()=>'Each hit speeds up its attacks',arena:()=>'Rings the area and blasts foes inside',phase:p=>`Flashes through up to ${p.n||4} foes`,
+  summon:p=>`Summons a ${p.pet||'spirit'} to fight beside it`,clone:()=>'Leaves a shadow double that fights',trap:()=>'Sets a snare that stuns',
+  channel:()=>'Fires a barrage at a crowd',windup:()=>'Winds up a huge shot down the lane',global:()=>'Lightning strikes foes all over the arena',
+  silence:()=>'Blasts and silences foes: no skills',guardian:()=>'Keeps nearby allies from dying for a moment',rewind:()=>'Rewinds its wounds'};
+const descF={shock:'blast at the target',spin:'spin hitting all around',lance:'thrust through a line',smite:'crushing blow that stuns',crit:'critical strike',heavy:'exploding shot',
+  volley:'several shots at once',chain:'bolt that chains',rail:'piercing rail shot',drain:'strike that heals',frost:'chilling strike',knock:'strike that knocks back',mend:'strike that heals allies',exec:'finishing cut on the wounded'};
+const ATKC={melee:'Heavy single strikes',cleave3:'Sweeping strikes hit foes beside the target',double:'Every attack strikes twice',pierce:'Thrusts pierce a line',
+  bounce:'Shots bounce to 2 more foes',chain:'Lightning chains to 3 more foes',kite:'Long, quick shots',splash:'Attacks explode on impact',heal:'Attacks heal the weakest ally',
+  lifesteal:'Heals from its hits',stack:'Hits on one target keep growing',frost:'Attacks slow the target',rpierce:'Bolts punch through every foe'};
+const normSk=s=>Array.isArray(s)?{n:s[0],t:s[1],cd:s[2],r:s[3],p:s[4]||{}}:{n:s.n,t:s.t,cd:s.cd,r:s.r,p:s.p||{}};
+const normFin=f=>!f?null:Array.isArray(f)?{n:f[0],every:f[1],kind:f[2],p:f[3]||{}}:{n:f.n,every:f.every,kind:f.kind,p:f.p||{}};
+let CARDS=null,CARDL=null;
+function roster(){const out=[],seen=new Set();
+  if(typeof HEROES!=='undefined')for(const k in HEROES){out.push(HEROES[k]);seen.add(k)}
+  return out}
+function makeCard(h){const R=ROLES[h.role]||ROLES.Fighter,T=TWEAK[h.key]||{},base=(typeof ROLE!=='undefined'&&ROLE[h.role])?ROLE[h.role].rng:100;
+  const rng=R.ranged?Math.max(4.4,Math.min(6.6,R.rng*(h.rng||base)/base)):Math.max(.85,Math.min(1.7,R.rng*(h.rng||base)/base));
+  const sk=(h.sk||[]).slice(0,3).map(normSk).map(s=>Object.assign(s,{d:(descS[s.t]||(()=>'A signature strike'))(s.p),cdc:SKILL_CD(s)}));
+  const fin=normFin(h.fin);if(fin)fin.d=descF[fin.kind]||'signature strike';
+  return{key:h.key,name:h.name,role:h.role,c1:h.c1||'#ffcf5a',c2:h.c2||'#3a2a10',lore:h.lore||'',atk:h.atk||'melee',atkD:ATKC[h.atk]||'Heavy single strikes',
+    cost:T.cost||R.cost,hp:T.hp||R.hp,dmg:R.dmg,hit:R.hit,rng:+rng.toFixed(2),spd:T.spd||R.spd,r:R.r,sight:R.sight,ranged:!!R.ranged,fly:!!T.fly,tgt:T.tgt||'any',sk,fin,H:h}}
+function cards(){if(!CARDS){CARDL=roster().map(makeCard);CARDS=Object.fromEntries(CARDL.map(c=>[c.key,c]))}return CARDL}
+const card=k=>(cards(),CARDS[k]);
+function refresh(){CARDS=CARDL=null;return cards()}
+
+// ---------- helpers ----------
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const gap=(a,b)=>dist(a,b)-(a.r||0)-(b.r||0);
+const isB=u=>u.kind==='spire'||u.kind==='keep';
+const fwd=sd=>sd===0?-1:1;                              // the direction a side attacks in
+const mine=(sd,y)=>sd===0?y>RIV:y<RIV;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function shuffle(S,a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=S.rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// ---------- a match ----------
+function create(o){o=o||{};cards();const S={t:0,time:MATCH,ot:false,over:false,win:-1,why:'',rand:mulberry(o.seed||(Math.random()*1e9|0)),
+  nid:1,units:[],proj:[],zones:[],fx:[],delay:[],ev:[],p:[],ai:[null,null],stats:[{played:0,dmg:0},{played:0,dmg:0}]};
+  for(const sd of[0,1]){let deck=(o.decks&&o.decks[sd]||[]).filter(card);if(!deck.length&&o.ai&&o.ai[sd])deck=aiDeck(S,o.ai[sd]);if(deck.length<8)deck=deck.concat(randomDeck(S,8-deck.length,deck));deck=shuffle(S,deck.slice(0,8));
+    S.p.push({aether:5,hand:deck.slice(0,4),queue:deck.slice(4),deck:deck.slice(),crowns:0});
+    const y=sd===0?H:0,f=sd===0?-1:1;
+    addB(S,sd,'spire',BR[0],y+f*6.5,0);addB(S,sd,'spire',BR[1],y+f*6.5,1);addB(S,sd,'keep',W/2,y+f*3,-1)}
+  if(o.ai)for(const sd of[0,1])if(o.ai[sd])setAI(S,sd,o.ai[sd]);
+  return S}
+// a sensible deck for the AI: a tank or two, ranged damage, area damage and something cheap
+function aiDeck(S,level){const all=shuffle(S,cards().map(c=>c.key)),out=[],take=(f,n)=>{for(const k of all){if(n<=0)break;const c=card(k);if(!out.includes(k)&&f(c)){out.push(k);n--}}};
+  if(level==='easy')return all.slice(0,8);
+  take(c=>c.role==='Tank'||c.tgt==='build',level==='hard'?2:1);take(c=>c.ranged&&isSplash(c),2);take(c=>c.ranged,1);take(c=>c.cost<=3&&!c.ranged,2);take(()=>true,8-out.length);return out}
+function randomDeck(S,n,have){const pool=cards().map(c=>c.key).filter(k=>!(have||[]).includes(k));return shuffle(S,pool).slice(0,n)}
+function addB(S,sd,kind,x,y,lane){const B=BUILD[kind];const u={id:S.nid++,kind,side:sd,lane,x,y,r:B.r,hp:B.hp,max:B.hp,dmg:B.dmg,hit:B.hit,rng:B.rng,cd:0,active:kind==='spire',ranged:1,face:fwd(sd)};S.units.push(u);return u}
+const blds=(S,sd)=>S.units.filter(u=>isB(u)&&u.side===sd);
+
+// where a side may deploy: its own half, plus the enemy half of a lane whose enemy spire is down (up to 6.5 tiles past the river)
+function canDeploy(S,sd,x,y){if(!(x>=.5&&x<=W-.5&&y>=.5&&y<=H-.5))return false;
+  let ok=mine(sd,y)&&Math.abs(y-RIV)>=1;
+  if(!ok&&!mine(sd,y)){const lane=x<W/2?0:1,sp=S.units.find(u=>u.kind==='spire'&&u.side!==sd&&u.lane===lane);
+    if(sp&&sp.dead){const far=sd===0?RIV-1-y:y-RIV-1;ok=far>=0&&far<=6.5}}
+  if(!ok)return false;
+  for(const b of S.units)if(isB(b)&&!b.dead&&dist(b,{x,y})<b.r+.35)return false;
+  return true}
+// play hand card i at (x, y); returns the new unit or null
+function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&&card(k);if(!c||P.aether<c.cost||!canDeploy(S,sd,x,y))return null;
+  P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
+  const u=spawn(S,sd,c,x,y);S.ev.push({k:'play',side:sd,key:k,x,y});fx(S,'deploy',x,y,{r:1.2,col:c.c1,t:.6});return u}
+function spawn(S,sd,c,x,y,o){o=o||{};const u={id:S.nid++,kind:o.kind||'hero',key:c.key,c,side:sd,x,y,r:c.r*(o.scale||1),hp:c.hp*(o.hpm||1),max:c.hp*(o.hpm||1),
+  dmg:c.dmg*(o.dmgm||1),hit:c.hit,rng:c.rng,spd:c.spd,sight:c.sight,ranged:c.ranged,fly:c.fly,tgt:o.tgt||c.tgt,cd:.3,dep:o.dep==null?DEPLOY:o.dep,
+  sk:o.noSkills?[]:c.sk.map((s,i)=>({s,cd:[.4,2.2,4][i]})),fin:o.noSkills?null:c.fin,hits:0,stk:0,lastT:0,target:null,face:fwd(sd),
+  slowT:0,slow:0,stunT:0,silT:0,stealthT:0,sh:0,shT:0,rageT:0,rageAs:0,hasteT:0,hasteV:0,guardT:0,tauntT:0,tauntBy:null,nextMul:1,frenzy:0,growT:0,
+  life:o.life||0,atkA:0,castA:0,mv:0,lastCast:''};S.units.push(u);return u}
+
+// ---------- damage ----------
+function hurt(S,src,t,amt,o){if(!t||t.dead||!(amt>0))return 0;o=o||{};
+  if(isB(t)&&o.skill)amt*=.45;
+  if(t.kind==='keep'&&!t.active){t.active=true;S.ev.push({k:'wake',side:t.side})}
+  if(t.sh>0){const a=Math.min(t.sh,amt);t.sh-=a;amt-=a}
+  if(t.guardT>0&&amt>=t.hp)amt=Math.max(0,t.hp-1);
+  t.hp-=amt;if(src&&src.side!=null&&src.side!==t.side)S.stats[src.side].dmg+=amt;
+  if(amt>0)S.ev.push({k:'hit',id:t.id,a:amt,x:t.x,y:t.y,side:t.side,b:isB(t),src:src&&src.id,sk:!!o.skill});
+  if(t.hp<=0)kill(S,t,src);return amt}
+function heal(S,t,a){if(!t||t.dead||isB(t))return;const n=Math.min(t.max-t.hp,a);if(n>0){t.hp+=n;S.ev.push({k:'heal',id:t.id,a:n,x:t.x,y:t.y})}}
+function kill(S,t,src){if(t.dead)return;t.dead=true;t.hp=0;fx(S,isB(t)?'fall':'die',t.x,t.y,{r:isB(t)?2.4:1,col:isB(t)?'#c9b48a':t.c?t.c.c1:'#fff',t:isB(t)?1.4:.6});
+  S.ev.push({k:'die',id:t.id,x:t.x,y:t.y,side:t.side,b:isB(t),kind:t.kind});
+  if(t.kind==='spire'){S.p[1-t.side].crowns++;const kp=S.units.find(u=>u.kind==='keep'&&u.side===t.side);if(kp&&!kp.dead&&!kp.active){kp.active=true;S.ev.push({k:'wake',side:t.side})}}
+  if(t.kind==='keep'){S.p[1-t.side].crowns=3;end(S,1-t.side,'keep')}}
+function fx(S,k,x,y,o){S.fx.push(Object.assign({k,x,y,t:.5,T:0},o||{}));if(o&&o.t)S.fx[S.fx.length-1].T=o.t;else S.fx[S.fx.length-1].T=.5}
+function end(S,win,why){if(S.over)return;S.over=true;S.win=win;S.why=why;S.ev.push({k:'end',win,why})}
+
+// ---------- targeting ----------
+const hitsAir=u=>u.ranged||isB(u);
+function canHit(u,t){return t&&!t.dead&&t.side!==u.side&&!(t.stealthT>0)&&!(t.dep>0&&t.kind!=='hero'?false:false)&&(!t.fly||hitsAir(u))&&(u.tgt!=='build'||isB(t))}
+function foes(S,u,o){o=o||{};const out=[];for(const t of S.units){if(t.dead||t.side===u.side||t.stealthT>0)continue;if(o.noB&&isB(t))continue;if(o.ground&&t.fly)continue;
+    const d=dist(t,o.at||u)-t.r;if(d<=(o.r==null?99:o.r))out.push(t)}return out}
+function allies(S,u,r){return S.units.filter(t=>!t.dead&&!isB(t)&&t.side===u.side&&dist(t,u)<=r)}
+function nearest(u,list){let b=null,bd=1e9;for(const t of list){const d=gap(u,t);if(d<bd){bd=d;b=t}}return b}
+function acquire(S,u){
+  if(u.tauntT>0&&u.tauntBy&&!u.tauntBy.dead&&canHit(u,u.tauntBy))return u.tauntBy;
+  const T=u.target;if(T&&canHit(u,T)&&gap(u,T)<=u.rng+.15)return T;   // keep hitting what is in reach
+  let best=null,bd=1e9;
+  if(u.tgt!=='build')for(const t of S.units){if(isB(t)||!canHit(u,t))continue;const d=gap(u,t);if(d<u.sight&&d<bd){bd=d;best=t}}
+  if(best)return best;
+  for(const t of S.units){if(!isB(t)||t.dead||t.side===u.side)continue;const d=pathLen(u,t);if(d<bd){bd=d;best=t}}
+  return best}
+function pathLen(u,t){if(u.fly||(u.y>RIV)===(t.y>RIV))return dist(u,t);const bx=BR[Math.abs(u.x-BR[0])<Math.abs(u.x-BR[1])?0:1];return Math.hypot(u.x-bx,u.y-RIV)+Math.hypot(t.x-bx,t.y-RIV)}
+// where a ground unit should walk next to reach (tx, ty): over the nearest bridge if the river is in the way
+function waypoint(u,tx,ty){if(u.fly)return[tx,ty];const inRiv=Math.abs(u.y-RIV)<1.05,side=u.y>RIV,tside=ty>RIV;
+  if(!inRiv&&side===tside)return[tx,ty];
+  const bx=BR[Math.abs(u.x-BR[0])<Math.abs(u.x-BR[1])?0:1];
+  if(!inRiv)return[bx,RIV+(side?.9:-.9)];
+  return[bx,RIV+(tside?1.4:-1.4)]}
+function keepOutOfRiver(u){if(u.fly||isB(u))return;if(Math.abs(u.y-RIV)<1){const bx=BR[Math.abs(u.x-BR[0])<Math.abs(u.x-BR[1])?0:1];
+    if(Math.abs(u.x-bx)>BRW){if(Math.abs(u.x-bx)<BRW+.6)u.x=bx+Math.sign(u.x-bx)*BRW;else u.y=u.y>RIV?RIV+1:RIV-1}}
+  u.x=clamp(u.x,.4,W-.4);u.y=clamp(u.y,.4,H-.4)}
+function moveTo(u,tx,ty,dt){const[wx,wy]=waypoint(u,tx,ty),dx=wx-u.x,dy=wy-u.y,m=Math.hypot(dx,dy);if(m<.02)return;
+  const sp=u.spd*(1+(u.hasteT>0?u.hasteV:0))*(u.slowT>0?1-u.slow:1)*dt,st=Math.min(m,sp);u.x+=dx/m*st;u.y+=dy/m*st;u.mv=.15;if(Math.abs(dx)>.05)u.face=dx>0?1:-1;keepOutOfRiver(u)}
+
+// ---------- attacks ----------
+function shoot(S,u,t,fn,o){o=o||{};S.proj.push({x:u.x,y:u.y-(u.fly?.6:.3),t,tx:t.x,ty:t.y,v:o.v||(isB(u)?11:10),fn,col:o.col||(u.c?u.c.c1:u.side===0?'#9fd0ff':'#ff8f8f'),
+  big:o.big||0,kind:o.kind||(isB(u)?'tower':u.c?u.c.atk:'shot'),src:u})}
+function lineHit(S,u,dx,dy,len,w,f,o){const m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;const out=[];
+  for(const t of foes(S,u,{noB:o&&o.noB})){const px=t.x-u.x,py=t.y-u.y,a=px*dx+py*dy;if(a<-.3||a>len+t.r)continue;if(Math.abs(px*dy-py*dx)<=w+t.r){out.push(t);f&&f(t)}}
+  fx(S,'line',u.x,u.y,{dx,dy,len,w,col:u.c?u.c.c1:'#fff',t:.35});return out}
+function aoe(S,u,x,y,r,amt,f,o){const out=[];for(const t of foes(S,u,{at:{x,y},r,ground:o&&o.ground,noB:o&&o.noB})){hurt(S,u,t,amt,o);f&&!t.dead&&f(t);out.push(t)}return out}
+function stun(t,d){if(!t||t.dead||isB(t)||!(d>0))return;t.stunT=Math.max(t.stunT,d)}
+function slow(t,v,d){if(!t||t.dead||isB(t)||!(v>0))return;t.slow=Math.max(t.slowT>0?t.slow:0,v);t.slowT=Math.max(t.slowT,d||1.5)}
+function bump(u,t,d){if(!t||t.dead||isB(t))return;const m=dist(u,t)||1;t.x+=(t.x-u.x)/m*d;t.y+=(t.y-u.y)/m*d;keepOutOfRiver(t)}
+function basic(S,u,t,mul){const c=u.c;let a=u.dmg*mul*u.nextMul*(u.growT>0?1.4:1);u.nextMul=1;
+  if(c&&c.atk==='stack'){u.stk=u.lastT===t.id?Math.min(5,u.stk+1):0;u.lastT=t.id;a*=1+.14*u.stk}
+  const st=c?c.atk:'melee',col=c?c.c1:'#fff';
+  if(u.growT>0&&st!=='cleave3')aoe(S,u,t.x,t.y,1,a*.45,null,{noB:1});
+  switch(st){
+    case'double':hurt(S,u,t,a*.6);hurt(S,u,t,a*.6);break;
+    case'cleave3':hurt(S,u,t,a);for(const o of foes(S,u,{at:t,r:1.1,noB:1,ground:!hitsAir(u)}))if(o!==t)hurt(S,u,o,a*.5);break;
+    case'pierce':case'rpierce':{hurt(S,u,t,a);const dx=t.x-u.x,dy=t.y-u.y,m=Math.hypot(dx,dy)||1;
+      for(const o of foes(S,u,{noB:1,ground:!hitsAir(u)})){if(o===t)continue;const px=o.x-u.x,py=o.y-u.y,al=(px*dx+py*dy)/m;if(al>0&&al<m+(st==='rpierce'?3:2)&&Math.abs(px*dy-py*dx)/m<.5+o.r)hurt(S,u,o,a*(st==='rpierce'?.8:.6))}break}
+    case'bounce':case'chain':{hurt(S,u,t,a);let last=t;const hit=new Set([t]),n=st==='chain'?3:2,f=st==='chain'?.55:.7;
+      for(let i=0;i<n;i++){const nx=nearest(last,foes(S,u,{at:last,r:3,noB:1}).filter(o=>!hit.has(o)));if(!nx)break;hit.add(nx);fx(S,'arc',last.x,last.y,{x2:nx.x,y2:nx.y,col,t:.25});hurt(S,u,nx,a*f);last=nx}break}
+    case'splash':aoe(S,u,t.x,t.y,1.15,a);fx(S,'boom',t.x,t.y,{r:1.15,col,t:.35});if(t.r>1.15&&!t.dead&&dist(t,t)===0&&foes(S,u,{at:t,r:1.15}).indexOf(t)<0)hurt(S,u,t,a);break;
+    case'heal':{hurt(S,u,t,a);const w=allies(S,u,4).filter(o=>o.hp<o.max).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(w){heal(S,w,a*.35);fx(S,'heal',w.x,w.y,{r:.7,t:.4})}break}
+    case'lifesteal':hurt(S,u,t,a);heal(S,u,a*.2);break;
+    case'frost':hurt(S,u,t,a);slow(t,.3,1.5);break;
+    default:hurt(S,u,t,a)}}
+function finisher(S,u,t){const F=u.fin,p=F.p||{},b=u.dmg*u.nextMul,col=u.c.c1;u.nextMul=1;fx(S,'fin',u.x,u.y,{r:1,col,t:.45,n:F.n});
+  const R=x=>Math.max(.9,(x||100)*K);
+  switch(F.kind){
+    case'shock':case'heavy':aoe(S,u,t.x,t.y,R(p.r),b*p.m,o=>{stun(o,p.stun);slow(o,p.slow,1.5)});fx(S,'boom',t.x,t.y,{r:R(p.r),col,t:.4});break;
+    case'spin':aoe(S,u,u.x,u.y,R(p.r)+u.r,b*p.m,null,{ground:!hitsAir(u)});fx(S,'ring',u.x,u.y,{r:R(p.r)+u.r,col,t:.4});break;
+    case'lance':case'rail':{const L=Math.max(u.rng+1.5,(p.len||p.range||240)*K*(F.kind==='rail'?.7:1));lineHit(S,u,t.x-u.x,t.y-u.y,L,Math.max(.35,(p.w||20)*K),o=>{hurt(S,u,o,b*p.m);slow(o,p.slow,1.5)});if(isB(t)&&dist(u,t)>L)hurt(S,u,t,b*p.m);break}
+    case'smite':hurt(S,u,t,b*p.m);stun(t,p.stun);fx(S,'boom',t.x,t.y,{r:.8,col,t:.35});break;
+    case'crit':hurt(S,u,t,b*p.m);fx(S,'crit',t.x,t.y,{r:.9,col,t:.4});break;
+    case'volley':for(let i=0;i<(p.n||2);i++)hurt(S,u,t,b*p.m);break;
+    case'chain':{let last=t;const hit=new Set();for(let i=0;i<(p.n||3)&&last;i++){hit.add(last);hurt(S,u,last,b*p.m*(i?.8:1));const nx=nearest(last,foes(S,u,{at:last,r:3.2,noB:1}).filter(o=>!hit.has(o)));if(nx)fx(S,'arc',last.x,last.y,{x2:nx.x,y2:nx.y,col,t:.3});last=nx}break}
+    case'drain':heal(S,u,hurt(S,u,t,b*p.m)*(p.heal||.5));break;
+    case'frost':hurt(S,u,t,b*p.m);aoe(S,u,t.x,t.y,R(p.r),b*.3,o=>slow(o,p.slow||.5,2),{noB:1});fx(S,'frost',t.x,t.y,{r:R(p.r),t:.4});break;
+    case'knock':hurt(S,u,t,b*p.m);bump(u,t,(p.d||120)*K);break;
+    case'mend':hurt(S,u,t,b*p.m);for(const a of allies(S,u,3.5))heal(S,a,u.dmg*(p.heal||2)*.4);fx(S,'heal',u.x,u.y,{r:3.5,t:.5});break;
+    case'exec':hurt(S,u,t,b*p.m*(isB(t)?1:1+(1-t.hp/t.max)*1.2));break;
+    default:hurt(S,u,t,b*(p.m||1.5))}}
+function attack(S,u,t){u.hits=(u.hits||0)+1;u.atkA=.28;if(!isB(u)&&Math.abs(t.x-u.x)>.05)u.face=t.x>u.x?1:-1;
+  const fin=u.fin&&u.hits%u.fin.every===0;
+  const go=()=>{if(u.dead&&!u.ranged)return;if(t.dead||t.stealthT>0)return;if(isB(u))hurt(S,u,t,u.dmg);else if(fin)finisher(S,u,t);else basic(S,u,t,1)};
+  if(u.ranged)shoot(S,u,t,go,{big:fin?1:0});else go();
+  const as=(1+(u.rageT>0?u.rageAs:0)+(u.hasteT>0?u.hasteV*.5:0)+u.frenzy*.1)*(u.slowT>0?1-u.slow*.5:1);u.cd=u.hit/as}
+
+// ---------- skills ----------
+function cluster(S,u,R,o){const list=foes(S,u,{r:R,noB:o&&o.noB}).filter(t=>!isB(t));if(!list.length)return o&&o.b?nearest(u,foes(S,u,{r:R}).filter(isB)):null;
+  let best=null,bs=-1;for(const t of list){let s=0;for(const q of list)if(dist(q,t)<1.8)s+=1+(q.max>1000?.5:0);s-=gap(u,t)*.05;if(s>bs){bs=s;best=t}}return best}
+function landBy(u,t,side){const m=dist(u,t)||1,dx=(t.x-u.x)/m,dy=(t.y-u.y)/m,s=side||1;u.x=t.x-dx*(t.r+u.r+.1)*s;u.y=t.y-dy*(t.r+u.r+.1)*s;keepOutOfRiver(u)}
+function cast(S,u,s){const p=s.p||{},t=s.t,R=Math.max(1.4,Math.min(7,(s.r||0)*K)),col=u.c.c1,b=u.dmg,inReach=u.target&&!u.target.dead&&gap(u,u.target)<=u.rng+.6;
+  const near=foes(S,u,{r:u.sight}),nearU=near.filter(o=>!isB(o)),air=p.stun||p.air;
+  const done=(x,y,o)=>{u.castA=.45;u.lastCast=s.n;fx(S,'cast',x==null?u.x:x,y==null?u.y:y,Object.assign({r:1,col,n:s.n,t:.9,id:u.id},o||{}));S.ev.push({k:'cast',id:u.id,n:s.n,side:u.side});return true};
+  switch(t){
+    case'bash':{const o=u.target;if(!o||!canHit(u,o)||gap(u,o)>u.rng+.6)return false;hurt(S,u,o,b*(p.m||1.5),{skill:1});stun(o,p.stun||1);return done(o.x,o.y)}
+    case'leap':{const o=cluster(S,u,R,{b:u.tgt==='build'});if(!o||(u.fly?false:gap(u,o)<.6&&!inReach&&false))return false;if(!o)return false;landBy(u,o);
+      aoe(S,u,o.x,o.y,Math.max(1.1,(p.r||100)*K),b*(p.m||1.5),q=>stun(q,air),{skill:1});fx(S,'boom',o.x,o.y,{r:Math.max(1.1,(p.r||100)*K),col,t:.5});return done(o.x,o.y)}
+    case'dash':{const o=u.tgt==='build'?nearest(u,foes(S,u,{r:R}).filter(isB)):nearest(u,nearU.filter(q=>gap(u,q)<=R&&canHit(u,q)));if(!o||gap(u,o)<.4)return false;
+      const x0=u.x,y0=u.y;landBy(u,o);fx(S,'dash',x0,y0,{x2:u.x,y2:u.y,col,t:.35});hurt(S,u,o,b*(p.m||1.2),{skill:1});stun(o,p.stun);return done(o.x,o.y)}
+    case'charge':{const o=u.tgt==='build'?nearest(u,foes(S,u,{r:R+2})):nearest(u,near.filter(q=>gap(u,q)<=R+1&&canHit(u,q)));if(!o||gap(u,o)<.8)return false;
+      const L=Math.max(2.5,(p.len||220)*K),m=dist(u,o)||1,dx=(o.x-u.x)/m,dy=(o.y-u.y)/m;lineHit(S,u,dx,dy,L,.75,q=>{hurt(S,u,q,b*(p.m||1.2),{skill:1});stun(q,p.air||.4)},{noB:0});
+      const x0=u.x,y0=u.y,go=Math.min(L,Math.max(0,m-o.r-u.r));u.x+=dx*go;u.y+=dy*go;keepOutOfRiver(u);fx(S,'dash',x0,y0,{x2:u.x,y2:u.y,col,t:.4});return done()}
+    case'pull':{const o=nearest(u,nearU.filter(q=>gap(u,q)<=R&&gap(u,q)>u.rng));if(!o)return false;const x0=o.x,y0=o.y;landBy(o,u);o.x=clamp(o.x,.5,W-.5);
+      fx(S,'hook',u.x,u.y,{x2:x0,y2:y0,col,t:.4});hurt(S,u,o,b*(p.m||1.2),{skill:1});stun(o,.5);return done(o.x,o.y)}
+    case'line':{const o=u.target&&canHit(u,u.target)&&gap(u,u.target)<=R?u.target:nearest(u,near.filter(q=>gap(u,q)<=R));if(!o)return false;
+      lineHit(S,u,o.x-u.x,o.y-u.y,Math.max(2.5,(p.len||240)*K),Math.max(.4,(p.w||20)*K),q=>hurt(S,u,q,b*(p.m||1.4),{skill:1}));if(isB(o))hurt(S,u,o,b*(p.m||1.4),{skill:1});return done()}
+    case'execute':{const o=u.target;if(!o||!canHit(u,o)||gap(u,o)>u.rng+.6)return false;if(!isB(o)&&o.hp/o.max>.75&&o.max<1500)return false;
+      hurt(S,u,o,b*(p.m||2)*(isB(o)?1:1+(1-o.hp/o.max)*(p.miss||.3)*4),{skill:1});fx(S,'crit',o.x,o.y,{r:1.1,col,t:.5});return done(o.x,o.y)}
+    case'stealth':case'clone':{if(!nearU.length&&!(u.target&&gap(u,u.target)<u.rng+2))return false;u.stealthT=Math.min(1.6,p.dur||3);u.nextMul=2;
+      if(t==='clone'){const c=spawn(S,u.side,u.c,u.x+.6*u.face,u.y,{kind:'clone',hpm:.35,dmgm:.5,dep:0,noSkills:1,life:p.dur||5});c.r*=.9;c.tgt=u.tgt}return done()}
+    case'blink':{const back=nearU.filter(q=>q.ranged&&canHit(u,q)&&dist(u,q)<=7).sort((a,c)=>a.hp-c.hp)[0]||nearest(u,nearU.filter(q=>canHit(u,q)&&gap(u,q)>u.rng+.5&&dist(u,q)<=6));
+      if(!back)return false;const x0=u.x,y0=u.y;u.x=back.x+(back.x-u.x)/(dist(u,back)||1)*(back.r+u.r+.1);u.y=back.y+(back.y-u.y)/(dist(u,back)||1)*(back.r+u.r+.1);keepOutOfRiver(u);
+      u.target=back;u.nextMul=1.5;fx(S,'blink',x0,y0,{x2:u.x,y2:u.y,col,t:.4});return done()}
+    case'roll':{if(!(u.hp<u.max*.6&&nearU.length)&&!(nearU.some(q=>gap(u,q)<1.2)&&u.ranged))return false;const o=nearest(u,nearU),m=dist(u,o)||1;
+      u.x+=(u.x-o.x)/m*1.6;u.y+=(u.y-o.y)/m*1.6;keepOutOfRiver(u);u.stealthT=.3;u.nextMul=2;return done()}
+    case'bolt':case'windup':{const o=t==='windup'?cluster(S,u,9,{b:1}):(u.target&&canHit(u,u.target)&&gap(u,u.target)<=R?u.target:nearest(u,near.filter(q=>gap(u,q)<=R)));if(!o)return false;
+      const big=t==='windup'||p.pierce,fire=()=>{if(big){lineHit(S,u,o.x-u.x,o.y-u.y,Math.max(R,(p.range||400)*K*.7),Math.max(.4,(p.w||16)*K),q=>{hurt(S,u,q,b*(p.m||1.5),{skill:1});stun(q,p.stun);slow(q,p.slow,p.dur||2)});if(isB(o)&&!o.dead)hurt(S,u,o,b*(p.m||1.5)*.5,{skill:1});return}
+        shoot(S,u,o,()=>{if(p.boom){aoe(S,u,o.x,o.y,p.boom*K+.4,b*(p.m||1.5),q=>{stun(q,p.stun);slow(q,p.slow,p.dur||2)},{skill:1});fx(S,'boom',o.x,o.y,{r:p.boom*K+.4,col,t:.4})}
+          else{hurt(S,u,o,b*(p.m||1.5),{skill:1});stun(o,p.stun);slow(o,p.slow,p.dur||2)}},{v:14,big:2,col,kind:'bolt'})};
+      if(t==='windup'){S.delay.push({at:S.t+.8,f:()=>{if(!u.dead)fire()}});fx(S,'charge',u.x,u.y,{r:1,col,t:.8})}else fire();return done()}
+    case'fan':case'channel':{const o=cluster(S,u,Math.max(R,(p.range||300)*K),{b:1});if(!o)return false;const dx=o.x-u.x,dy=o.y-u.y,m=Math.hypot(dx,dy)||1,L=Math.max(3,(p.range||300)*K)+1;
+      const hitC=()=>{for(const q of foes(S,u,{r:L})){const px=q.x-u.x,py=q.y-u.y,a=(px*dx+py*dy)/m;if(a<0)continue;if(Math.acos(clamp(a/(Math.hypot(px,py)||1),-1,1))<.45)hurt(S,u,q,b*(p.m||.8)*(t==='fan'?1+(p.n||5)*.12:.7),{skill:1})}};
+      fx(S,'fan',u.x,u.y,{dx:dx/m,dy:dy/m,len:L,col,t:t==='channel'?(p.dur||2):.4});
+      if(t==='channel'){for(let i=0;i<4;i++)S.delay.push({at:S.t+i*(p.dur||2)/4,f:()=>{if(!u.dead&&u.stunT<=0)hitC()}})}else hitC();return done()}
+    case'haste':case'rage':case'frenzy':{if(!inReach&&!(t==='haste'&&nearU.length))return false;
+      const who=p.ally?allies(S,u,3.5):[u];for(const a of who){if(t==='haste'){a.hasteT=p.dur||4;a.hasteV=p.v||.4}else if(t==='rage'){a.rageT=p.dur||5;a.rageAs=Math.min(.8,p.as||.5)}else{a.frenzy=0;a.frenzyT=p.dur||5}}
+      if(p.as)for(const a of who){a.rageT=Math.max(a.rageT,p.dur||4);a.rageAs=Math.max(a.rageAs,p.as)}fx(S,'buff',u.x,u.y,{r:p.ally?3.5:1,col,t:.6});return done()}
+    case'heal':case'rewind':{const who=t==='rewind'?[u]:allies(S,u,3.5);if(!who.some(a=>a.hp<a.max*.72))return false;for(const a of who)heal(S,a,a.max*(t==='rewind'?.22:.028*(p.m||2)));
+      if(t==='rewind'){u.slowT=0;u.stunT=0}fx(S,'heal',u.x,u.y,{r:t==='rewind'?1:3.5,t:.6});return done()}
+    case'shield':case'wall':{if(!nearU.length&&!(u.target&&inReach))return false;const who=(p.ally||t==='wall')?allies(S,u,3.5):[u];
+      for(const a of who){a.sh=Math.max(a.sh,a.max*(a===u?.17*(p.m||1.6)/1.6:.1));a.shT=4}fx(S,'shield',u.x,u.y,{r:who.length>1?3.5:1,col,t:.6});return done()}
+    case'guardian':{const who=allies(S,u,4);if(!who.some(a=>a.hp<a.max*.45)||!nearU.length)return false;for(const a of who){a.guardT=Math.min(2,p.dur||2);heal(S,a,a.max*.1)}fx(S,'shield',u.x,u.y,{r:4,col,t:.8});return done()}
+    case'transform':{if(!inReach)return false;u.growT=Math.min(8,p.dur||8);u.sh=Math.max(u.sh,u.max*.25);u.shT=u.growT;return done()}
+    case'taunt':{const r=Math.max(1.8,(p.r||170)*K),list=nearU.filter(q=>dist(u,q)<=r+q.r&&!(q.fly&&!q.ranged));if(list.length<1)return false;
+      for(const q of list){q.tauntT=p.dur||1.6;q.tauntBy=u;q.target=u}u.sh=Math.max(u.sh,u.max*.12);u.shT=3;fx(S,'ring',u.x,u.y,{r,col,t:.6});return done()}
+    case'nova':case'silence':case'arena':{const r=Math.max(1.5,(p.r||130)*K);if(!nearU.some(q=>dist(u,q)<=r+q.r))return false;
+      aoe(S,u,u.x,u.y,r,b*(p.m||1.4),q=>{stun(q,air);slow(q,p.slow||(t==='arena'?.5:0),p.dur||2);if(t==='silence')q.silT=Math.max(q.silT,p.sil||1.5)},{skill:1});fx(S,t==='arena'?'ring':'nova',u.x,u.y,{r,col,t:.5});return done()}
+    case'zone':case'trap':{const o=cluster(S,u,R+1,{b:1});if(!o)return false;const r=t==='trap'?1:Math.max(1.3,(p.r||150)*K);
+      S.zones.push({x:o.x,y:o.y,r,side:u.side,src:u,dur:t==='trap'?.6:(p.dur||4),T:t==='trap'?.6:(p.dur||4),tick:0,dps:b*(p.m||.7),slow:p.slow||0,stun:t==='trap'?(p.stun||1.1):air?.6:0,once:t==='trap'?b*(p.m||1.4):0,heal:p.heal||0,col});
+      return done(o.x,o.y)}
+    case'meteor':{const o=cluster(S,u,Math.max(R,6.5),{b:1});if(!o)return false;const x=o.x,y=o.y,r=Math.max(1.3,(p.r||120)*K);fx(S,'mark',x,y,{r,col,t:1.1});
+      S.delay.push({at:S.t+1.1,f:()=>{aoe(S,u,x,y,r,b*(p.m||3)*.8,null,{skill:1});fx(S,'boom',x,y,{r,col,t:.6})}});return done(x,y)}
+    case'phase':{const list=nearU.filter(q=>canHit(u,q)&&gap(u,q)<=Math.max(R,4)).slice(0,p.n||4);if(!list.length)return false;u.stealthT=.4;
+      for(const q of list){fx(S,'dash',u.x,u.y,{x2:q.x,y2:q.y,col,t:.3});hurt(S,u,q,b*(p.m||1.5),{skill:1})}const l=list[list.length-1];landBy(u,l);return done()}
+    case'summon':{if(!nearU.length&&!inReach)return false;const pc=Object.assign({},u.c,{key:u.c.key,name:p.pet||'Spirit',r:.36,ranged:p.pet==='spirit',rng:p.pet==='spirit'?4:.9,sk:[],fin:null,spd:1.1});
+      spawn(S,u.side,pc,u.x+u.face*.8,u.y+.3,{kind:'pet',hpm:(p.hp||400)*1.3/u.c.hp,dmgm:(p.m||.5),dep:.2,noSkills:1,life:p.dur||12});return done()}
+    case'global':{const list=S.units.filter(q=>!q.dead&&!isB(q)&&q.side!==u.side&&!(q.stealthT>0));if(list.length<2)return false;
+      for(const q of list.slice(0,6)){fx(S,'bolt',q.x,q.y,{r:.8,col,t:.5});hurt(S,u,q,b*(p.m||2)*.55,{skill:1})}return done()}
+    default:{const o=u.target;if(!o||!inReach)return false;hurt(S,u,o,b*(p.m||1.5),{skill:1});return done(o.x,o.y)}}}
+
+// ---------- the step ----------
+function step(S,dt){if(S.over)return;S.t+=dt;S.time-=dt;if(S.ev.length>4000)S.ev.splice(0,S.ev.length-2000);
+  const dbl=S.ot||S.time<=60;for(const P of S.p)P.aether=Math.min(MAXA,P.aether+AREG*(dbl?2:1)*dt);
+  for(const d of S.delay.slice())if(d.at<=S.t){S.delay.splice(S.delay.indexOf(d),1);d.f()}
+  for(const u of S.units){if(u.dead)continue;if(isB(u)){towerStep(S,u,dt);continue}unitStep(S,u,dt);if(S.over)return}
+  for(const p of S.proj.slice()){const t=p.t;if(t&&!t.dead){p.tx=t.x;p.ty=t.y}const dx=p.tx-p.x,dy=p.ty-p.y,m=Math.hypot(dx,dy),st=p.v*dt;
+    if(m<=st+.2){S.proj.splice(S.proj.indexOf(p),1);if(t&&!t.dead)p.fn()}else{p.x+=dx/m*st;p.y+=dy/m*st}if(S.over)return}
+  for(const z of S.zones.slice()){z.dur-=dt;z.tick-=dt;if(z.tick<=0){z.tick=.5;const fake={side:z.side,x:z.x,y:z.y};
+      for(const t of foes(S,fake,{r:z.r})){if(z.once){hurt(S,z.src,t,z.once,{skill:1});stun(t,z.stun)}else{hurt(S,z.src,t,z.dps*.5,{skill:1});slow(t,z.slow,1);if(z.stun&&z.dur>z.T-.6)stun(t,z.stun)}}
+      if(z.once&&foes(S,fake,{r:z.r}).length)z.dur=0;if(z.heal)for(const a of S.units)if(!a.dead&&!isB(a)&&a.side===z.side&&dist(a,z)<z.r)heal(S,a,a.max*z.heal*.5)}
+    if(z.dur<=0)S.zones.splice(S.zones.indexOf(z),1);if(S.over)return}
+  separate(S);
+  for(const f of S.fx)f.t-=dt;S.fx=S.fx.filter(f=>f.t>0);
+  S.units=S.units.filter(u=>!u.dead||isB(u));
+  if(S.time<=0){const[a,b]=[S.p[0].crowns,S.p[1].crowns];if(a!==b)end(S,a>b?0:1,'time');else if(!S.ot){S.ot=true;S.time=OT;S.ev.push({k:'ot'})}else end(S,-1,'draw')}}
+function towerStep(S,u,dt){u.cd-=dt;if(u.kind==='keep'&&!u.active)return;
+  let t=u.target;if(!t||t.dead||t.stealthT>0||t.side===u.side||dist(u,t)-t.r>u.rng){t=null;let bd=1e9;for(const o of S.units){if(o.dead||isB(o)||o.side===u.side||o.stealthT>0)continue;const d=dist(u,o)-o.r;if(d<=u.rng&&d<bd){bd=d;t=o}}u.target=t}
+  if(t&&u.cd<=0){u.cd=u.hit;attack(S,u,t)}}
+function unitStep(S,u,dt){
+  for(const k of['slowT','stunT','silT','stealthT','shT','rageT','hasteT','guardT','tauntT','growT','atkA','castA','mv','frenzyT'])if(u[k]>0)u[k]-=dt;
+  if(u.shT<=0)u.sh=0;if(u.frenzyT<=0)u.frenzy=0;
+  if(u.life){u.life-=dt;if(u.life<=0){u.dead=true;fx(S,'die',u.x,u.y,{r:.7,col:u.c.c1,t:.4});return}}
+  if(u.dep>0){u.dep-=dt;return}
+  if(u.stunT>0)return;
+  u.cd-=dt;
+  const t=acquire(S,u);u.target=t;
+  if(u.silT<=0)for(const k of u.sk){k.cd-=dt;if(k.cd<=0){if(cast(S,u,k.s)){k.cd=k.s.cdc;break}else k.cd=.25}}
+  if(u.dead||S.over||!u.target)return;const T=u.target;
+  if(gap(u,T)<=u.rng){if(u.cd<=0){attack(S,u,T);if(u.frenzyT>0)u.frenzy=Math.min(8,u.frenzy+1)}}
+  else moveTo(u,T.x,T.y,dt)}
+function separate(S){const L=S.units;for(let i=0;i<L.length;i++){const a=L[i];if(a.dead)continue;for(let j=i+1;j<L.length;j++){const b=L[j];if(b.dead||a.fly!==b.fly&&!isB(a)&&!isB(b))continue;
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001,ov=a.r+b.r-d;if(ov<=0)continue;
+  if(isB(a)&&isB(b))continue;if(isB(a)||b.fly&&isB(a)){if(b.fly)continue;b.x+=dx/d*ov;b.y+=dy/d*ov;keepOutOfRiver(b)}else if(isB(b)){if(a.fly)continue;a.x-=dx/d*ov;a.y-=dy/d*ov;keepOutOfRiver(a)}
+  else{const wa=b.max/(a.max+b.max);a.x-=dx/d*ov*wa*.5;a.y-=dy/d*ov*wa*.5;b.x+=dx/d*ov*(1-wa)*.5;b.y+=dy/d*ov*(1-wa)*.5;keepOutOfRiver(a);keepOutOfRiver(b)}}}}
+
+// ---------- the AI opponent ----------
+// levels: easy (slow, random placement), normal, hard (quick, counters what you play, stacks pushes behind a tank)
+const AIL={easy:{think:2.2,push:10,smart:0,see:2},normal:{think:1,push:8.5,smart:1,see:3.5},hard:{think:.55,push:8,smart:2,see:4.5}};
+function setAI(S,sd,level){S.ai[sd]=Object.assign({level,t:1.5+S.rand(),lane:S.rand()<.5?0:1},AIL[level]||AIL.normal)}
+const isSplash=c=>['cleave3','splash','bounce','chain','pierce','rpierce'].includes(c.atk)||c.sk.some(s=>['nova','zone','meteor','fan','channel','silence','arena'].includes(s.t));
+function aiStep(S,sd,dt){const A=S.ai[sd];if(!A||S.over)return;A.t-=dt;if(A.t>0)return;A.t=A.think*(.75+S.rand()*.5);
+  const P=S.p[sd],f=fwd(sd),homeY=sd===0?H:0,hand=P.hand.map((k,i)=>({c:card(k),i})).filter(x=>x.c&&x.c.cost<=P.aether);if(!hand.length)return;
+  const myB=blds(S,sd),spireY=homeY+f*6.5;
+  const threats=S.units.filter(u=>!u.dead&&!isB(u)&&u.side!==sd&&(mine(sd,u.y)||Math.abs(u.y-RIV)<A.see));
+  const put=(x,y)=>{x=clamp(x,.8,W-.8);y=sd===0?clamp(y,RIV+1.1,H-.8):clamp(y,.8,RIV-1.1);for(let k=0;k<6&&!canDeploy(S,sd,x,y);k++){x+=(S.rand()-.5)*1.5;y+=(S.rand()-.5)*1.5;x=clamp(x,.8,W-.8)}return[x,y]};
+  if(threats.length){const power=threats.reduce((s,u)=>s+u.hp*(u.dmg/100),0),cx=threats.reduce((s,u)=>s+u.x,0)/threats.length,cy=threats.reduce((s,u)=>s+u.y,0)/threats.length;
+    const def=S.units.filter(u=>!u.dead&&!isB(u)&&u.side===sd&&Math.hypot(u.x-cx,u.y-cy)<5).reduce((s,u)=>s+u.hp*(u.dmg/100),0);
+    const hitMe=threats.some(u=>u.target&&isB(u.target)&&u.target.side===sd);
+    if(def<power*(A.smart?1.15:.8)||hitMe&&def<power*1.6){const fly=threats.some(u=>u.fly),many=threats.length>=3,heavy=threats.some(u=>u.max>=1500);
+      let pick=null,bs=-1e9;for(const x of hand){const c=x.c;let s=A.smart?0:S.rand()*3;
+        if(A.smart){if(fly&&!c.ranged)s-=6;if(many&&isSplash(c))s+=3;if(heavy&&(c.role==='Assassin'||c.sk.some(q=>q.t==='execute')))s+=3;if(c.tgt==='build')s-=8;s-=c.cost*.6;if(c.ranged)s+=1}
+        else if(c.tgt==='build')s-=4;if(s>bs){bs=s;pick=x}}
+      if(pick&&bs>-5){const c=pick.c;let x,y;
+        if(!A.smart){x=cx+(S.rand()-.5)*4;y=cy-f*(2+S.rand()*3)}
+        else if(c.ranged){x=cx<W/2?BR[0]+(cx<BR[0]?-.4:.9):BR[1]+(cx>BR[1]?.4:-.9);y=spireY-f*1.8}
+        else{x=cx;y=Math.abs(cy-spireY)<3?cy-f*1.2:cy-f*2.6}
+        [x,y]=put(x,y);if(play(S,sd,pick.i,x,y))return}
+      if(A.smart&&threats.some(u=>mine(sd,u.y)))return}}   // keep the Aether for defence
+  // support a friendly tank that is walking in
+  const tank=S.units.find(u=>!u.dead&&!isB(u)&&u.side===sd&&(u.c.role==='Tank'||u.tgt==='build')&&u.kind==='hero');
+  if(tank&&A.smart&&P.aether>=4){const sup=hand.filter(x=>x.c.ranged).sort((a,b)=>b.c.cost-a.c.cost)[0];if(sup&&S.rand()<.7){const[x,y]=put(tank.x,tank.y-f*2);if(play(S,sd,sup.i,x,y))return}}
+  // a pocket after an enemy spire falls
+  if(A.smart>1&&P.aether>=6){for(const lane of[0,1]){const sp=S.units.find(u=>u.kind==='spire'&&u.side!==sd&&u.lane===lane);if(sp&&sp.dead){const x=hand.sort((a,b)=>b.c.cost-a.c.cost)[0];
+      const px=lane?W-3:3,py=RIV+f*3.5;if(x&&canDeploy(S,sd,px,py)&&play(S,sd,x.i,px,py))return}}}
+  if(P.aether>=A.push||P.aether>=MAXA-.05){const lane=A.lane;A.lane=S.rand()<.35?1-A.lane:A.lane;const tk=hand.find(x=>x.c.role==='Tank'||x.c.tgt==='build');
+    const lx=BR[lane];let x,y;const pick=tk||hand.sort((a,b)=>b.c.cost-a.c.cost)[0];
+    if(tk&&A.smart){x=lx+(lane?-1.5:1.5);y=homeY+f*1.5}else{x=lx+(S.rand()-.5)*2;y=RIV-f*(2+S.rand()*3)}
+    [x,y]=put(x,y);play(S,sd,pick.i,x,y)}}
+
+// run a whole match quickly (tests and the balance check): both sides played by the AI
+function simulate(o){const S=create(Object.assign({ai:['normal','normal']},o||{}));const dt=1/30,max=(MATCH+OT+5)*30;
+  for(let i=0;i<max&&!S.over;i++){aiStep(S,0,dt);aiStep(S,1,dt);step(S,dt);S.ev.length=0}return S}
+// hand the events since the last call to the caller (sounds, numbers, banners) and forget them
+function drain(S){const e=S.ev;S.ev=[];return e}
+
+// a ready-made deck of 8 (the same mix the AI builds), for a first-time player
+function deckFor(level,seed){return aiDeck({rand:mulberry(seed||(Math.random()*1e9|0))},level||'normal')}
+return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,cards,card,refresh,create,deckFor,play,step,drain,canDeploy,aiStep,setAI,simulate,isB,mine,fwd,hurt,spawn,cast,_test:{acquire,waypoint,canHit,foes}}})();
+if(typeof window!=='undefined')window.CB=CB;
