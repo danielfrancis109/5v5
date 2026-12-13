@@ -1,6 +1,6 @@
 # Ascent Arena - Heroes 2 (25 new heroes)
 
-Data: heroes-2.json (full data) and heroes-2.js (paste-in blocks for data.js FIN, combat.js PASS/BAL and ultra.js ULT). Art: assets/heroes/portraits/<key>.webp (512x680), assets/heroes/sprites/<key>.webp (384x384, transparent).
+Data: heroes-2.json (full data) and heroes-2.js (the blocks that were pasted into js/heroes2.js). The roster is live: js/heroes2.js registers all 25, their passives, finishers and level-10 ultimates. Art: assets/heroes/portraits/<key>.webp (512x680), assets/heroes/sprites/<key>.webp (384x384, transparent).
 
 ## Tanks
 
