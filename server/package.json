@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/match.test.js && node test/ultra.test.js && node test/heroes2.test.js && node test/cards.test.js && node test/features.test.js"
+    "test": "node test/match.test.js && node test/ultra.test.js && node test/heroes2.test.js && node test/cards.test.js && node test/features.test.js && node test/ordnance.test.js"
   },
   "engines": { "node": ">=22.8" },
   "dependencies": {

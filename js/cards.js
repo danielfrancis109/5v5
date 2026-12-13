@@ -82,6 +82,9 @@ function makeTroops(){const M='assets/monsters/',F='assets/features/',S='assets/
     troop({key:'colossus',name:'Colossus',cost:8,hp:7200,dmg:260,hit:1.55,spd:.68,r:.9,sight:6.5,art:F+'colossus.webp',c1:'#ffcf5a',kind:'troop',unit:'troop',role:'Tank',atk:'splash',atkD:'A fist that splashes the lane',rarity:'legendary',sk:[{n:'Cataclysm',t:'nova',cd:12,r:200,p:{m:1.4,r:160,stun:.6},cdc:12,d:'Slams everything around it, stunning'}],fin:{n:'World split',every:3,kind:'shock',p:{m:1.7,r:140,stun:.6},d:'blast at the target'}}),
     troop({key:'fireball',name:'Fireball',cost:4,spell:'fire',hp:1,dmg:1,art:P+'pyra.webp',c1:'#ff6a2a',role:'Mage',kind:'spell',atkD:'A ball of fire',sk:[],fin:{n:'Blast',every:99,kind:'heavy',p:{m:1},d:'exploding shot'}}),
     troop({key:'freeze',name:'Freeze',cost:3,spell:'freeze',hp:1,dmg:1,art:P+'isolde.webp',c1:'#9fd8ff',role:'Mage',kind:'spell',atkD:'Locks a group in ice',sk:[],fin:{n:'Chill',every:99,kind:'frost',p:{m:1},d:'chilling strike'}}),
+    troop({key:'arrows',name:'Arrows',cost:3,spell:'arrows',hp:1,dmg:1,art:P+'ranger.webp',c1:'#f4e4c4',role:'Marksman',kind:'spell',atkD:'A rain of arrows',sk:[],fin:{n:'Volley',every:99,kind:'volley',p:{m:1},d:'several shots at once'}}),
+    troop({key:'bomb',name:'Bomb',cost:5,spell:'bomb',hp:1,dmg:1,art:P+'rook.webp',c1:'#ff8a3a',role:'Mage',kind:'spell',atkD:'A lobbed bomb',sk:[],fin:{n:'Blast',every:99,kind:'heavy',p:{m:1},d:'exploding shot'}}),
+    troop({key:'bonk',name:'Bonk',cost:4,spell:'bonk',hp:1,dmg:1,art:P+'brakka.webp',c1:'#ffcf5a',role:'Fighter',kind:'spell',atkD:'A heavy stunning smash',sk:[],fin:{n:'Bonk',every:99,kind:'smite',p:{m:1},d:'crushing blow that stuns'}}),
   ]}
 function makeCard(h){const R=ROLES[h.role]||ROLES.Fighter,T=TWEAK[h.key]||{},base=(typeof ROLE!=='undefined'&&ROLE[h.role])?ROLE[h.role].rng:100;
   const rng=R.ranged?Math.max(4.4,Math.min(6.6,R.rng*(h.rng||base)/base)):Math.max(.85,Math.min(1.7,R.rng*(h.rng||base)/base));
@@ -131,8 +134,15 @@ function canDeploy(S,sd,x,y){if(!(x>=.5&&x<=W-.5&&y>=.5&&y<=H-.5))return false;
   return true}
 // play hand card i at (x, y); returns the new unit or null
 function castSpell(S,sd,c,x,y){const src={side:sd,x,y,id:0,c},col=c.c1;
+  const hit=(r,dmg,cb,bld)=>{for(const t of S.units){if(t.dead||t.side===sd)continue;if(bld&&isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){hurt(S,src,t,isB(t)?dmg*.55:dmg,{skill:1});cb&&cb(t)}}};
+  const shove=(t,d)=>{if(isB(t))return;const m=dist(t,{x,y})||1;t.x+=(t.x-x)/m*d;t.y+=(t.y-y)/m*d;keepOutOfRiver(t)};
   if(c.spell==='fire'){const r=1.75;for(const t of S.units){if(t.dead||t.side===sd)continue;if(dist(t,{x,y})<=r+(t.r||0))hurt(S,src,t,isB(t)?240:360,{skill:1})}
     fx(S,'boom',x,y,{r,col,t:.65});S.ev.push({k:'shake',a:.7})}
+  else if(c.spell==='arrows'){fx(S,'volley',x,y,{ox:x,oy:y-2.6,r:1.7,n:9,t:.55,col:'#f4e4c4'});
+    S.delay.push({at:S.t+.45,f:()=>{hit(1.7,110);fx(S,'ordboom',x,y,{r:1.7,t:.35,col:'#ffe7ad',pow:3});S.ev.push({k:'shake',a:.35})}})}
+  else if(c.spell==='bomb'){fx(S,'lob',x,y,{ox:x,oy:y-2.4,t:.6,col:'#ffb04a'});
+    S.delay.push({at:S.t+.55,f:()=>{hit(2.15,240,t=>{shove(t,.85);stun(t,.7)});fx(S,'ordboom',x,y,{r:2.15,t:.5,col:'#ff8a3a',pow:7});S.ev.push({k:'shake',a:.75})}})}
+  else if(c.spell==='bonk'){hit(1.25,260,t=>stun(t,.9),true);fx(S,'bonk',x,y,{r:1.25,t:.4,col:'#ffcf5a',pow:5});S.ev.push({k:'shake',a:.55})}
   else{const r=1.9;for(const t of S.units){if(t.dead||t.side===sd||isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){stun(t,2.2);slow(t,.55,2.2)}}
     fx(S,'frost',x,y,{r,col,t:.7})}}
 function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&&card(k);if(!c||P.aether<c.cost)return null;

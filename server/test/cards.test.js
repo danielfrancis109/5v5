@@ -176,5 +176,29 @@ test('creature cards cost 1 through 8 and elixir caps at 10', () => {
   assert.strictEqual(r.show, 8);
 });
 
+test('arrows, bomb and bonk are spell cards', () => {
+  const r = run(`(()=>{
+    const keys=['arrows','bomb','bonk'], cards=keys.map(k=>CB.card(k));
+    const heroes=new Set(CB.cards().map(c=>c.key));
+    const S=CB.create({seed:4,decks:[keys.concat(['swords','wolf','golem','gflame','warden']),null]});
+    const P=S.p[0], foe=CB.spawn(S,1,CB.card('wolf'),9,20);foe.dep=0;foe.hp=foe.max=8000;foe.sk=[];foe.fin=null;foe.dmg=0;foe.spd=0;
+    for(const u of S.units)if(CB.isB(u))u.cd=99;
+    const play=(k)=>{P.hand=[k,'swords','wolf','golem'];P.queue=['gflame','warden','archers','ram'];P.aether=10;const u=CB.play(S,0,0,foe.x,foe.y);return {ok:!!(u&&u.spell===k),left:P.aether,hp:foe.hp,stun:foe.stunT||0}};
+    const arrows=play('arrows');for(let i=0;i<20;i++)CB.step(S,1/30);arrows.hp=foe.hp;arrows.fx=S.fx.some(f=>f.k==='volley'||f.k==='ordboom');
+    const before=foe.hp;const bomb=play('bomb');for(let i=0;i<24;i++)CB.step(S,1/30);bomb.hp=foe.hp;bomb.stun=foe.stunT||0;bomb.fell=foe.hp<before;
+    const bonk=play('bonk');bonk.stun=foe.stunT||0;bonk.hp=foe.hp;
+    P.aether=0;const broke=CB.play(S,0,0,foe.x,foe.y)===null;
+    return {costs:cards.map(c=>c&&c.cost),arts:cards.map(c=>c&&c.art),leaked:keys.filter(k=>heroes.has(k)),arrows,bomb,bonk,broke};
+  })()`);
+  assert.deepStrictEqual(r.costs, [3, 5, 4]);
+  assert.ok(r.arts.every(a => typeof a === 'string' && a.endsWith('.webp')));
+  assert.deepStrictEqual(r.leaked, []);
+  assert.ok(r.arrows.ok && r.arrows.left === 7, 'arrows cost 3 elixir');
+  assert.ok(r.arrows.hp < 8000 && r.arrows.fx, 'arrows land');
+  assert.ok(r.bomb.ok && r.bomb.left === 5 && r.bomb.fell && r.bomb.stun > 0, 'the bomb knocks and stuns');
+  assert.ok(r.bonk.ok && r.bonk.left === 6 && r.bonk.stun > 0 && r.bonk.hp < r.bomb.hp, 'bonk is a heavy stun');
+  assert.ok(r.broke);
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1) }
 console.log('\nall Hero Cards tests passed');

@@ -265,6 +265,19 @@ h1,h2,h3{text-wrap:balance}
 #joy{position:fixed;left:0;bottom:0;width:46%;height:56%;pointer-events:auto;touch-action:none;z-index:1}
 #ring{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(243,234,216,.28);background:rgba(0,0,0,.18);left:90px;top:calc(100% - 90px)}
 #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(243,234,216,.55)}
+#ord{position:fixed;z-index:4;left:50%;bottom:max(118px,16vh);transform:translateX(-50%);display:flex;gap:8px;pointer-events:none;max-width:96vw}
+#ord[hidden]{display:none}
+#ord .ordg{display:flex;gap:6px;align-items:center;pointer-events:auto;background:rgba(10,8,6,.86);border:1px solid rgba(255,207,90,.5);border-radius:16px;padding:6px 8px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+#ord small{color:#ffe7ad;font-weight:800;min-width:36px;text-align:center}
+#ord button{min-width:84px;min-height:52px;border-radius:12px;border:2px solid rgba(255,207,90,.75);background:radial-gradient(circle at 32% 28%,#4a3a28,#16110c);color:#fff;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:4px 8px}
+#ord button b{color:#ffcf5a;font-size:16px}#ord button em{font-style:normal;color:#e7b6ff;font-size:11px;font-weight:700}
+#ord button:disabled{opacity:.38}
+@media(max-height:520px){
+  #ord{left:max(8px,env(safe-area-inset-left));right:auto;bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;align-items:flex-start}
+  #ord .ordg{flex-direction:column;align-items:stretch}
+  #ord button{min-width:148px;min-height:72px;font-size:18px}
+  #ord button b{font-size:22px}
+}
 #btns{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:240px;height:190px;pointer-events:none;z-index:2}
 #btns button{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid var(--line);background:var(--panel);display:grid;place-items:center;text-align:center;line-height:1;touch-action:none;overflow:hidden}
 #atk{width:92px;height:92px;right:0;bottom:0;font-weight:700;font-size:17px;border-color:rgba(255,207,90,.6)!important}
@@ -833,6 +846,7 @@ html{color-scheme:dark}
   <div id="btns"><button id="rec">Home</button><button id="actB" class="sk ab" hidden><span></span><em></em></button><button id="wardB" class="sk wb"><span>Ward</span><em></em></button><button id="spB" class="sk spb"><span></span><em></em></button><button id="spC" class="sk spb"><span></span><em></em></button><button id="hitM" class="hb">Minion</button><button id="hitT" class="hb">Tower</button>
     <button id="b0" class="sk"><span></span><em></em></button><button id="b1" class="sk"><span></span><em></em></button><button id="b2" class="sk"><span></span><em></em></button><button id="bU" class="sk ub" aria-label="Ultimate"><span></span><em></em></button>
     <button id="atk"><span id="finN">Attack</span><span id="combo"></span></button></div>
+  <div id="ord" hidden></div>
   <div class="hint" id="msg"></div>
   <div id="tip" hidden></div><div id="feed"></div><div id="tut" hidden></div><div id="fps" hidden></div><div id="lbar" hidden><b>Drag buttons to move them</b><button data-l="s-">Size −</button><button data-l="s+">Size +</button><button data-l="o-">Fade</button><button data-l="o+">Solid</button><button data-l="reset">Reset</button><button data-l="done" class="dn">Done</button></div><div id="qwheel" hidden></div><div id="chat"></div><div id="timers"></div><div id="recap" hidden></div>
 </div>

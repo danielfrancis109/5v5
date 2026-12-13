@@ -38,7 +38,7 @@ function renderDeck(){const box=$('cbDeck');if(!box)return;
   $('cbGrid').innerHTML=list.map(c=>tile(c,deck.includes(c.key)?'picked':'')).join('');
   renderInfo()}
 function renderInfo(){const c=info&&CB.card(info),box=$('cbInfo');if(!box)return;if(!c){box.innerHTML='<p class="cbi-hint">Tap a card to add or remove it. Heroes, minions, jungle beasts, guardians, companions, spells and the Colossus all fight in real time. Elixir refills up to 10.</p>';return}
-  if(c.spell){const d=c.spell==='fire'?'A fireball that bursts on troops and towers.':'Freezes troops in place and slows them.';box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h"><i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>Spell${deck.includes(c.key)?' · in your deck':''}</small></div><p class="cbi-hint">${d} Drag it anywhere on the arena.</p></div>`;return}
+  if(c.spell){const d={fire:'A fireball that bursts on troops and towers.',freeze:'Freezes troops in place and slows them.',arrows:'A rain of arrows. Moderate damage across an area.',bomb:'A lobbed bomb. Heavy damage, knockback and a short stun.',bonk:'A heavy smash that stuns a small area.'}[c.spell]||'A spell.';box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h"><i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>Spell${deck.includes(c.key)?' · in your deck':''}</small></div><p class="cbi-hint">${d} Drag it anywhere on the arena.</p></div>`;return}
   const st=[['Health',Math.round(c.hp)],['Damage',Math.round(c.dmg)],['Speed',c.spd>=1.4?'Fast':c.spd>=1.1?'Medium':'Slow'],['Reach',c.ranged?c.rng.toFixed(1)+' tiles':'Melee'],['Hits',c.tgt==='build'?'Buildings only':c.ranged?'Ground and air':'Ground'],['Moves',c.fly?'Flies over the river':'On foot']];
   box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h"><i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>${c.role}${deck.includes(c.key)?' · in your deck':''}</small></div>
   <div class="cbi-st">${st.map(([a,b])=>`<span><small>${a}</small>${b}</span>`).join('')}</div>
@@ -245,6 +245,7 @@ function unit(u,t){const[x,y0]=P(u.x,u.y),s=view.s,c=u.c,col=TEAM[u.side],small=
 function effects(t){const s=view.s;let labels=0;
   for(const f of S.fx){const k=1-f.t/f.T,[x,y]=P(f.x,f.y);g.globalAlpha=Math.max(0,Math.min(1,f.t/f.T*1.4));
     switch(f.k){
+      case'volley':case'lob':case'bonk':case'ordboom':if(typeof paintOrdLocal==='function'){g.save();g.translate(x,y);paintOrdLocal(g,f,f.t/f.T,s);g.restore()}break;
       case'boom':case'nova':case'ring':case'frost':g.strokeStyle=f.k==='frost'?'#bfe8ff':f.col||'#ffcf5a';g.lineWidth=f.k==='ring'?4:3;circ(x,y,f.r*s*(.4+.6*k));g.stroke();g.fillStyle=f.k==='frost'?'rgba(190,232,255,.25)':(f.col||'#ffcf5a')+'33';circ(x,y,f.r*s*(.4+.6*k));g.fill();break;
       case'heal':g.fillStyle='#7dffa8';for(let i=0;i<5;i++){const an=i*1.26+f.x,px=x+Math.cos(an)*f.r*s*.5,py=y-k*s*1.2+Math.sin(an)*f.r*s*.3;g.fillRect(px-1,py-4,2,8);g.fillRect(px-4,py-1,8,2)}break;
       case'shield':case'buff':g.strokeStyle=f.k==='shield'?'#a0dcff':f.col;g.lineWidth=2;circ(x,y-s*.5,f.r*s*(.6+.4*k));g.stroke();break;

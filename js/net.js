@@ -317,6 +317,7 @@ wrap('cast', (o, h, i, aim) => { if (!mine(h)) return false; act({a: 'cast', i, 
 wrap('ultra', (o, h, aim) => { if (!mine(h)) return false; const ok = ultReady(h) && !(h.stunT > 0) && !(h.silT > 0); act({a: 'ultra', aim: aim ? {dx: aim.dx, dy: aim.dy, f: aim.f} : null}); return ok });
 wrap('learn', (o, h, i) => { if (!mine(h)) return false; const ok = canLearn(h, i); act({a: 'learn', i}); return ok });
 wrap('castSpell', (o, h, dir, slot) => { if (!mine(h)) return false; const s = slot === 1 ? 1 : 0; act({a: 'spell', slot: s, dir: dir || null}); const cds = h.spellCds || [h.spellCd || 0, 0]; return !(cds[s] > 0) && !h.dead });
+wrap('towerOrd', (o, by, tw, kind) => { if (!mine(by) || !tw) return false; let n = 0; for (const [id, u] of NET.U) if (u === tw) n = +id; if (!n) return false; act({a: 'ord', n, k: kind}); return towerHot(tw) && ((kind === 'arrows' ? tw.arrows : tw.bombs) > 0) });
 wrap('placeWard', (o, h, x, y) => { if (!mine(h)) return false; act({a: 'ward', x, y}); return h.wardCh > 0 });
 wrap('useActive', (o, h) => { if (!mine(h)) return false; const a = activeOf(h), ok = !!a && !(((h.actCd || {})[a.id] || 0) > G.T); act({a: 'active'}); return ok });
 wrap('buy', (o, h, id) => { if (!mine(h)) return false; const ok = !canBuy(h, IT[id]); act({a: 'buy', id}); return ok });
