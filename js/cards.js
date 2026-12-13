@@ -51,17 +51,46 @@ const ATKC={melee:'Heavy single strikes',cleave3:'Sweeping strikes hit foes besi
   lifesteal:'Heals from its hits',stack:'Hits on one target keep growing',frost:'Attacks slow the target',rpierce:'Bolts punch through every foe'};
 const normSk=s=>Array.isArray(s)?{n:s[0],t:s[1],cd:s[2],r:s[3],p:s[4]||{}}:{n:s.n,t:s.t,cd:s.cd,r:s.r,p:s.p||{}};
 const normFin=f=>!f?null:Array.isArray(f)?{n:f[0],every:f[1],kind:f[2],p:f[3]||{}}:{n:f.n,every:f.every,kind:f.kind,p:f.p||{}};
-let CARDS=null,CARDL=null;
+let CARDS=null,CARDL=null,EXTRA=[];
 function roster(){const out=[],seen=new Set();
   if(typeof HEROES!=='undefined')for(const k in HEROES){out.push(HEROES[k]);seen.add(k)}
   return out}
+// Creatures and spells sit beside the heroes. They are not in cards() — that list stays one card per hero,
+// which the hero tests walk — but card() and pool() know them, and a deck may hold them.
+function troop(o){const sk=(o.sk||[]).map(s=>Object.assign({},s,{p:s.p||{},d:s.d||(descS[s.t]||(()=>'A strike'))(s.p||{}),cdc:s.cdc||8}));
+  const fin=o.fin||{n:'Smash',every:4,kind:'crit',p:{m:1.5},d:'critical strike'};
+  const cost=o.cost;return Object.assign({role:'Fighter',c2:'#2a2018',lore:'',atk:'melee',atkD:'A heavy painted strike',hit:1.1,rng:.95,spd:1.15,r:.4,sight:5,ranged:false,fly:false,tgt:'any',kind:'troop',unit:'troop'},o,{sk,fin,rarity:o.rarity||(cost>=7?'legendary':cost>=5?'epic':cost>=3?'rare':'common')})}
+function makeTroops(){const M='assets/monsters/',F='assets/features/',S='assets/heroes/sprites/',P='assets/heroes/portraits/',sk=(n,t,p,d)=>[{n,t,cd:8,r:220,p:p||{},cdc:8,d:d||''}];
+  return [
+    troop({key:'swords',name:'Swords',cost:1,hp:480,dmg:62,spd:1.35,r:.36,art:S+'reaver.webp',c1:'#e8d2b0',atkD:'Three quick cuts',sk:sk('Lunge','dash',{m:1.1},'Dashes onto a foe'),fin:{n:'Cross cut',every:4,kind:'crit',p:{m:1.6},d:'critical strike'}}),
+    troop({key:'archers',name:'Archers',cost:3,hp:320,dmg:48,hit:1,rng:5.2,spd:1.05,r:.36,ranged:true,art:S+'ranger.webp',c1:'#c4a06a',role:'Marksman',atk:'kite',atkD:'Long, quick shots',sk:sk('Volley','fan',{m:.7,n:3,range:280},'A fan of arrows'),fin:{n:'Pinning shot',every:4,kind:'smite',p:{m:1.4,stun:.4},d:'crushing blow that stuns'}}),
+    troop({key:'ram',name:'Siege Ram',cost:5,hp:2100,dmg:160,hit:1.7,spd:.8,r:.55,tgt:'build',art:S+'ironhoof.webp',c1:'#c4b49a',role:'Tank',atkD:'Only batters towers',sk:sk('Charge','charge',{m:1.3,len:200},'Charges a building'),fin:{n:'Breach',every:3,kind:'heavy',p:{m:1.5,r:90},d:'exploding shot'}}),
+    troop({key:'wolf',name:'Wolves',cost:2,hp:520,dmg:70,spd:1.55,r:.38,art:M+'wolf.webp',c1:'#c8b89a',kind:'beast',atkD:'A fast bite',sk:sk('Pounce','leap',{m:1.2,r:70},'Leaps onto a foe'),fin:{n:'Pack bite',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
+    troop({key:'raptor',name:'Raptors',cost:3,hp:460,dmg:64,rng:4.6,spd:1.3,r:.4,ranged:true,art:M+'raptor.webp',c1:'#d2b15a',kind:'beast',role:'Marksman',atk:'pierce',atkD:'Thrusts pierce a line',sk:sk('Spit','bolt',{m:1.2},'A burning spit'),fin:{n:'Tail lash',every:4,kind:'knock',p:{m:1.2,d:80},d:'strike that knocks back'}}),
+    troop({key:'golem',name:'Golem',cost:4,hp:1700,dmg:96,hit:1.45,spd:.85,r:.55,art:M+'golem.webp',c1:'#8a8070',kind:'beast',role:'Tank',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Slam','nova',{m:1.1,r:110},'Slams the ground'),fin:{n:'Quake',every:4,kind:'shock',p:{m:1.3,r:100,stun:.3},d:'blast at the target'}}),
+    troop({key:'brute',name:'Red Brute',cost:4,hp:1500,dmg:110,spd:1,r:.52,art:M+'brute.webp',c1:'#e05038',kind:'beast',role:'Fighter',atkD:'A brutal swing',sk:sk('Roar','taunt',{r:150,dur:1.4},'Taunts nearby foes'),fin:{n:'Cleave',every:3,kind:'spin',p:{m:1.3,r:90},d:'spin hitting all around'}}),
+    troop({key:'sentinel',name:'Blue Sentinel',cost:4,hp:1400,dmg:80,rng:5,spd:.9,r:.5,ranged:true,art:M+'sentinel.webp',c1:'#4aa3d8',kind:'beast',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Frost bolt','bolt',{m:1.2,slow:.4,dur:1.6},'A chilling bolt'),fin:{n:'Shard burst',every:4,kind:'frost',p:{m:1.2,r:100,slow:.45},d:'chilling strike'}}),
+    troop({key:'wyrm',name:'Ancient Drake',cost:6,hp:2800,dmg:150,rng:4.8,spd:1.05,r:.62,ranged:true,fly:true,art:M+'drake.webp',c1:'#e0a03a',kind:'beast',role:'Fighter',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Fire breath','line',{m:1.4,len:260,w:28},'A line of fire'),fin:{n:'Inferno',every:3,kind:'heavy',p:{m:1.5,r:110},d:'exploding shot'}}),
+    troop({key:'titan',name:'Stone Titan',cost:7,hp:4200,dmg:190,hit:1.5,spd:.7,r:.72,art:M+'titan.webp',c1:'#b7c4d4',kind:'beast',role:'Tank',atk:'splash',atkD:'Attacks explode on impact',rarity:'legendary',sk:sk('Stomp','nova',{m:1.3,r:150,stun:.5},'A stunning stomp'),fin:{n:'Boulder',every:3,kind:'shock',p:{m:1.6,r:120,stun:.5},d:'blast at the target'}}),
+    troop({key:'gflame',name:'Flame Guardian',cost:5,hp:1600,dmg:100,spd:1.05,r:.5,art:F+'guardian-flame.webp',c1:'#ff6a3a',kind:'guardian',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Eruption','nova',{m:1.2,r:130},'Fire around it'),fin:{n:'Cinder',every:4,kind:'heavy',p:{m:1.4,r:90},d:'exploding shot'}}),
+    troop({key:'gfrost',name:'Frost Guardian',cost:5,hp:1750,dmg:84,rng:5,spd:.95,r:.48,ranged:true,art:F+'guardian-frost.webp',c1:'#9fd8ff',kind:'guardian',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Blizzard','bolt',{m:1.2,slow:.5,dur:2},'A freezing bolt'),fin:{n:'Ice ring',every:4,kind:'frost',p:{m:1.2,r:110,slow:.5},d:'chilling strike'}}),
+    troop({key:'gstorm',name:'Storm Guardian',cost:5,hp:1500,dmg:92,rng:5.1,spd:1.05,r:.46,ranged:true,art:F+'guardian-storm.webp',c1:'#ffe27a',kind:'guardian',role:'Mage',atk:'chain',atkD:'Lightning chains to 3 more foes',sk:sk('Arc','bolt',{m:1.3},'A lightning bolt'),fin:{n:'Fork',every:4,kind:'chain',p:{m:1.1,n:3},d:'bolt that chains'}}),
+    troop({key:'gstone',name:'Stone Guardian',cost:5,hp:2000,dmg:108,hit:1.4,spd:.8,r:.55,art:F+'guardian-stone.webp',c1:'#c4b49a',kind:'guardian',role:'Tank',atk:'cleave3',atkD:'Sweeping strikes hit foes beside the target',sk:sk('Quake','nova',{m:1.15,r:120,stun:.4},'A stone shock'),fin:{n:'Crush',every:3,kind:'smite',p:{m:1.5,stun:.5},d:'crushing blow that stuns'}}),
+    troop({key:'gshadow',name:'Shadow Guardian',cost:5,hp:1450,dmg:120,spd:1.4,r:.44,art:F+'guardian-shadow.webp',c1:'#c9a2ff',kind:'guardian',role:'Assassin',atkD:'A fast shadowed cut',sk:sk('Blink cut','dash',{m:1.4},'Blinks onto a foe'),fin:{n:'Reap',every:4,kind:'exec',p:{m:1.4},d:'finishing cut on the wounded'}}),
+    troop({key:'wisp',name:'Wisp',cost:2,hp:380,dmg:36,rng:4.4,spd:1.25,r:.32,ranged:true,fly:true,art:F+'companion-wisp.webp',c1:'#d7c6ff',kind:'beast',role:'Support',atk:'heal',atkD:'Attacks heal the weakest ally',sk:sk('Mend','heal',{m:2},'Heals nearby allies'),fin:{n:'Glow',every:4,kind:'mend',p:{m:1,heal:1.4},d:'strike that heals allies'}}),
+    troop({key:'drakelet',name:'Drake Companion',cost:4,hp:900,dmg:88,spd:1.2,r:.42,art:F+'companion-drake.webp',c1:'#e0a03a',kind:'beast',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Belch','bolt',{m:1.2,boom:40},'A small fireball'),fin:{n:'Snap',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
+    troop({key:'colossus',name:'Colossus',cost:8,hp:7200,dmg:260,hit:1.55,spd:.68,r:.9,sight:6.5,art:F+'colossus.webp',c1:'#ffcf5a',kind:'troop',unit:'troop',role:'Tank',atk:'splash',atkD:'A fist that splashes the lane',rarity:'legendary',sk:[{n:'Cataclysm',t:'nova',cd:12,r:200,p:{m:1.4,r:160,stun:.6},cdc:12,d:'Slams everything around it, stunning'}],fin:{n:'World split',every:3,kind:'shock',p:{m:1.7,r:140,stun:.6},d:'blast at the target'}}),
+    troop({key:'fireball',name:'Fireball',cost:4,spell:'fire',hp:1,dmg:1,art:P+'pyra.webp',c1:'#ff6a2a',role:'Mage',kind:'spell',atkD:'A ball of fire',sk:[],fin:{n:'Blast',every:99,kind:'heavy',p:{m:1},d:'exploding shot'}}),
+    troop({key:'freeze',name:'Freeze',cost:3,spell:'freeze',hp:1,dmg:1,art:P+'isolde.webp',c1:'#9fd8ff',role:'Mage',kind:'spell',atkD:'Locks a group in ice',sk:[],fin:{n:'Chill',every:99,kind:'frost',p:{m:1},d:'chilling strike'}}),
+  ]}
 function makeCard(h){const R=ROLES[h.role]||ROLES.Fighter,T=TWEAK[h.key]||{},base=(typeof ROLE!=='undefined'&&ROLE[h.role])?ROLE[h.role].rng:100;
   const rng=R.ranged?Math.max(4.4,Math.min(6.6,R.rng*(h.rng||base)/base)):Math.max(.85,Math.min(1.7,R.rng*(h.rng||base)/base));
   const sk=(h.sk||[]).slice(0,3).map(normSk).map(s=>Object.assign(s,{d:(descS[s.t]||(()=>'A signature strike'))(s.p),cdc:SKILL_CD(s)}));
   const fin=normFin(h.fin);if(fin)fin.d=descF[fin.kind]||'signature strike';
   return{key:h.key,name:h.name,role:h.role,c1:h.c1||'#ffcf5a',c2:h.c2||'#3a2a10',lore:h.lore||'',atk:h.atk||'melee',atkD:ATKC[h.atk]||'Heavy single strikes',
     cost:T.cost||R.cost,hp:T.hp||R.hp,dmg:R.dmg,hit:R.hit,rng:+rng.toFixed(2),spd:T.spd||R.spd,r:R.r,sight:R.sight,ranged:!!R.ranged,fly:!!T.fly,tgt:T.tgt||'any',sk,fin,H:h}}
-function cards(){if(!CARDS){CARDL=roster().map(makeCard);CARDS=Object.fromEntries(CARDL.map(c=>[c.key,c]))}return CARDL}
+function cards(){if(!CARDS){CARDL=roster().map(makeCard);EXTRA=makeTroops();CARDS=Object.fromEntries(CARDL.concat(EXTRA).map(c=>[c.key,c]))}return CARDL}
+function pool(){cards();return EXTRA.concat(CARDL)}
 const card=k=>(cards(),CARDS[k]);
 function refresh(){CARDS=CARDL=null;return cards()}
 
@@ -101,9 +130,18 @@ function canDeploy(S,sd,x,y){if(!(x>=.5&&x<=W-.5&&y>=.5&&y<=H-.5))return false;
   for(const b of S.units)if(isB(b)&&!b.dead&&dist(b,{x,y})<b.r+.35)return false;
   return true}
 // play hand card i at (x, y); returns the new unit or null
-function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&&card(k);if(!c||P.aether<c.cost||!canDeploy(S,sd,x,y))return null;
+function castSpell(S,sd,c,x,y){const src={side:sd,x,y,id:0,c},col=c.c1;
+  if(c.spell==='fire'){const r=1.75;for(const t of S.units){if(t.dead||t.side===sd)continue;if(dist(t,{x,y})<=r+(t.r||0))hurt(S,src,t,isB(t)?240:360,{skill:1})}
+    fx(S,'boom',x,y,{r,col,t:.65});S.ev.push({k:'shake',a:.7})}
+  else{const r=1.9;for(const t of S.units){if(t.dead||t.side===sd||isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){stun(t,2.2);slow(t,.55,2.2)}}
+    fx(S,'frost',x,y,{r,col,t:.7})}}
+function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&&card(k);if(!c||P.aether<c.cost)return null;
+  if(c.spell){if(!(x>=.4&&x<=W-.4&&y>=.4&&y<=H-.4))return null;
+    P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
+    castSpell(S,sd,c,x,y);S.ev.push({k:'play',side:sd,key:k,x,y,spell:c.spell});fx(S,'deploy',x,y,{r:1.4,col:c.c1,t:.45});return{spell:c.spell,x,y}}
+  if(!canDeploy(S,sd,x,y))return null;
   P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
-  const u=spawn(S,sd,c,x,y);S.ev.push({k:'play',side:sd,key:k,x,y});fx(S,'deploy',x,y,{r:1.2,col:c.c1,t:.6});return u}
+  const u=spawn(S,sd,c,x,y,{kind:c.unit||'hero'});S.ev.push({k:'play',side:sd,key:k,x,y});fx(S,'deploy',x,y,{r:1.2,col:c.c1,t:.6});return u}
 function spawn(S,sd,c,x,y,o){o=o||{};const u={id:S.nid++,kind:o.kind||'hero',key:c.key,c,side:sd,x,y,r:c.r*(o.scale||1),hp:c.hp*(o.hpm||1),max:c.hp*(o.hpm||1),
   dmg:c.dmg*(o.dmgm||1),hit:c.hit,rng:c.rng,spd:c.spd,sight:c.sight,ranged:c.ranged,fly:c.fly,tgt:o.tgt||c.tgt,cd:.3,dep:o.dep==null?DEPLOY:o.dep,
   sk:o.noSkills?[]:c.sk.map((s,i)=>({s,cd:[.4,2.2,4][i]})),fin:o.noSkills?null:c.fin,hits:0,stk:0,lastT:0,target:null,face:fwd(sd),
@@ -117,7 +155,7 @@ function hurt(S,src,t,amt,o){if(!t||t.dead||!(amt>0))return 0;o=o||{};
   if(t.sh>0){const a=Math.min(t.sh,amt);t.sh-=a;amt-=a}
   if(t.guardT>0&&amt>=t.hp)amt=Math.max(0,t.hp-1);
   t.hp-=amt;if(src&&src.side!=null&&src.side!==t.side)S.stats[src.side].dmg+=amt;
-  if(amt>0)S.ev.push({k:'hit',id:t.id,a:amt,x:t.x,y:t.y,side:t.side,b:isB(t),src:src&&src.id,sk:!!o.skill});
+  if(amt>0){t.hitT=S.t;S.ev.push({k:'hit',id:t.id,a:amt,x:t.x,y:t.y,side:t.side,b:isB(t),src:src&&src.id,sk:!!o.skill})}
   if(t.hp<=0)kill(S,t,src);return amt}
 function heal(S,t,a){if(!t||t.dead||isB(t))return;const n=Math.min(t.max-t.hp,a);if(n>0){t.hp+=n;S.ev.push({k:'heal',id:t.id,a:n,x:t.x,y:t.y})}}
 function kill(S,t,src){if(t.dead)return;t.dead=true;t.hp=0;fx(S,isB(t)?'fall':'die',t.x,t.y,{r:isB(t)?2.4:1,col:isB(t)?'#c9b48a':t.c?t.c.c1:'#fff',t:isB(t)?1.4:.6});
@@ -344,5 +382,7 @@ function drain(S){const e=S.ev;S.ev=[];return e}
 
 // a ready-made deck of 8 (the same mix the AI builds), for a first-time player
 function deckFor(level,seed){return aiDeck({rand:mulberry(seed||(Math.random()*1e9|0))},level||'normal')}
-return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,cards,card,refresh,create,deckFor,play,step,drain,canDeploy,aiStep,setAI,simulate,isB,mine,fwd,hurt,spawn,cast,_test:{acquire,waypoint,canHit,foes}}})();
+// a Clash-style first deck: cheap troops, a beast, a guardian, a hero, a spell, and the Colossus
+function showcase(){return['swords','wolf','archers','fireball','golem','gflame','warden','colossus']}
+return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,isB,mine,fwd,hurt,spawn,cast,_test:{acquire,waypoint,canHit,foes}}})();
 if(typeof window!=='undefined')window.CB=CB;

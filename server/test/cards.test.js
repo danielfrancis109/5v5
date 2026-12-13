@@ -139,5 +139,42 @@ test('the deck screen and battle screen play a whole match', () => {
   assert.ok(r.ok);
 });
 
+test('creature cards cost 1 through 8 and elixir caps at 10', () => {
+  const r = run(`(()=>{
+    const pool=CB.pool(), costs=[...new Set(pool.map(c=>c.cost))].sort((a,b)=>a-b);
+    const need=['swords','archers','ram','wolf','raptor','golem','brute','sentinel','wyrm','titan','gflame','gfrost','gstorm','gstone','gshadow','wisp','drakelet','colossus','fireball','freeze'];
+    const missing=need.filter(k=>{const c=CB.card(k);return !c||!c.art||!/\\.(webp|png)$/.test(c.art)});
+    const heroes=new Set(CB.cards().map(c=>c.key));
+    const leaked=need.filter(k=>heroes.has(k));
+    const deck=['fireball','swords','freeze','colossus','wolf','gflame','archers','ram'];
+    const S=CB.create({seed:1,decks:[deck,deck]});
+    const P=S.p[0];
+    P.hand=['fireball','swords','freeze','colossus']; P.queue=['wolf','gflame','archers','ram'];
+    const start=P.aether, hand=P.hand.length, next=P.queue[0];
+    P.aether=10; CB.step(S,4); const capped=P.aether;
+    P.aether=0; CB.step(S,2.8); const regen=P.aether;
+    P.aether=10; const spell=CB.play(S,0,0,9,8);
+    const cheap=CB.play(S,0,1,4,24);
+    P.aether=0; const broke=CB.play(S,0,0,4,24)===null;
+    const one=CB.card('swords').cost;
+    return {costs,missing,leaked,start,capped,regen,max:CB.MAXA,hand,next,spell:spell&&spell.spell,cheap:cheap&&cheap.key,broke,one,col:CB.card('colossus').cost,show:CB.showcase().length};
+  })()`);
+  for (let n = 1; n <= 8; n++) assert.ok(r.costs.includes(n), `no card costs ${n}: ${r.costs}`);
+  assert.deepStrictEqual(r.missing, [], 'a creature card is missing painted art');
+  assert.deepStrictEqual(r.leaked, [], 'a creature card replaced a hero');
+  assert.strictEqual(r.max, 10);
+  assert.strictEqual(r.start, 5);
+  assert.strictEqual(r.hand, 4);
+  assert.strictEqual(r.next, 'wolf');
+  assert.ok(r.capped <= 10.001 && r.capped >= 9.99, `elixir went to ${r.capped}`);
+  assert.ok(Math.abs(r.regen - 1) < 0.02, `elixir regen ${r.regen}`);
+  assert.strictEqual(r.spell, 'fire');
+  assert.strictEqual(r.cheap, 'swords');
+  assert.ok(r.broke, 'a card past the elixir you have is refused');
+  assert.strictEqual(r.one, 1);
+  assert.strictEqual(r.col, 8);
+  assert.strictEqual(r.show, 8);
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1) }
 console.log('\nall Hero Cards tests passed');
