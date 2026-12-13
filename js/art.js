@@ -232,7 +232,10 @@ portrait=portrait2;
 // ---------- painted WebP assets ----------
 // HERO_ART.sprites / .portraits hold decoded images keyed by hero. gfx.js draws a sprite only once
 // naturalWidth is set, so a 404 or a slow decode keeps the procedural figure for that hero.
-const HERO_ART={portraits:{},sprites:{},size:64,foot:0.86,
+// size: on-screen height of the square in world pixels. foot: fraction down the square where the
+// soles are (these sheets keep the feet 16px above the bottom of a 384 canvas, so 368/384).
+// The painter places that line on the team ring: foot = 368/384 - 10/size.
+const HERO_ART={portraits:{},sprites:{},size:70,foot:0.816,
   url(key,kind){return `assets/heroes/${kind==='sprite'?'sprites':'portraits'}/${key}.webp`}};
 function heroArtReady(kind,key){const img=HERO_ART[kind]&&HERO_ART[kind][key];return img&&img.complete&&img.naturalWidth>0?img:null}
 function preloadHeroArt(){
