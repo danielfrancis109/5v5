@@ -108,6 +108,7 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
       case 'learn': if ([0, 1, 2].includes(a.i)) learn(h, a.i); break;
       case 'ultra': ultra(h, a.aim && num(a.aim.dx) && num(a.aim.dy) ? {dx: a.aim.dx, dy: a.aim.dy, f: num(a.aim.f) ? Math.max(0, Math.min(1, a.aim.f)) : 1} : null); break;
       case 'spell': castSpell(h, Array.isArray(a.dir) && num(a.dir[0]) && num(a.dir[1]) ? [a.dir[0], a.dir[1]] : undefined, a.slot === 1 ? 1 : 0); break;
+      case 'ord': { if ((a.k !== 'arrows' && a.k !== 'bomb') || !num(a.n)) break; const tw = G.units.find(u => u.kind === 'tower' && id(u) === a.n); if (tw) towerOrd(h, tw, a.k); break }
       case 'ward': { let x = num(a.x) ? a.x : h.x, y = num(a.y) ? a.y : h.y; if (Math.hypot(x - h.x, y - h.y) > 120) { x = h.x; y = h.y } if (!h.dead) placeWard(h, x, y); break }
       case 'active': useActive(h); break;
       case 'buy': if (typeof a.id === 'string' && Object.hasOwn(IT, a.id)) buy(h, a.id); break;

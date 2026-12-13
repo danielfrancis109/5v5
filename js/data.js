@@ -1,6 +1,7 @@
 // ===== Ascent Arena — game data: roles, 25 heroes, items, monsters, map =====
-// Every hero starts equally slow (move 25, 0.55 attacks/s) with low power and shield.
-// Growth follows a gentle curve: each level adds a bit more than the last (see growth() in engine.js).
+// Every hero starts at move 20 (HERO_SPD) and gains speed with level, up to SPD_CAP.
+// Minions still use BASE_SPD. Short strike range (under MELEE_LINE) raises attack speed and power.
+// See strikeStats() in engine.js for the formulas. Growth itself is growth() in engine.js.
 const ROLE={
   Tank:     {c:'#5b9bff',hp:600,dmg:12,sh:50,as:.55,rng:88, g:{hp:62,spd:2.9,as:.021,dmg:2.6,sh:14}},
   Fighter:  {c:'#ff8f4d',hp:520,dmg:15,sh:28,as:.55,rng:96, g:{hp:50,spd:3.8,as:.036,dmg:4.2,sh:9}},
@@ -9,7 +10,7 @@ const ROLE={
   Marksman: {c:'#ffd24d',hp:400,dmg:14,sh:14,as:.55,rng:215,g:{hp:36,spd:3.6,as:.055,dmg:4.2,sh:5}},
   Support:  {c:'#4fe0b0',hp:480,dmg:12,sh:30,as:.55,rng:170,g:{hp:46,spd:3.3,as:.026,dmg:3.2,sh:10}}
 };
-const BASE_SPD=25, TP={spd:5,as:.04,dmg:4,sh:15}, MAXLV=15;
+const BASE_SPD=25, HERO_SPD=20, SPD_CAP=48, SPD_K=26/(5.2*21), MELEE_LINE=140, TP={spd:5,as:.04,dmg:4,sh:15}, MAXLV=15;
 const ATKD={melee:'Clean, heavy single strikes.',cleave3:'Broad sweeping strikes that clip enemies beside the target.',double:'Every attack strikes twice.',pierce:'Thrusts pierce every enemy in a line.',bounce:'Orbs bounce to 2 more enemies.',chain:'Lightning chains to 3 more enemies.',kite:'Shoots while moving.',splash:'Attacks explode on impact.',heal:'Attacks also heal the weakest nearby ally.',lifesteal:'Heals for 20% of attack damage.',stack:'Each hit on the same target hits harder, up to 5 stacks.',frost:'Attacks chill, slowing the target 20%.',rpierce:'Bolts punch through every enemy in their path.'};
 const SKD={
   bash:p=>`Strike the nearest foe and stun ${p.stun}s`,

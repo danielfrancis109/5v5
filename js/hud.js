@@ -62,4 +62,18 @@ $('setReset').onclick=()=>{Object.assign(SET,SET_DEF);saveSet();renderSettings()
 for(const b of document.querySelectorAll('[data-fs]'))b.onclick=()=>{try{const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else(d.requestFullscreen||d.webkitRequestFullscreen).call(d).catch?.(()=>UI.flash('Fullscreen is not available here'))}catch(e){UI.flash('Fullscreen is not available here')}};
 $('rotOk').onclick=()=>{document.body.classList.add('rotok')};
 if(!SET.hide){SET.hide={};SET.hudMode='full'}applyHud();applySet();
+
+// ---------- tower arrows and bombs: shown only while one of your towers is taking hero or minion damage ----------
+// Charges never return. Z fires arrows and X fires the bomb on the tower hit most recently.
+const ordEl=$('ord');let ordSeq=0;
+if(ordEl){ordEl.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||!G.me||G.paused)return;const tw=G.units.find(u=>u.kind==='tower'&&u.oid===+b.dataset.oid);if(tw)towerOrd(G.me,tw,b.dataset.k)});
+  addEventListener('keydown',e=>{if(!G.running||G.paused||e.repeat||!G.me)return;const k=e.key.toLowerCase();if(k!=='z'&&k!=='x')return;if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+    const hot=G.units.filter(u=>u.kind==='tower'&&u.team===G.me.team&&towerHot(u)).sort((a,b)=>(b.under||0)-(a.under||0));if(hot[0])towerOrd(G.me,hot[0],k==='z'?'arrows':'bomb')});
+  let ordSig='';HOOK.frame.push(()=>{if(!G.running||!G.me){ordEl.hidden=true;return}
+    for(const u of G.units)if(u.kind==='tower'&&!u.oid)u.oid=++ordSeq;
+    const hot=G.units.filter(u=>u.kind==='tower'&&u.team===G.me.team&&towerHot(u)&&(u.arrows>0||u.bombs>0)).sort((a,b)=>(b.under||0)-(a.under||0));
+    if(!hot.length){ordEl.hidden=true;ordSig='';return}ordEl.hidden=false;
+    const sig=hot.map(u=>[u.oid,u.arrows,u.bombs,u.core?1:0,u.lane||''].join(':')).join('|');if(sig===ordSig)return;ordSig=sig;
+    const prime=hot[0];ordEl.innerHTML=hot.map(u=>{const name=u.core?'Core':(typeof LANE_N!=='undefined'&&LANE_N[u.lane])||'Tower';const keys=u===prime;
+      return `<div class="ordg"><small>${name}</small><button type="button" data-oid="${u.oid}" data-k="arrows" ${u.arrows>0?'':'disabled'}>Arrows <b>${u.arrows}</b>${keys?'<em>Z</em>':''}</button><button type="button" data-oid="${u.oid}" data-k="bomb" ${u.bombs>0?'':'disabled'}>Bomb <b>${u.bombs}</b>${keys?'<em>X</em>':''}</button></div>`}).join('')})}
 }
