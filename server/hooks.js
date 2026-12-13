@@ -43,7 +43,7 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
   {const _d = die; die = function (t, src) { const was = t.dead; _d(t, src); if (!was && t.dead) ev(['d', id(t), known(src) ? id(src) : 0]) }}
   {const _ta = tryAttack; tryAttack = function (u, t) { const b = u.atkCd; const r = _ta(u, t); if (r && b <= 0 && u.atkCd > 0) ev(['a', id(u), id(t)]); return r }}
   {const _c = cast; cast = function (h, i, aim) { const r = _c(h, i, aim); if (r) ev(['c', id(h), i]); return r }}
-  {const _cs = castSpell; castSpell = function (h, dir) { const r = _cs(h, dir); if (r) ev(['s', id(h)]); return r }}
+  {const _cs = castSpell; castSpell = function (h, dir, slot) { const r = _cs(h, dir, slot); if (r) ev(['s', id(h)]); return r }}
 
   // ---------- human heroes move from their player's input; every other hero keeps its AI ----------
   {const _au = aiUpdate; aiUpdate = function (h, dt) {
@@ -54,7 +54,8 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
     return playerUpdate(h, dt) }}
 
   // ---------- match setup ----------
-  // players: [{pid, team, hero, lane, spell}]. Empty seats get AI heroes, as in a match against AI.
+  // players: [{pid, team, hero, lane, spell, spells}]. spells is [slot1, slot2]. An old client sends only spell, which is slot 1.
+  // Empty seats get AI heroes, as in a match against AI.
   SV.setup = function (o, players) {
     SET.diff = DIFF[o.diff] ? o.diff : 'normal';
     const humans = players.filter(p => HEROES[p.hero] && (p.team === 0 || p.team === 1));
@@ -69,7 +70,12 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
       const seat = team.find(h => h.lane === p.lane) || team[0];
       if (!seat) continue;
       let key = p.hero; if ([...taken].some(h => h.key === key)) key = Object.keys(HEROES).find(k => ![...taken].some(h => h.key === k));
-      const h = mkHero(key, p.team, false, seat.lane); h.lane = seat.lane; h.spell = SPELLS[p.spell] ? p.spell : 'flicker';
+      const h = mkHero(key, p.team, false, seat.lane); h.lane = seat.lane;
+      const ok = k => typeof k === 'string' && SPELLS[k], mate = a => a === 'heal' ? 'flicker' : 'heal';
+      let a = p.spells && ok(p.spells[0]) ? p.spells[0] : (ok(p.spell) ? p.spell : 'flicker');
+      let b = p.spells && ok(p.spells[1]) ? p.spells[1] : mate(a);
+      if (a === b) b = mate(a);
+      h.spells = [a, b]; h.spell = a; h.spellCds = [0, 0]; h.spellCd = 0;
       G.units[G.units.indexOf(seat)] = h; taken.add(h);
       const P = {pid: p.pid, h, inp: {mx: 0, my: 0, atk: false, mode: null, auto: true}};
       SV.byHero.set(h, P); SV.byPid.set(p.pid, P);
@@ -101,7 +107,7 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
       case 'cast': if ([0, 1, 2].includes(a.i)) cast(h, a.i, a.aim && num(a.aim.dx) && num(a.aim.dy) ? {dx: a.aim.dx, dy: a.aim.dy, f: num(a.aim.f) ? a.aim.f : 1} : null); break;
       case 'learn': if ([0, 1, 2].includes(a.i)) learn(h, a.i); break;
       case 'ultra': ultra(h, a.aim && num(a.aim.dx) && num(a.aim.dy) ? {dx: a.aim.dx, dy: a.aim.dy, f: num(a.aim.f) ? Math.max(0, Math.min(1, a.aim.f)) : 1} : null); break;
-      case 'spell': castSpell(h, Array.isArray(a.dir) && num(a.dir[0]) && num(a.dir[1]) ? [a.dir[0], a.dir[1]] : undefined); break;
+      case 'spell': castSpell(h, Array.isArray(a.dir) && num(a.dir[0]) && num(a.dir[1]) ? [a.dir[0], a.dir[1]] : undefined, a.slot === 1 ? 1 : 0); break;
       case 'ward': { let x = num(a.x) ? a.x : h.x, y = num(a.y) ? a.y : h.y; if (Math.hypot(x - h.x, y - h.y) > 120) { x = h.x; y = h.y } if (!h.dead) placeWard(h, x, y); break }
       case 'active': useActive(h); break;
       case 'buy': if (typeof a.id === 'string' && Object.hasOwn(IT, a.id)) buy(h, a.id); break;

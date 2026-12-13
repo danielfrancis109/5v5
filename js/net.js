@@ -55,6 +55,18 @@ function endNet() { G.net = false; NET.started = false; NET.U.clear(); for (cons
 const SCR = window.SCREENS; if (SCR && !SCR.includes('online')) SCR.push('online');
 function showOnline() { uiShow('online'); renderOnline() }
 window.showOnline = showOnline;
+function spellPair(me) {
+  const a = me && me.spells && me.spells[0] || me && me.spell || 'flicker';
+  let b = me && me.spells && me.spells[1] || (a === 'heal' ? 'flicker' : 'heal');
+  if (b === a) b = a === 'heal' ? 'flicker' : 'heal';
+  return [a, b];
+}
+function spellRows(me, C) {
+  const cur = spellPair(me), keys = (C && C.spells) || Object.keys(SPELLS);
+  const row = slot => `<div class="chips"><span class="lab">Spell ${slot + 1} · ${slot ? 'C' : 'F'}</span>${keys.map(k => `<button aria-pressed="${cur[slot] === k}" data-on="spell" data-slot="${slot}" data-v="${k}">${esc(SPELLS[k] ? SPELLS[k].n : k)}</button>`).join('')}</div>`;
+  const d0 = SPELLS[cur[0]], d1 = SPELLS[cur[1]];
+  return row(0) + (d0 ? `<small class="onMode">${esc(d0.d)}</small>` : '') + row(1) + (d1 ? `<small class="onMode">${esc(d1.d)}</small>` : '');
+}
 function renderOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
@@ -81,7 +93,7 @@ function renderOnline() {
     : `<p class="onMode">${esc((MODES[O.mode] || MODES.classic).n)} · AI ${esc(O.diff)}${O.mode === 'custom' ? ` · ${O.size}v${O.size}, ${O.lanes} lane${O.lanes > 1 ? 's' : ''}` : ''}</p>`;
   const seated = me.team === 0 || me.team === 1;
   const pick = seated && R.state === 'lobby' ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
-    <div class="chips"><span class="lab">Spell</span>${C.spells.map(k => chip(me.spell === k, `data-on="spell" data-v="${k}"`, esc(SPELLS[k].n))).join('')}</div>
+    ${spellRows(me, C)}
     <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
   const blocked = !ready.length ? 'Join a team to start' : !R.startIn && ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
@@ -110,7 +122,15 @@ document.addEventListener('click', e => {
   else if (k === 'team') send({t: 'pick', team: +v});
   else if (k === 'hero') send({t: 'pick', hero: v, lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
   else if (k === 'lane') send({t: 'pick', lane: v});
-  else if (k === 'spell') send({t: 'pick', spell: v});
+  else if (k === 'spell') {
+    const mine = (R.players.find(p => p.pid === NET.pid) || {});
+    const cur = spellPair(mine);
+    const slot = b.dataset.slot === '1' ? 1 : 0, other = slot ^ 1;
+    if (cur[other] === v) cur[other] = cur[slot];
+    cur[slot] = v;
+    if (cur[0] === cur[1]) cur[other] = v === 'heal' ? 'flicker' : 'heal';
+    send({t: 'pick', spells: cur, spell: cur[0]});
+  }
   else if (k === 'opt') send({t: 'opts', opts: {[b.dataset.k]: v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v}});
   else if (k === 'start') send({t: 'start'});
   else if (k === 'wait') send({t: 'wait'});
@@ -294,7 +314,7 @@ const wrap = (name, fn) => { const orig = window[name]; window[name] = function 
 wrap('cast', (o, h, i, aim) => { if (!mine(h)) return false; act({a: 'cast', i, aim: aim ? {dx: aim.dx, dy: aim.dy, f: aim.f} : null}); return !h.dead && skReady(h, i) && h.cds[i] <= 0 });
 wrap('ultra', (o, h, aim) => { if (!mine(h)) return false; const ok = ultReady(h) && !(h.stunT > 0) && !(h.silT > 0); act({a: 'ultra', aim: aim ? {dx: aim.dx, dy: aim.dy, f: aim.f} : null}); return ok });
 wrap('learn', (o, h, i) => { if (!mine(h)) return false; const ok = canLearn(h, i); act({a: 'learn', i}); return ok });
-wrap('castSpell', (o, h, dir) => { if (!mine(h)) return false; act({a: 'spell', dir: dir || null}); return !(h.spellCd > 0) });
+wrap('castSpell', (o, h, dir, slot) => { if (!mine(h)) return false; const s = slot === 1 ? 1 : 0; act({a: 'spell', slot: s, dir: dir || null}); const cds = h.spellCds || [h.spellCd || 0, 0]; return !(cds[s] > 0) && !h.dead });
 wrap('placeWard', (o, h, x, y) => { if (!mine(h)) return false; act({a: 'ward', x, y}); return h.wardCh > 0 });
 wrap('useActive', (o, h) => { if (!mine(h)) return false; const a = activeOf(h), ok = !!a && !(((h.actCd || {})[a.id] || 0) > G.T); act({a: 'active'}); return ok });
 wrap('buy', (o, h, id) => { if (!mine(h)) return false; const ok = !canBuy(h, IT[id]); act({a: 'buy', id}); return ok });

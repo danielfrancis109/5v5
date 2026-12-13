@@ -219,10 +219,10 @@ h1,h2,h3{text-wrap:balance}
 .sk::after{content:"";position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.72) calc(var(--p,0)*360deg),transparent 0)}
 .sk em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:20px;font-weight:700;z-index:1}
 .sk span{position:relative;z-index:1;padding:0 4px}.sk.lock{opacity:.5}
-#b0{right:100px;bottom:0}#b1{right:88px;bottom:76px}#b2{right:12px;bottom:110px;border-color:rgba(255,207,90,.5)!important}
+#b0{right:100px;bottom:0}#b1{right:100px;bottom:76px}#b2{right:12px;bottom:110px;border-color:rgba(255,207,90,.5)!important}
 #rec{width:50px;height:50px;right:176px;bottom:4px;font-size:14px;font-weight:600}
 /* ultimate button: dim until level 10, gold ring in the hero's colour once it unlocks, pulses when ready */
-#bU{width:68px;height:68px;right:92px;bottom:150px;font-size:11.5px!important;font-weight:700;line-height:1.05;--uc:#ffcf5a;border:2px solid color-mix(in srgb,var(--uc) 70%,#fff)!important;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--uc) 45%,#1b140c),#140d08 75%)!important;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 14px color-mix(in srgb,var(--uc) 40%,transparent)}
+#bU{width:68px;height:68px;right:92px;bottom:172px;font-size:11.5px!important;font-weight:700;line-height:1.05;--uc:#ffcf5a;border:2px solid color-mix(in srgb,var(--uc) 70%,#fff)!important;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--uc) 45%,#1b140c),#140d08 75%)!important;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 14px color-mix(in srgb,var(--uc) 40%,transparent)}
 #bU span{max-width:60px;text-shadow:0 1px 3px #000}
 #bU em{font-size:15px!important;top:auto!important;bottom:-20px;height:auto;inset:auto 0 -20px 0!important;color:var(--uc);text-shadow:0 1px 3px #000}
 #bU.lock{opacity:.62;filter:saturate(.35)}#bU.lock em{color:#e9dcc2;font-size:12px!important}
@@ -285,7 +285,7 @@ h1,h2,h3{text-wrap:balance}
 #rotate{display:none}
 #tip{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 200px);width:min(300px,62vw);background:rgba(14,10,8,.96);border:1px solid var(--gold);border-radius:14px;padding:10px 14px;z-index:6;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #tip b{display:block;font:700 19px Cinzel,serif;color:var(--gold)}#tip small{display:block;color:var(--mute);font-size:13px}#tip p{margin:5px 0;font-size:15px;line-height:1.3}#tip .how{color:#bfe6ff}
-@media (max-height:420px){#tip{bottom:auto;top:60px}}
+@media (max-height:420px){#tip{bottom:auto;top:60px}#bU{right:340px;bottom:124px}}
 body.h-stats #stats,body.h-level .lv,body.h-items #inv,body.h-items #quick,body.h-items #buffs,body.h-timers #timers,body.h-feed #feed,body.h-chat #chat,body.h-chat #pingB,body.h-chat #qwheel,
 body.h-extra #hitM,body.h-extra #hitT,body.h-extra #wardB,body.h-extra #actB{display:none!important}
 body.h-minimap #timers{right:10px}
@@ -320,11 +320,15 @@ body.ledit #btns button,body.ledit #ring{outline:2px dashed var(--gold);outline-
 .lp{position:absolute;top:-2px;right:-2px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1b140c;font:900 18px/24px 'Barlow Condensed';z-index:3;box-shadow:0 0 0 2px #1b140c;animation:rdy .7s ease-in-out infinite alternate;text-decoration:none}
 .sk{overflow:visible!important}.sk::after{border-radius:50%}
 .rk{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);display:flex;gap:2px;z-index:2;text-decoration:none}.rk i{width:6px;height:6px;border-radius:50%;background:rgba(0,0,0,.7);border:1px solid var(--gold)}.rk i.on{background:var(--gold)}
-.spb{width:50px!important;height:50px!important;right:232px;bottom:4px;font-size:12px!important;border-color:rgba(255,224,138,.6)!important}
-#btns{width:290px!important}
+.spb{width:50px!important;height:50px!important;right:232px;bottom:4px;font-size:11px!important;border-color:rgba(255,224,138,.6)!important}
+.spb span{font-size:10px;line-height:1.05;letter-spacing:-.02em}
+#spC{right:286px!important}
+#btns{width:348px!important}
 #modes .spd{flex-basis:100%;color:var(--mute)}#custom .lab,#modes .lab{color:var(--mute);margin-right:4px}#custom .chips{margin:2px 0 6px;align-items:center}
 .wb{width:50px!important;height:50px!important;right:232px;bottom:60px;font-size:12px!important;border-color:rgba(160,220,255,.5)!important}.wb em{font-size:11px!important;top:auto!important;bottom:4px;height:auto}
-#spells{align-items:center}
+#spells{align-items:stretch;flex-direction:column}
+#spells .srow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#spells .srow .lab{flex:none}
 .ab{width:50px!important;height:50px!important;right:232px;bottom:116px;font-size:11px!important;border-color:rgba(255,207,90,.7)!important}
 #pingB{color:#bfe6ff}
 #qwheel{position:fixed;left:10px;top:118px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;z-index:4;pointer-events:auto;background:rgba(14,10,8,.9);padding:6px;border-radius:12px;border:1px solid var(--line);width:280px}
@@ -593,6 +597,10 @@ html{color-scheme:dark}
   .dock-item{flex-direction:row;gap:5px;font-size:11px;min-height:44px}
   .dock-item svg{width:16px;height:16px}
   .fnav{top:4%;bottom:30%}
+  .toast{bottom:auto;top:max(6px,env(safe-area-inset-top));max-width:70vw}
+  .modes{min-height:0;overflow:hidden}
+  .mrow.slim{flex:0 0 40px}
+  .mrow.slim>.mode{min-height:36px;padding-top:4px;padding-bottom:4px}
 }
 @media (orientation:portrait) and (max-width:760px){
   #lobby{overflow:hidden}
@@ -677,6 +685,7 @@ html{color-scheme:dark}
   min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid rgba(214,176,96,.45);
   background:rgba(8,6,8,.72);color:var(--ink);font:inherit}
 .onCard small,.onMode{color:var(--mute);flex-basis:100%}
+#online .dfoot{position:static;bottom:auto;margin:12px 0 24px}
 .onErr{color:#ff9aa4;font-weight:700}
 .onShare{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .onShare b{font:800 26px var(--display);letter-spacing:.14em;display:block}
@@ -748,7 +757,7 @@ html{color-scheme:dark}
   <div class="econ"><span class="gold chip" id="gold">0</span><button id="shopB">Shop</button><button id="pingB">Chat</button><button id="quick"></button><div id="inv"></div><div id="buffs"></div></div>
   <div id="pts" class="chip" hidden></div>
   <div id="joy"><div id="ring"><div id="knob"></div></div></div>
-  <div id="btns"><button id="rec">Home</button><button id="actB" class="sk ab" hidden><span></span><em></em></button><button id="wardB" class="sk wb"><span>Ward</span><em></em></button><button id="spB" class="sk spb"><span></span><em></em></button><button id="hitM" class="hb">Minion</button><button id="hitT" class="hb">Tower</button>
+  <div id="btns"><button id="rec">Home</button><button id="actB" class="sk ab" hidden><span></span><em></em></button><button id="wardB" class="sk wb"><span>Ward</span><em></em></button><button id="spB" class="sk spb"><span></span><em></em></button><button id="spC" class="sk spb"><span></span><em></em></button><button id="hitM" class="hb">Minion</button><button id="hitT" class="hb">Tower</button>
     <button id="b0" class="sk"><span></span><em></em></button><button id="b1" class="sk"><span></span><em></em></button><button id="b2" class="sk"><span></span><em></em></button><button id="bU" class="sk ub" aria-label="Ultimate"><span></span><em></em></button>
     <button id="atk"><span id="finN">Attack</span><span id="combo"></span></button></div>
   <div class="hint" id="msg"></div>
@@ -797,7 +806,7 @@ html{color-scheme:dark}
       <div><b>Attack</b><span>Hold Attack. Standing still attacks on its own. Space also attacks.</span></div>
       <div><b>Skills</b><span>Tap a skill to cast it. Drag the button to aim. Keys 1, 2 and 3.</span></div>
       <div><b>Shop</b><span>Open the shop, or tap quick-buy beside your gold. Key P.</span></div>
-      <div><b>Spell and ward</b><span>Battle spell is F. Ward is V. Recall home with B.</span></div>
+      <div><b>Spells and ward</b><span>Two battle spells: F and C. D still moves right. The ultimate, from level 10, is R. Ward is V. Recall home with B.</span></div>
       <div><b>Map</b><span>Drag the minimap to look around. Hold it to ping teammates.</span></div>
     </div>
     <p class="onMode">Towers shoot heroes only when no allied minion is near. Last-hit minions for gold, then spend it before the next fight.</p>

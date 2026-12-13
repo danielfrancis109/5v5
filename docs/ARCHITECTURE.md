@@ -46,7 +46,7 @@ All are classic scripts sharing one global scope.
 - `units` mixes heroes, minions (including pets and the siege beast), monsters, towers, crates and wards. The `kind` field tells them apart.
 - Settings live in `SET`, saved to localStorage under `aa_settings`.
 - The profile (coins, XP, mastery, history) is saved under `aa_profile`.
-- Builds, the layout and the battle spell have their own keys.
+- Builds, the layout and the battle spells have their own keys. The two spells are saved as `aa_spells`. An older `aa_spell` value is spell 1; spell 2 defaults to Heal, or Flicker when spell 1 is already Heal. On a hero, `spells` is `[slot1, slot2]` and `spellCds` is the matching cooldowns. `spell` and `spellCd` stay in step with slot 1.
 
 ## Hero definition
 

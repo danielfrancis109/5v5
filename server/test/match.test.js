@@ -408,15 +408,116 @@ async function server() {
       assert.deepStrictEqual(P.errors, []);
     });
 
+    await test('server: two spells are validated, and casting slot 2 is online', async () => {
+      const P = new Client(port, 'Hex'); await P.open();
+      P.send({ t: 'create', name: 'Hex', pub: false });
+      await P.until(() => P.room, 3000, 'a room');
+      assert.ok(P.catalog.spells.includes('ignite') && P.catalog.spells.includes('barrier') && P.catalog.spells.includes('smite'));
+      P.send({ t: 'pick', team: 0, hero: 'warden', lane: 'top', spells: ['hush', 'hush'], spell: 'flicker' });
+      await P.until(() => { const me = P.room.players.find(p => p.pid === P.pid); return me && me.spells && me.spells[0] === 'hush' && me.spells[1] !== 'hush' }, 3000, 'a distinct pair');
+      P.send({ t: 'pick', spell: 'sprint' });
+      await P.until(() => { const me = P.room.players.find(p => p.pid === P.pid); return me && me.spell === 'sprint' && me.spells[0] === 'sprint' && me.spells[1] !== 'sprint' }, 3000, 'old spell field as slot 1');
+      P.send({ t: 'pick', spells: ['nope', 'barrier'] });
+      await P.until(() => { const me = P.room.players.find(p => p.pid === P.pid); return me && me.spells[0] !== 'nope' && me.spells[1] === 'barrier' && me.spells[0] !== me.spells[1] }, 3000, 'an unknown spell rejected');
+      P.send({ t: 'pick', spells: ['flicker', 'barrier'] });
+      await P.until(() => { const me = P.room.players.find(p => p.pid === P.pid); return me && me.spells[0] === 'flicker' && me.spells[1] === 'barrier' }, 3000, 'the chosen pair');
+      P.send({ t: 'start' });
+      await P.until(() => P.ready && P.me() && P.me().spells, 8000, 'the match');
+      assert.deepStrictEqual(P.me().spells, ['flicker', 'barrier']);
+      const sh0 = P.me().sh || 0;
+      P.send({ t: 'act', a: 'spell', slot: 1, dir: [1, 0] });
+      await P.until(() => P.me().spellCds && P.me().spellCds[1] > 0, 3000, 'slot 2 cooldown');
+      assert.ok(!(P.me().spellCds[0] > 0), 'slot 1 stayed ready');
+      assert.ok((P.me().sh || 0) > sh0, 'the shield arrived');
+      assert.ok(P.events.some(e => Array.isArray(e) && e[0] === 's'), 'remote clients still get the spell sound event');
+      P.close();
+      const Q = browserClient(port, '');
+      Q.run(`showOnline();NET.connect(()=>NET.send({t:'create',name:'Slot',pub:false}))`);
+      for (let i = 0; i < 100 && !Q.run('NET.room'); i++) await sleep(20);
+      const lobby = Q.el('onBody').innerHTML;
+      assert.ok(lobby.includes('Spell 1') && lobby.includes('Spell 2') && lobby.includes('data-slot="1"'), 'the lobby picks two spells');
+      Q.run(`NET.send({t:'pick',team:0,hero:'warden',lane:'top',spells:['flicker','barrier']});NET.send({t:'start'})`);
+      for (let i = 0; i < 300 && !Q.run('G.running && G.me && G.me.spells && G.me.spells[1]==="barrier"'); i++) { await sleep(16); Q.frame(1 / 60) }
+      assert.ok(Q.run('G.running'), 'the page entered the match: ' + Q.errors.join('\n'));
+      const sh1 = Q.run('G.me.sh');
+      assert.strictEqual(Q.run('castSpell(G.me,null,1)'), true, 'the button treats slot 2 as ready');
+      for (let i = 0; i < 80 && !Q.run('G.me.spellCds && G.me.spellCds[1] > 0'); i++) { await sleep(16); Q.frame(1 / 60) }
+      assert.ok(Q.run('G.me.spellCds[1] > 0 && !(G.me.spellCds[0] > 0)'), 'the page shows slot 2 on cooldown only');
+      assert.ok(Q.run('G.me.sh') > sh1, 'barrier landed through the page');
+      Q.run('NET.ws&&NET.ws.close()');
+      assert.deepStrictEqual(Q.errors, [], 'page errors:\n' + Q.errors.slice(0, 5).join('\n'));
+    });
+
     B.close(); C.close();
     await sleep(200);
     assert.ok(!/step failed|Error/.test(srv.log()), 'the server logged an error:\n' + srv.log());
   } finally { srv.kill() }
 }
 
+async function spellSlots() {
+  const opts = { mode: 'classic', size: 5, lanes: 4, fog: true, night: true, speed: 1, theme: 'summer', diff: 'normal' };
+  await test('two spell slots: old spell field, duplicates, and casting slot 2', () => {
+    const c = makeContext();
+    const SV = vm.runInContext('SV', c);
+    SV.setup(opts, [
+      { pid: 'A', team: 0, hero: 'warden', lane: 'top', spell: 'sprint' },
+      { pid: 'B', team: 1, hero: 'lancer', lane: 'bot', spells: ['ignite', 'ignite'] },
+    ]);
+    const read = pid => vm.runInContext(`(()=>{const h=SV.byPid.get('${pid}').h;return {spell:h.spell,spells:h.spells.slice(),cds:h.spellCds.slice(),sh:h.sh,sprint:h.sprintT||0}})()`, c);
+    const A = read('A'), B = read('B');
+    assert.strictEqual(JSON.stringify(A.spells), '["sprint","heal"]', 'a lone spell is slot 1, and slot 2 differs');
+    assert.strictEqual(A.spell, 'sprint');
+    assert.strictEqual(B.spells[0], 'ignite');
+    assert.notStrictEqual(B.spells[0], B.spells[1], 'the two spells must differ');
+    assert.ok(vm.runInContext(`!!SPELLS[${JSON.stringify(B.spells[1])}]`, c), 'slot 2 is a real spell');
+    SV.delta();
+    SV.act('B', { a: 'spell', slot: 1 });
+    const B2 = read('B');
+    assert.ok(B2.cds[1] > 0, 'slot 2 went on cooldown');
+    assert.strictEqual(B2.cds[0], 0, 'slot 1 stayed ready');
+    SV.act('A', { a: 'spell' });
+    const A2 = read('A');
+    assert.ok(A2.cds[0] > 0 && A2.sprint > 0, 'a spell action with no slot casts slot 1');
+    assert.strictEqual(A2.cds[1], 0);
+    const sh0 = read('A').sh;
+    vm.runInContext(`bindSpells(SV.byPid.get('A').h,'flicker','barrier');SV.byPid.get('A').h.spellCds=[0,0]`, c);
+    SV.act('A', { a: 'spell', slot: 1, dir: [1, 0] });
+    const A3 = read('A');
+    assert.ok(A3.sh > sh0, 'barrier on slot 2 added a shield: ' + A3.sh + ' from ' + sh0);
+    assert.ok(A3.cds[1] > 0 && A3.cds[0] === 0, 'only slot 2 is on cooldown');
+    const ev = SV.delta().ev;
+    assert.ok(ev.some(e => Array.isArray(e) && e[0] === 's'), 'a spell cast is still a sound event');
+    // a bad slot index is slot 1, and an unknown spell name never sticks
+    vm.runInContext(`SV.byPid.get('A').h.spellCds=[0,0];SV.byPid.get('A').h.spellCd=0`, c);
+    SV.act('A', { a: 'spell', slot: 9 });
+    assert.ok(read('A').cds[0] > 0 && read('A').cds[1] === 0, 'slot 9 casts slot 1');
+  });
+
+  await test('single-player castSpell(h, dir, slot) leaves the other cooldown alone', () => {
+    const c = makeContext({ plain: true });
+    const r = vm.runInContext(`(()=>{
+      setupMatch(Object.assign({},matchOpts,{mode:'duel',hero:'warden',lane:'upm'}));
+      bindSpells(G.me,'flicker','barrier'); G.me.spellCds=[0,0]; G.me.spellCd=0;
+      const sh0=G.me.sh, x0=G.me.x;
+      const ok=castSpell(G.me,null,1);
+      const moved=castSpell(G.me,[1,0],0);
+      return {ok,moved,cds:G.me.spells&&G.me.spellCds.slice(),sh:G.me.sh,sh0,x:G.me.x,x0,spell:G.me.spell,n:Object.keys(SPELLS).length};
+    })()`, c);
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(r.moved, true);
+    assert.ok(r.cds[0] > 0 && r.cds[1] > 0, 'each slot has its own cooldown');
+    assert.notStrictEqual(r.cds[0], r.cds[1]);
+    assert.ok(r.sh > r.sh0, 'barrier shield');
+    assert.ok(r.x > r.x0, 'flicker moved');
+    assert.strictEqual(r.spell, 'flicker');
+    assert.ok(r.n >= 11, 'new spells are in the catalog: ' + r.n);
+  });
+}
+
 (async () => {
   await singlePlayer();
   await runner();
+  await spellSlots();
   await server();
   console.log(failed ? `\n${failed} failed` : '\nall passed');
   process.exit(failed ? 1 : 0);
