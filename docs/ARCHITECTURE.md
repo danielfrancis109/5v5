@@ -23,6 +23,8 @@
 17. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
 18. `net.js` (online play; does nothing in a match against AI)
 19. `menu.js` (the main menu's ultimate badge and swipe)
+20. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+21. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
 
 All are classic scripts sharing one global scope.
 
@@ -98,3 +100,13 @@ The server (`server/`) loads the same scripts, in the same order, into one Node 
 - Every step the server sends what changed (units, projectiles, fields, traps, walls, arenas, camps, runes and a few `G` values) and a list of events (hits, deaths, attacks, bursts, casts, banners, chat, pings). New players get one full copy.
 
 In the browser, `js/net.js` replaces `update` during an online match. It glides units between updates, plays the events through the same effects (`GFX.onHurt`, `GFX.onDie`, `GFX.onAtk`, `burst`, sounds), and sends button presses (`cast`, `buy`, `learn` and the rest) to the server instead of running them. A new state field on a unit is sent automatically, unless its name starts with `_` or it is in `SKIP` in `hooks.js`.
+
+## Hero Cards
+
+A real-time card battle mini game, opened from the Hero Cards tile on the Mini games screen.
+
+- `cards.js` builds the global `CB` and touches no DOM, so the server tests run whole matches in Node. Every hero in `HEROES` is a card: its role sets health, damage, speed and Aether cost (`ROLES`, with per-hero changes in `TWEAK`), its own reach scales its range, and it fights with its own basic attack style, finisher and three skills. A hero added to `HEROES` later becomes a card with no change here.
+- The arena is 18 by 32 tiles with a river and two bridges. Each side has two spires and a keep; the keep sleeps until it is hit or a spire falls. A spire is a crown, the keep ends the match. Three minutes, then a minute of overtime; Aether refills twice as fast in the last minute and in overtime.
+- `CB.create`, `CB.play`, `CB.step` and `CB.drain` run a match; `CB.aiStep` plays a side at Easy, Normal or Hard; `CB.simulate` runs AI against AI.
+- `cardsui.js` adds the `cards` and `cbplay` screens to `SCREENS`, saves the deck (`aa_cbdeck`), AI level (`aa_cblv`) and record (`aa_cbrec`), and draws the arena on its own canvas: upright on a tall screen, turned sideways with your side on the left on a wide one. It uses each hero's painted sprite when it has loaded, and a drawn token until then.
+- Tests: `server/test/cards.test.js`.

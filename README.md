@@ -65,7 +65,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
-  - 3 mini games: Skillshot Dodge, Last Hit Master and Jungle Rush.
+  - 4 mini games: Hero Cards (a real-time card battle with all 50 heroes), Skillshot Dodge, Last Hit Master and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;
@@ -107,6 +107,8 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
 | `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
+| `js/cards.js` | Hero Cards mini game rules: cards from every hero, the arena, towers, Aether and the AI opponent |
+| `js/cardsui.js` | Hero Cards screens: deck builder, the battle arena and touch controls |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
 | `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
