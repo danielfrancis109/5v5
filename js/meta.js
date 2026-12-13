@@ -63,7 +63,8 @@ const _end=UI.end;UI.end=win=>{if(!G.running)return;const me=G.me,mode=G.matchMo
 
 // ---------- draft with bans and pick reveal (#42) ----------
 const _go=$('dGo').onclick;
-$('dGo').onclick=()=>{const d=uiDraft();if(!isUnlocked(d.dHero)){toast('That hero is locked');return}if(d.dMode==='rush'||d.dMode==='egghunt'||d.dMode==='raid'||matchOpts.mode==='duel'||matchOpts.mode==='brawl'||(matchOpts.mode==='custom'&&matchOpts.size<3))return _go();banPhase(d)};
+$('dGo').onclick=()=>{const d=uiDraft();if(!isUnlocked(d.dHero)){toast('That hero is locked');return}_go()};
+$('dBan').onclick=()=>{const d=uiDraft();if(!isUnlocked(d.dHero)){toast('That hero is locked');return}if(d.dMode==='rush'||d.dMode==='egghunt'||d.dMode==='raid'||matchOpts.mode==='duel'||matchOpts.mode==='brawl'||(matchOpts.mode==='custom'&&matchOpts.size<3)){toast('Bans are for Classic and large custom games');return}banPhase(d)};
 let BP=null;
 function banPhase(d){BP={d,ban:null};$('draftx').hidden=false;renderBan()}
 function renderBan(){const d=BP.d,ks=Object.keys(HEROES).filter(k=>k!==d.dHero);

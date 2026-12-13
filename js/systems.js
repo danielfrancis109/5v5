@@ -61,7 +61,7 @@ die=function(t,src){if(t.dead)return _die(t,src);
   if(t.kind==='monster'&&t.M.boss)UI.feed(src,t,0)};
 const _gainGold=gainGold;gainGold=function(h,g){_gainGold(h,g);if(h===G.me&&g>=20)Snd.play('gold',.08)};
 const _gainXp=gainXp;gainXp=function(h,a){const l=h.lv;_gainXp(h,a);if(h===G.me&&h.lv>l)Snd.play('lvl')};
-const _cast=cast;cast=function(h,i){const r=_cast(h,i);if(r&&near(h.x,h.y))Snd.play('cast',.08);return r};
+const _cast=cast;cast=function(h,i,aim){const r=_cast(h,i,aim);if(r&&near(h.x,h.y))Snd.play('cast',.08);return r};
 const _finisher=finisher;finisher=function(h,t,d,F){G.bigHit=true;_finisher(h,t,d,F);G.bigHit=false;if(near(h.x,h.y))Snd.play('fin',.1)};
 const _hitCrate=hitCrate;hitCrate=function(c,h){_hitCrate(c,h);if(near(c.x,c.y))Snd.play(c.dead?'crate':'hit',.06)};
 
@@ -70,7 +70,12 @@ input.mode=null;
 function pickTarget(h,r){const L=h.lock;if(L&&!L.dead&&L.vis&&G.T<h.lockT&&dist(h,L)<r+220)return L;
   if(input.mode==='minion')return nearestEnemy(h,r+100,o=>o.kind==='minion'||o.kind==='monster'||o.kind==='crate');
   if(input.mode==='tower')return nearestEnemy(h,r+160,o=>o.kind==='tower');
-  return nearestEnemy(h,r)}
+  const near=nearestEnemy(h,r);
+  // While farming, finish the minion this swing would kill instead of the full-health one in front.
+  if(near&&near.kind==='minion'&&h.st){let kill=null,kd=1e9;for(const o of G.units){if(o.dead||o.team===h.team||o.kind!=='minion')continue;
+    const d=dist(h,o);if(d>h.st.rng+o.r+h.r*.5)continue;if(o.hp>h.st.dmg*1.15)continue;if(d<kd){kd=d;kill=o}}
+    if(kill)return kill}
+  return near}
 cv.addEventListener('pointerdown',e=>{if(!G.running||!G.me)return;const wx=e.clientX/G.sc+G.camX,wy=e.clientY/G.sc+G.camY;
   const t=G.units.find(u=>u.kind==='hero'&&!u.dead&&u.team!==G.me.team&&u.vis&&Math.hypot(u.x-wx,u.y-wy)<40);
   if(t){G.me.lock=t;G.me.lockT=G.T+6;UI.flash('Target locked: '+t.H.name);Snd.play('ping')}});

@@ -212,7 +212,7 @@ h1,h2,h3{text-wrap:balance}
 <div id="draft" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1 id="dTitle">Pick</h1></div>
   <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
-  <div class="dfoot"><div id="dPick"></div><button class="cta" id="dGo">Start</button></div>
+  <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button">Ban &amp; draft</button><button class="cta" id="dGo">Start</button></div>
 </div>
 <div id="profile" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Profile</h1></div><div id="profBody"></div></div>
 <div id="mini" class="screen" hidden>
@@ -359,7 +359,7 @@ h1,h2,h3{text-wrap:balance}
 #rotate{display:none}
 #tip{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 200px);width:min(300px,62vw);background:rgba(14,10,8,.96);border:1px solid var(--gold);border-radius:14px;padding:10px 14px;z-index:6;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #tip b{display:block;font:700 19px Cinzel,serif;color:var(--gold)}#tip small{display:block;color:var(--mute);font-size:13px}#tip p{margin:5px 0;font-size:15px;line-height:1.3}#tip .how{color:#bfe6ff}
-@media (max-height:420px){#tip{bottom:auto;top:60px}#bU{right:340px;bottom:124px}}
+@media (max-height:420px){#tip{bottom:auto;top:60px}#bU{right:92px;bottom:108px}#joy{width:32%;height:46%}#ring{left:72px;top:calc(100% - 72px);width:108px;height:108px;margin:-54px 0 0 -54px}#tut{top:auto;bottom:8px;left:max(8px,env(safe-area-inset-left));transform:none;width:min(300px,46vw)}}
 body.h-stats #stats,body.h-level .lv,body.h-items #inv,body.h-items #quick,body.h-items #buffs,body.h-timers #timers,body.h-feed #feed,body.h-chat #chat,body.h-chat #pingB,body.h-chat #qwheel,
 body.h-extra #hitM,body.h-extra #hitT,body.h-extra #wardB,body.h-extra #actB{display:none!important}
 body.h-minimap #timers{right:10px}
