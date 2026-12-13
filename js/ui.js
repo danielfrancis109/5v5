@@ -7,11 +7,13 @@ const abbr=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('aa_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('aa_'+k,JSON.stringify(v))}catch(e){}}};
 const SCREENS=['lobby','heroes','draft','mini','over','shop','mgplay','kit'];
-function show(id){for(const s of SCREENS)$(s).hidden=s!==id;$('hud').hidden=id!==null&&id!=='shop';if(id==='lobby')window.renderLobby()}
+function show(id){const how=$('howto');if(how)how.hidden=true;for(const s of SCREENS)$(s).hidden=s!==id;$('hud').hidden=id!==null&&id!=='shop';if(id==='lobby')window.renderLobby()}
 const clock=t=>(t/60|0)+':'+String(t%60|0).padStart(2,'0');
 
 // ---------- lobby ----------
-$('bgArt').innerHTML=lobbyArt();
+// Painted citadel, crest and mode art live in the markup (assets/ui). The procedural
+// SVG only fills in if that image is missing, so a stub page and older markup still render.
+{const bg=$('bgArt');if(bg&&bg.querySelector&&!bg.querySelector('img'))bg.innerHTML=lobbyArt()}
 let feat=store.get('fav','warden');
 function renderLobby(){const h=HEROES[feat],rc=ROLE[h.role].c;$('lobby').style.setProperty('--rc',rc);$('featArt').innerHTML=portrait(h,'big');
   $('featInfo').innerHTML=`<span class="rolechip" style="--rc:${rc}">${h.role}</span><h2>${esc(h.name)}</h2><p>${esc(h.lore)}</p>`;
@@ -20,6 +22,10 @@ $('featPrev').onclick=()=>{feat=keys[(keys.indexOf(feat)+keys.length-1)%keys.len
 $('featNext').onclick=()=>{feat=keys[(keys.indexOf(feat)+1)%keys.length];renderLobby()};
 let featTimer=setInterval(()=>{if(!$('lobby').hidden){feat=keys[(keys.indexOf(feat)+1)%keys.length];renderLobby()}},7000);
 for(const b of document.querySelectorAll('[data-go]'))b.addEventListener('click',()=>{const g=b.dataset.go;if(g==='classic'||g==='rush')openDraft(g);else{show(g);if(g==='heroes')renderGallery();if(g==='mini')renderMini();if(g==='kit')renderKit()}});
+{const howB=$('howB'),how=$('howto'),howX=$('howClose');
+  if(howB&&how)howB.addEventListener('click',()=>{how.hidden=false});
+  if(howX&&how)howX.addEventListener('click',()=>{how.hidden=true});
+  if(how)how.addEventListener('click',e=>{if(e.target===how)how.hidden=true})}
 
 // ---------- hero gallery ----------
 let gRole='All';
