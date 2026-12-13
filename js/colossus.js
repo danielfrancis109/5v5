@@ -58,7 +58,7 @@ function colossusTick(m,dt){const path=m.path;if(!path||!path.length){m.dead=tru
 {const _mu=minionUpdate;minionUpdate=function(m,dt){if(m.colossus){colossusTick(m,dt);return}return _mu(m,dt)}}
 {const _st=stunU;stunU=function(o,d){if(o&&o.colossus)return;return _st(o,d)}}
 
-function guardHit(src,t,a){if(src.gKind==='flame'&&t&&!t.dead&&t.kind!=='tower'){t.burnT=2.2;t.burnFrom=src;t.burnAcc=0}
+function guardHit(src,t,a){if(src.gKind==='flame'&&t&&!t.dead&&t.kind!=='tower'){t.gBurnT=2.2;t.gBurnFrom=src;t.gBurnAcc=0}
   if(src.gKind==='frost'&&t&&!t.dead&&t.kind!=='tower'){t.slowT=Math.max(t.slowT||0,1.4);t.slow=Math.max(t.slow||0,.35)}
   if(src.gKind==='storm'&&t){G._storm=1;let best=null,bd=170;for(const o of G.units){if(o.dead||o===t||o.team===src.team||o.team===2||o.kind==='tower'||o.kind==='ward'||o.kind==='crate')continue;
     const d=Math.hypot(o.x-t.x,o.y-t.y);if(d<bd){bd=d;best=o}}if(best)hurt(src,best,Math.max(1,Math.round((a||src.dmg)*.55)),false);G._storm=0}
@@ -78,8 +78,8 @@ function guardHit(src,t,a){if(src.gKind==='flame'&&t&&!t.dead&&t.kind!=='tower')
 HOOK.update.push(dt=>{if(G.raidOn&&!G.raidClosed&&G.raidPhase==='hunt'){G.raidT-=dt;if(G.raidT<=0&&!G.units.some(u=>u.colossus&&!u.dead&&u.team===0))raidOver(false,'Time ran out. The guardians still stand.')}
   if(!G.toldSeal&&G.raidOn&&G.T>1.2){G.toldSeal=1;UI.banner('Slay the five Seal Guardians, then escort the Colossus')}
   else if(!G.toldSeal&&(G.featTier==='full'||G.featTier==='brawl')&&G.T>1.5){G.toldSeal=1;UI.banner('Five Seal Guardians are holding back the Colossus')}
-  for(const u of G.units){if(!(u.burnT>0)||u.dead)continue;u.burnT-=dt;u.burnAcc=(u.burnAcc||0)+dt;
-    if(u.burnAcc>=.5&&u.burnFrom){u.burnAcc-=.5;G._burn=1;hurt(u.burnFrom,u,7);G._burn=0}}
+  for(const u of G.units){if(!(u.gBurnT>0)||u.dead)continue;u.gBurnT-=dt;u.gBurnAcc=(u.gBurnAcc||0)+dt;
+    if(u.gBurnAcc>=.5&&u.gBurnFrom){u.gBurnAcc-=.5;G._burn=1;hurt(u.gBurnFrom,u,7);G._burn=0}}
   if(G.colT){G.colT[0]=Math.max(0,G.colT[0]-dt);G.colT[1]=Math.max(0,G.colT[1]-dt)}
   if(G.seal){tryUnleash(0);tryUnleash(1)}});
 

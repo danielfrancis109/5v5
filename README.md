@@ -1,6 +1,6 @@
 # Ascent Arena
 
-A mobile-first MOBA that runs in the browser: 25 heroes, a 4-lane map, 5v5 against AI, and no install or build step.
+A mobile-first MOBA that runs in the browser: 50 heroes, a 4-lane map, 5v5 against AI, and no install or build step.
 
 Every hero starts equally slow and weak (move speed 25, 0.55 attacks per second). Experience grows speed, attack speed, power, shield and health along a gentle curve, and gold buys items that can be upgraded 3 to 5 times.
 
@@ -49,12 +49,12 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
 
 ## Features
 
-- **Heroes:** 25 heroes in 6 roles (Tank, Fighter, Assassin, Mage, Marksman, Support). Each hero has:
+- **Heroes:** 50 heroes in 6 roles (Tank, Fighter, Assassin, Mage, Marksman, Support). Each hero has:
   - its own basic-attack style;
   - a finisher that fires every 3rd to 5th hit;
   - a passive;
   - 3 skills with ranks: taunts, knock-ups, transformations, attack-speed frenzies, untargetable strikes, summons, clones, traps, walls, arenas, channelled barrages, map-wide ultimates, silences and guardian saves;
-  - an ultimate that unlocks at level 10: 25 of them, each with its own effects and a cut-in banner, such as Warden's Ninth Gate dome, Lancer's Dragon's Descent, Mystic's Starfall, Pyra's Phoenix Rebirth and Lumen's Dawnbringer, which brings a fallen ally back. AI heroes use theirs, and they work online.
+  - an ultimate that unlocks at level 10: 50 of them, each with its own effects and a cut-in banner, such as Warden's Ninth Gate dome, Lancer's Dragon's Descent, Mystic's Starfall, Pyra's Phoenix Rebirth and Lumen's Dawnbringer, which brings a fallen ally back. The second roster adds Korrgan's Leviathan Chain, Tempra's Chrono Break, Morwen's Army of the Dead and the rest. AI heroes use theirs, and they work online.
 - **Map:**
   - 4 lanes with 2 towers each plus a core per team;
   - a jungle with 12 camps, the Red and Blue buffs, and the Drake and Titan bosses;
@@ -90,7 +90,10 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | File | What it holds |
 | --- | --- |
 | `index.html` | Every screen's markup and style |
-| `js/data.js` | Roles, the 25 heroes, items, monsters, map layout (lanes, camps, rocks, bushes, crates) |
+| `js/data.js` | Roles, the first 25 heroes, items, monsters, map layout (lanes, camps, rocks, bushes, crates) |
+| `js/heroes2.js` | The second 25 heroes (Korrgan through Coppel), their finishers, passives, balance and level-10 ultimates. Loaded twice: roster after `kits.js`, rules after `ultrafx.js` |
+| `js/egg.js` | Egg shards, altars, the hatchling companion, and the Egg Hunt mini game |
+| `js/colossus.js` | The five Seal Guardians, the Colossus, and the Guardian Raid mini game |
 | `js/art.js` | Hero portraits (SVG) and in-battle hero figures (canvas), lobby art |
 | `js/env.js` | Environment kit: ground patterns, props, zones, tree walls, map painter |
 | `js/engine.js` | Simulation, movement, combat, AI, rendering, minimap |
@@ -102,7 +105,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ui.js` | Menus, hero gallery, draft, shop, battle HUD, mini games, main loop |
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
-| `js/ultra.js` | Level 10 ultimates: the 25 ultimates' rules, their zones, AI use, and the unlock |
+| `js/ultra.js` | Level 10 ultimates for the first 25 heroes: rules, zones, AI use, and the unlock |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |

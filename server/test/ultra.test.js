@@ -24,10 +24,10 @@ var __tick=(dt,dr)=>{update(dt);for(let j=__timers.length-1;j>=0;j--)if(__timers
 const ctx = makeContext({ plain: true });
 vm.runInContext(PRE, ctx);
 const keys = vm.runInContext('Object.keys(HEROES)', ctx);
-const BUFFS = ['nyx', 'brakka', 'talon', 'pyra', 'lumen'];
+const BUFFS = ['nyx', 'brakka', 'talon', 'pyra', 'lumen', 'ashkar', 'tempra', 'wren'];
 
 test('every hero has its own level 10 ultimate', () => {
-  assert.strictEqual(keys.length, 25);
+  assert.strictEqual(keys.length, 50);
   const r = vm.runInContext(`Object.keys(HEROES).map(k=>{const U=HEROES[k].ult;return U&&{k,n:U.n,d:U.d,t:U.t,cd:U.cd,col:U.col,go:typeof U.go,ai:typeof U.ai}})`, ctx);
   const names = new Set();
   for (const u of r) {
@@ -39,7 +39,7 @@ test('every hero has its own level 10 ultimate', () => {
     assert.strictEqual(u.go, 'function'); assert.strictEqual(u.ai, 'function');
     names.add(u.n);
   }
-  assert.strictEqual(names.size, 25, 'every ultimate has its own name');
+  assert.strictEqual(names.size, 50, 'every ultimate has its own name');
 });
 
 test('ultimates are locked before level 10 and unlock at it', () => {

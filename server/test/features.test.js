@@ -7,6 +7,7 @@ const vm = require('vm');
 const { makeContext } = require('../sandbox');
 
 let failed = 0;
+const same = (a, b) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b);
 function test(name, fn) {
   const t0 = Date.now();
   try { fn(); console.log(`ok   ${name} (${Date.now() - t0} ms)`) }
@@ -28,11 +29,11 @@ test('classic: shards wait, then four pieces appear', () => {
   assert.strictEqual(a.n, 0);
   assert.ok(a.t > 40 && a.t <= 50);
   assert.strictEqual(a.g, 5);
-  assert.deepStrictEqual(a.seal, [0, 0]);
+  same(a.seal, [0, 0]);
   vm.runInContext('G.eggT=0', c);
   step(c, 1, 0.05);
   const b = vm.runInContext(`G.shards.map(s=>s.p).sort((x,y)=>x-y)`, c);
-  assert.deepStrictEqual(b, [0, 1, 2, 3]);
+  same(b, [0, 1, 2, 3]);
 });
 
 test('pickup, slow, drop on death, and an enemy steal', () => {
@@ -61,7 +62,7 @@ test('deposit four shards and the depositor hatches one companion', () => {
     step(c, 1, 0.05);
   }
   const r = vm.runInContext(`(()=>{const h=G.me,p=G.units.find(u=>u.companion&&!u.dead&&u.owner===h);return {bits:G.eggBits.slice(),pet:p&&p.pet,team:p&&p.team,hp:p&&p.hp,role:h.H.role,gap:G.eggT,n:G.units.filter(u=>u.companion&&!u.dead).length}})()`, c);
-  assert.deepStrictEqual(r.bits, [0, 0]);
+  same(r.bits, [0, 0]);
   assert.strictEqual(r.pet, r.role === 'Mage' || r.role === 'Support' ? 'wisp' : 'drake');
   assert.strictEqual(r.team, 0);
   assert.ok(r.hp > 100);
@@ -69,7 +70,7 @@ test('deposit four shards and the depositor hatches one companion', () => {
   assert.ok(r.gap > 80 && r.gap <= 90);
   vm.runInContext(`(()=>{const h=heroes().find(o=>o.team===0&&(o.H.role==='Mage'||o.H.role==='Support')&&o!==G.me)||heroes().find(o=>o.H.role==='Mage');h.dead=false;h.ai=false;G._mage=h;})()`, c);
   for (let i = 0; i < 4; i++) {
-    vm.runInContext(`const h=G._mage;h.shard=${i};h.x=ALTAR[h.team][0];h.y=ALTAR[h.team][1];`, c);
+    vm.runInContext(`(()=>{const h=G._mage;h.shard=${i};h.x=ALTAR[h.team][0];h.y=ALTAR[h.team][1]})()`, c);
     step(c, 1, 0.05);
   }
   const w = vm.runInContext(`(()=>{const h=G._mage,p=G.units.find(u=>u.companion&&!u.dead&&u.owner===h);return {pet:p.pet,want:h.H.role==='Mage'||h.H.role==='Support'?'wisp':'drake'}})()`, c);
@@ -98,7 +99,7 @@ test('a split altar cracks and the shards return', () => {
   step(c, 1, 0.05);
   const r = vm.runInContext(`({n:G.shards.length,bits:G.eggBits.slice()})`, c);
   assert.strictEqual(r.n, 4);
-  assert.deepStrictEqual(r.bits, [0, 0]);
+  same(r.bits, [0, 0]);
 });
 
 test('five guardian kills unleash the Colossus, then a 3 minute lock', () => {
@@ -195,11 +196,14 @@ test('online snapshot carries shards, seals and the colossus', () => {
   assert.ok(full.g.colT[0] > 100);
   const net = fs.readFileSync(path.join(__dirname, '../../js/net.js'), 'utf8');
   const hooks = fs.readFileSync(path.join(__dirname, '../hooks.js'), 'utf8');
-  const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+  const root = path.join(__dirname, '..', '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const ui = fs.readFileSync(path.join(root, 'js', 'ui.js'), 'utf8');
   assert.ok(net.includes("sh: 'shards'"));
   assert.ok(hooks.includes("'eggBits'") && hooks.includes("'colT'"));
-  assert.ok(html.includes('Egg Hunt') && html.includes('Guardian Raid') && html.includes('js/egg.js') && html.includes('js/colossus.js'));
-  assert.ok(!html.includes('World kit') && !html.includes('Skillshot Dodge') && !html.includes('Last Hit Master') && !html.includes('data-go="kit"'));
+  assert.ok(html.includes('js/egg.js') && html.includes('js/colossus.js') && /egg hunt/i.test(html) && /guardian raid/i.test(html));
+  assert.ok(ui.includes('Egg Hunt') && ui.includes('Guardian Raid') && !ui.includes('Skillshot Dodge') && !ui.includes('Last Hit Master'));
+  assert.ok(!html.includes('World kit') && !html.includes('Skillshot Dodge') && !html.includes('data-go="kit"'));
 });
 
 if (failed) { console.log(failed + ' failed'); process.exit(1) }

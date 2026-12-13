@@ -13,16 +13,18 @@
 7. `map.js`
 8. `items_ai.js`
 9. `kits.js`
-10. `ui.js`
-11. `hud.js`
-12. `meta.js`
-13. `ultra.js` (level 10 ultimates: rules)
-14. `egg.js` (egg shards, the hatchling, Egg Hunt)
-15. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
-16. `gfx.js`
-17. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
-18. `net.js` (online play; does nothing in a match against AI)
-19. `menu.js` (the main menu's ultimate badge and swipe)
+10. `heroes2.js` (second roster of 25: data, so the gallery and the server catalog see all 50)
+11. `ui.js`
+12. `hud.js`
+13. `meta.js`
+14. `ultra.js` (level 10 ultimates: rules)
+15. `egg.js` (egg shards, the hatchling, Egg Hunt)
+16. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
+17. `gfx.js`
+18. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+19. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
+20. `net.js` (online play; does nothing in a match against AI)
+21. `menu.js` (the main menu's ultimate badge and swipe)
 
 All are classic scripts sharing one global scope.
 
@@ -82,6 +84,7 @@ Every hero has an ultimate that unlocks at level 10 (`ULT_LV`). The rules are in
 - `ultra.js` wraps `gainXp` (the unlock notice), `hurt` (Warden's dome, Brakka's lifesteal), `die` (Pyra's rebirth), `tryAttack` (Talon's extra arrows), `setupWorld` and `aiUpdate` (AI casting, faster on Hard).
 - Online, the button sends the `ultra` action; `server/hooks.js` checks the aim and casts on the server.
 - `server/test/ultra.test.js` casts every ultimate in a small fight, checks the damage stays in bounds, that AI heroes use them, and that a cast goes through the server.
+- `js/heroes2.js` adds the second 25 heroes. The first load registers them (so portraits, the gallery and `Object.keys(HEROES)` on the server include all 50). The second load, after `ultrafx.js`, attaches their ultimates and the new rules: a 4 second position/health history and Tempra's Rewind, skeleton and puppet summons, haste that also raises attack speed, Wren's healing field, a shared blinded status (basic attacks miss half the time), per-tick ultimates for Dhoruk, Ashkar, Liang, Corvin and Rani, Torva's duel reset, and Mortis's heal block.
 
 ## Main menu
 

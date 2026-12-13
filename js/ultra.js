@@ -15,7 +15,7 @@ G.ults=[];
 // ---------- helpers ----------
 const uFoeHeroes=(h,x,y,r)=>heroes().filter(o=>!o.dead&&o.team!==h.team&&o.vis!==false&&Math.hypot(o.x-x,o.y-y)<r+o.r);
 const uFoes=(h,x,y,r)=>G.units.filter(o=>!o.dead&&o.team!==h.team&&o.team!==2&&o.kind!=='crate'&&o.kind!=='ward'&&o.kind!=='tower'&&Math.hypot(o.x-x,o.y-y)<r+o.r);
-const uCanMove=o=>o.kind!=='tower'&&!(o.M&&o.M.boss)&&!(o.ccImm>0);
+const uCanMove=o=>o.kind!=='tower'&&!(o.M&&o.M.boss)&&!(o.ccImm>0)&&!o.kbImm;
 const uClampX=x=>Math.max(30,Math.min(W-30,x)),uClampY=y=>Math.max(30,Math.min(H-30,y));
 const uFx=o=>{G.fx.push(o);return o};
 const uWarn=(x,y,r,t,col)=>uFx({k:'uwarn',x,y,r,t,T:t,col});
