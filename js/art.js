@@ -126,19 +126,29 @@ function drawHeroSprite(cx,h,T){
   if(h.castA>0){cx.globalAlpha=h.castA;cx.strokeStyle=H.c1;cx.lineWidth=3;cx.beginPath();cx.arc(0,0,r*1.4+(1-h.castA)*12,0,7);cx.stroke();cx.globalAlpha=1}
   cx.restore()}
 
-// ---- lobby backdrop ----
-function lobbyArt(){let s='';for(let i=0;i<60;i++){const x=(i*137)%1600,y=(i*71)%420,r=(i%3)+.6;s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${.2+(i%5)/10}"/>`}
+// ---- lobby backdrop: obsidian dusk, ember horizon, arcane stone floor ----
+function lobbyArt(){
   return`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140b2a"/><stop offset=".55" stop-color="#4a1f3d"/><stop offset=".8" stop-color="#c2553a"/><stop offset="1" stop-color="#ffb04a"/></linearGradient>
-<radialGradient id="sun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".4" stop-color="#ffb04a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb04a" stop-opacity="0"/></radialGradient>
-<linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1a14"/><stop offset="1" stop-color="#0b0807"/></linearGradient></defs>
-<rect width="1600" height="900" fill="url(#sky)"/>${s}
-<circle cx="1050" cy="640" r="260" fill="url(#sun)"/>
-<path d="M0 640 L120 520 L220 600 L360 440 L470 560 L600 470 L760 600 L900 500 L1040 590 L1180 450 L1320 560 L1460 480 L1600 570 L1600 900 L0 900Z" fill="#2b1630"/>
-<path d="M980 560 L980 430 L1000 430 L1000 400 L1015 380 L1030 400 L1030 430 L1060 430 L1060 360 L1080 330 L1100 360 L1100 430 L1130 430 L1130 400 L1145 380 L1160 400 L1160 560Z" fill="#1c0f22"/>
-<path d="M0 720 L200 640 L400 700 L640 620 L860 700 L1100 650 L1340 720 L1600 660 L1600 900 L0 900Z" fill="#1d1018"/>
-<ellipse cx="800" cy="900" rx="900" ry="190" fill="url(#gr)"/>
-<ellipse cx="800" cy="820" rx="520" ry="60" fill="none" stroke="#ffcf5a" stroke-opacity=".25" stroke-width="3"/>
+<defs>
+<linearGradient id="aaSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07090f"/><stop offset=".34" stop-color="#121722"/><stop offset=".58" stop-color="#2a211c"/><stop offset=".74" stop-color="#6a3420"/><stop offset="1" stop-color="#100e0c"/></linearGradient>
+<radialGradient id="aaMoon" cx="16%" cy="8%" r="42%"><stop offset="0" stop-color="#2a384c" stop-opacity=".7"/><stop offset="1" stop-color="#2a384c" stop-opacity="0"/></radialGradient>
+<radialGradient id="aaEmber" cx="40%" cy="70%" r="46%"><stop offset="0" stop-color="#ffb15a" stop-opacity=".38"/><stop offset=".42" stop-color="#c4512a" stop-opacity=".16"/><stop offset="1" stop-color="#c4512a" stop-opacity="0"/></radialGradient>
+<radialGradient id="aaVig" cx="50%" cy="42%" r="75%"><stop offset=".42" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#05060a" stop-opacity=".84"/></radialGradient>
+<linearGradient id="aaFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2c24"/><stop offset=".28" stop-color="#1c1814"/><stop offset="1" stop-color="#0a0908"/></linearGradient>
+<linearGradient id="aaShaft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd7a0" stop-opacity="0"/><stop offset=".45" stop-color="#ffd7a0" stop-opacity=".07"/><stop offset="1" stop-color="#ffd7a0" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#aaSky)"/>
+<rect width="1600" height="900" fill="url(#aaMoon)"/>
+<rect width="1600" height="900" fill="url(#aaEmber)"/>
+<path d="M180 0 L260 620 L80 620 Z" fill="url(#aaShaft)"/>
+<path d="M0 612 C240 548 520 668 800 600 C1080 532 1320 650 1600 578 L1600 900 L0 900 Z" fill="url(#aaFloor)"/>
+<g fill="none" stroke="#e7c98a" stroke-opacity=".16" stroke-width="1.5">
+<path d="M80 900 L700 640"/><path d="M520 900 L780 640"/><path d="M1080 900 L860 640"/><path d="M1520 900 L980 640"/>
+<ellipse cx="800" cy="790" rx="520" ry="86"/><ellipse cx="800" cy="790" rx="300" ry="48"/>
+</g>
+<ellipse cx="800" cy="790" rx="168" ry="26" fill="none" stroke="#ffcf5a" stroke-opacity=".28" stroke-width="2"/>
+<path d="M640 790 L800 778 L960 790 L800 802 Z" fill="#ffcf5a" fill-opacity=".12" stroke="#ffcf5a" stroke-opacity=".35" stroke-width="1"/>
+<rect width="1600" height="900" fill="url(#aaVig)"/>
 </svg>`}
 
 // ===================== Detailed portraits v2 =====================
@@ -218,7 +228,11 @@ function portrait2(h,cls){const id='q'+h.key+(PID++),L=LOOKX[h.key]||{a:'plate'}
 portrait=portrait2;
 
 // ---- in-game sprite details: hair, eyes, armour accents, spikes ----
-{const _ds=drawHeroSprite;drawHeroSprite=function(cx,h,T){_ds(cx,h,T);if(h.H.sprite&&h.H.sprite.img)return;const L=LOOKX[h.key]||{},r=h.r,flip=Math.cos(Math.atan2(h.fy,h.fx))<0?-1:1,bob=h.mv?Math.sin(T*14)*2:Math.sin(T*3)*1;
+// Painted battlefield WebPs are drawn by gfx.js and must not get this procedural pass on top.
+{const _ds=drawHeroSprite;drawHeroSprite=function(cx,h,T){
+  const key=h.key||(h.H&&h.H.key);
+  if(!(h.H&&h.H.sprite&&h.H.sprite.img)&&typeof heroArtReady==='function'&&heroArtReady('sprites',key))return;
+  _ds(cx,h,T);if(h.H.sprite&&h.H.sprite.img)return;const L=LOOKX[h.key]||{},r=h.r,flip=Math.cos(Math.atan2(h.fy,h.fx))<0?-1:1,bob=h.mv?Math.sin(T*14)*2:Math.sin(T*3)*1;
   cx.save();cx.translate(h.x,h.y+bob-6);cx.scale(flip*1.2,1.2);
   if(L.sp&&L.a!=='robe'){cx.fillStyle='#e8e2d0';for(const s of[-1,1]){cx.beginPath();cx.moveTo(s*r*.5,-r*.35);cx.lineTo(s*r*.72,-r*.85);cx.lineTo(s*r*.75,-r*.3);cx.fill()}}
   cx.fillStyle=L.a==='robe'?'#e8c870':L.a==='leather'?'#3a2614':shade(h.H.c2,-.4);cx.fillRect(-r*.52,r*.38,r*1.04,r*.12);
@@ -251,8 +265,36 @@ function preloadHeroArt(){
 }
 preloadHeroArt();
 const portraitSVG=portrait;
+// Painted WebP sits above the procedural figure. .loaded (and .hart-img.on) hides that SVG
+// once the file is ready, including images that were already in cache.
+function hartReady(img){
+  if(!img||!img.classList)return;
+  img.classList.add('on');
+  const p=img.parentElement;
+  if(p&&p.classList)p.classList.add('loaded');
+}
+function watchHart(){
+  if(typeof MutationObserver!=='function'||typeof document==='undefined'||!document.body)return;
+  const mark=root=>{
+    if(!root||typeof root.querySelectorAll!=='function')return;
+    let list;try{list=root.querySelectorAll('img.hart-img')}catch(e){return}
+    for(const img of list)if(img.complete&&img.naturalWidth>0)hartReady(img);
+  };
+  mark(document);
+  try{
+    const mo=new MutationObserver(recs=>{
+      for(const r of recs)for(const n of r.addedNodes){
+        if(!n||n.nodeType!==1)continue;
+        if(n.matches&&n.matches('img.hart-img')){if(n.complete&&n.naturalWidth>0)hartReady(n)}
+        else mark(n);
+      }
+    });
+    mo.observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+}
 portrait=function(h,cls){
   const rc=(typeof ROLE!=='undefined'&&ROLE[h.role])?ROLE[h.role].c:(h.c1||'#ffcf5a');
   const src=HERO_ART.url(h.key,'portrait');
-  return `<span class="hart${cls?' '+cls:''}" style="--rc:${rc}"><img class="hart-img" alt="" draggable="false" decoding="async" src="${src}" onload="this.classList.add('on')" onerror="this.remove()">${portraitSVG(h,'')}</span>`;
+  return `<span class="hart${cls?' '+cls:''}" style="--rc:${rc}"><img class="hart-img" alt="" draggable="false" decoding="async" src="${src}" onload="hartReady(this)" onerror="this.remove()">${portraitSVG(h,'')}</span>`;
 };
+watchHart();
