@@ -175,7 +175,7 @@ function ground(t){const s=view.s,key=[view.land,s,view.ox,view.oy].join();
     f.restore()}
   g.drawImage(fieldC,view.ox,view.oy,view.w,view.h);
   // ripples on the river
-  g.strokeStyle='rgba(200,235,255,.18)';g.lineWidth=1;for(let i=0;i<9;i++){const x=((i*2.1+t*.6)%CB.W),[a,b]=P(x,CB.RIV-.3+(i%3)*.3),[c,d]=P(x+.7,CB.RIV-.3+(i%3)*.3);g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}}
+  g.strokeStyle='rgba(200,235,255,.18)';g.lineWidth=1;for(let i=0;i<9;i++){const x=((i*2.1+t*.6)%CB.W);if(CB.BR.some(bx=>Math.abs(x-bx)<CB.BRW+.35))continue;const[a,b]=P(x,CB.RIV-.3+(i%3)*.3),[c,d]=P(x+.7,CB.RIV-.3+(i%3)*.3);g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}}
 // where the selected card can go: a soft gold wash over the allowed tiles, red over the rest
 function zones(){const s=view.s;for(let x=0;x<CB.W;x++)for(let y=0;y<CB.H;y++){const ok=CB.canDeploy(S,0,x+.5,y+.5);if(ok&&y>=CB.RIV+1)continue;
     const[a,b]=P(x,y),[c,d]=P(x+1,y+1);g.fillStyle=ok?'rgba(255,207,90,.16)':'rgba(120,10,20,.22)';g.fillRect(Math.min(a,c),Math.min(b,d),Math.abs(c-a),Math.abs(d-b))}
