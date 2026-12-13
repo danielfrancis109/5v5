@@ -158,8 +158,8 @@ function spawnCamp(c){const Mn=MON[c.k],k=1+G.T/480;c.mons=[];c.alive=true;
     c.mons.push(m);G.units.push(m)}}
 const teamPath=(k,t)=>t?[...LANES[k]].reverse():LANES[k];
 function wave(){for(let tm=0;tm<2;tm++)for(const k of(G.lanesOn||LANE_KEYS)){const path=teamPath(k,tm),boost=G.titanT[tm]>0?1.6:1;
-  for(let i=0;i<4;i++){const r=i===3,hp=((r?150:230)+G.T*1.4)*boost,[sx,sy]=path[0];
-    G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?15:12)+G.T*.035)*boost,rng:r?125:22,spd:BASE_SPD,atkCd:0,as:.8,stunT:0,slowT:0,slow:0})}}}
+  for(let i=0;i<4;i++){const r=i===3,hp=((r?90:125)+G.T*.7)*boost,[sx,sy]=path[0];
+    G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?28:24)+G.T*.06)*boost,rng:r?150:30,spd:52,atkCd:0,as:1,stunT:0,slowT:0,slow:0})}}}
 function setupWorld(mode,myKey,myLane){Object.assign(G,{units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],T:0,waveT:3,kills:[0,0],drakeT:[0,0],titanT:[0,0],mode,paused:false});
   const me=mkHero(myKey,0,false,myLane);G.me=me;G.units.push(me);
   if(mode==='classic'){const used=new Set([myKey]),pick=()=>{const k=Object.keys(HEROES).filter(x=>!used.has(x));const c=k[Math.random()*k.length|0];used.add(c);return c};
@@ -224,6 +224,7 @@ function aiUpdate(h,dt){if(h.recallT>0)return;
   const jg=h.lane==='jungle';let t=nearestEnemy(h,jg?320:340,o=>(!jg||o.kind==='hero'||o.aggro===h)&&ok(o));
   if(!t&&jg){let best=null,bd=1e9;for(const c of G.camps){if(!c.alive||(MON[c.k].boss&&h.lv<8))continue;const own=(h.team===0)===(c.y>c.x);const d=Math.hypot(c.x-h.x,c.y-h.y)*(own?1:1.6)*(MON[c.k].buff?.7:1);if(d<bd){bd=d;best=c}}
     if(best){const m=best.mons.filter(o=>!o.dead).sort((a,b)=>dist(h,a)-dist(h,b))[0];if(m&&dist(h,m)<330)t=m;else{goTo(h,best.x,best.y,dt);return}}}
+  if(t&&t.kind==='minion'){let kill=null,kd=1e9;for(const o of G.units){if(o.dead||o.team!==t.team||o.kind!=='minion')continue;const d=dist(h,o);if(d>h.st.rng+o.r+h.r||o.hp>h.st.dmg*1.15)continue;if(d<kd){kd=d;kill=o}}if(kill)t=kill}
   if(t){aiCast(h,t);if(h.dashT>0)return;if(!tryAttack(h,t))goTo(h,t.x,t.y,dt);else if(h.H.atk==='kite'&&t.kind==='hero'&&dist(h,t)<h.st.rng*.55)goTo(h,h.x*2-t.x,h.y*2-t.y,dt);return}
   aiCast(h,null);
   const lane=jg?'upm':h.lane,path=teamPath(lane,h.team);let front=null,fp=-1e9;
@@ -231,7 +232,11 @@ function aiUpdate(h,dt){if(h.recallT>0)return;
   if(front){const C=CORE[h.team],d=Math.hypot(C[0]-front.x,C[1]-front.y)||1;goTo(h,front.x+(C[0]-front.x)/d*70+h.off,front.y+(C[1]-front.y)/d*70-h.off,dt);return}
   const own=G.units.filter(u=>u.kind==='tower'&&u.team===h.team&&u.lane===lane&&!u.dead).sort((a,b)=>(a.guard?1:0)-(b.guard?1:0))[0];
   const[px,py]=own?[own.x,own.y]:ptAt(path,.15);goTo(h,px+h.off,py-h.off,dt)}
-function minionUpdate(m,dt){const t=nearestEnemy(m,170,o=>!(o.kind==='tower'&&guarded(o)));if(t){if(!tryAttack(m,t))goTo(m,t.x,t.y,dt);return}
+function minionUpdate(m,dt){if(!m.path)return;let t=null,best=1e9;
+  for(const o of G.units){if(o.dead||o.team===m.team||o.team===2)continue;if(o.kind==='tower'&&guarded(o))continue;if(o.kind==='ward')continue;
+    const d=dist(m,o)-o.r;if(d>110)continue;const kill=o.kind!=='tower'&&o.hp<=m.dmg*1.45?-180:0;const low=o.kind==='minion'?o.hp*.12:o.kind==='hero'?40:70;
+    const s=d+kill+low;if(s<best){best=s;t=o}}
+  if(t){if(!tryAttack(m,t))goTo(m,t.x,t.y,dt);return}
   const p=m.path[Math.min(m.wi,m.path.length-1)];if(Math.hypot(p[0]-m.x,p[1]-m.y)<40&&m.wi<m.path.length-1)m.wi++;goTo(m,p[0],p[1],dt)}
 function monsterUpdate(m,dt){const a=m.aggro;
   if(a&&!a.dead&&Math.hypot(m.x-m.hx,m.y-m.hy)<400&&Math.hypot(a.x-m.hx,a.y-m.hy)<500){if(!tryAttack(m,a))goTo(m,a.x,a.y,dt);return}
