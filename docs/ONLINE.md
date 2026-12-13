@@ -11,7 +11,9 @@ A player taps **Play online** and chooses one of two ways in:
 
 Every lobby has a link (`https://your-domain/?room=ABCDE`) and a code to send to friends, open or not.
 
-In a lobby each player picks a team (or watches), a hero, a lane and a spell. The host picks the mode, AI difficulty and map.
+In a lobby each player picks a team (or watches), a hero, a lane and two different battle spells. The host picks the mode, AI difficulty and map.
+
+A pick sends `spells: [slot1, slot2]`. Older clients that send only `spell` still work: that value is spell 1, and spell 2 stays as it was when the two still differ. During a match the spell button sends `{a:'spell', slot, dir}`. `slot` 0 is spell 1 (F) and `slot` 1 is spell 2 (C). A message with no `slot` casts spell 1.
 
 An open lobby starts by itself, like other 5v5 games:
 

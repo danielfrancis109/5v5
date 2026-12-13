@@ -73,7 +73,7 @@ $('dGo').onclick=()=>startGame(dMode,dHero,dMode==='rush'?'jungle':dLane);
 
 
 // ---------- game start / end ----------
-function startGame(mode,hero,lane){store.set('fav',hero);if(mode==='rush'){G.lanesOn=null;G.fog=false;G.nightOn=false;G.speedMul=1;G.matchMode='rush';setupWorld(mode,hero,lane)}else{setupMatch(Object.assign({},matchOpts,{hero,lane}));lane=G.me.lane}G.me.spell=window.dSpell||'flicker';G.running=true;G.shown=true;hudT=0;selSlot=-1;
+function startGame(mode,hero,lane){store.set('fav',hero);if(mode==='rush'){G.lanesOn=null;G.fog=false;G.nightOn=false;G.speedMul=1;G.matchMode='rush';setupWorld(mode,hero,lane)}else{setupMatch(Object.assign({},matchOpts,{hero,lane}));lane=G.me.lane}if(window.bindSpells){const p=window.dSpells||[window.dSpell||'flicker','heal'];bindSpells(G.me,p[0],p[1])}else G.me.spell=window.dSpell||'flicker';G.running=true;G.shown=true;hudT=0;selSlot=-1;
   for(let i=0;i<3;i++){const s=G.me.H.sk[i];$('b'+i).querySelector('span').textContent=s.n}
   show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')}
 UI.end=win=>{if(!G.running)return;G.running=false;const me=G.me;store.set('games',store.get('games',0)+1);if(win)store.set('wins',store.get('wins',0)+1);
@@ -98,7 +98,7 @@ function hud(dt){const me=G.me;if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textConte
   $('gold').textContent=Math.floor(me.gold);const nx=nextBuild(me),q=$('quick');
   const ui=nx?-1:bestUp(me);if(nx){q.hidden=false;q.disabled=!!canBuy(me,nx);q.innerHTML=`${esc(nx.n)}<small>Buy · ${nx.cost}</small>`}else if(ui>=0){const o=me.items[ui];q.hidden=false;q.disabled=!!canUp(me,ui);q.innerHTML=`${esc(o.n)} ${ROMAN[o.tier+1]}<small>Upgrade · ${upCost(o,o.tier)}</small>`}else q.hidden=true;
   $('inv').innerHTML=Array.from({length:6},(_,i)=>{const it=me.items[i];return it?`<i style="background:${CATC[it.c]}">${abbr(it.n)}<sup>${it.tier}</sup></i>`:'<i></i>'}).join('');
-  const bf=[[me.redT,'Red','#ff9a7a'],[me.blueT,'Blue','#8fd0ff'],[G.drakeT[me.team],'Drake','#ffcf5a'],[G.titanT[me.team],'Titan','#d8d2b8'],[me.furyT,'Fury','#ff7a5c'],[me.spdT,'Swift','#7fe0ff'],[me.fhT,'Haste','#7fe0ff']];
+  const bf=[[me.redT,'Red','#ff9a7a'],[me.blueT,'Blue','#8fd0ff'],[G.drakeT[me.team],'Drake','#ffcf5a'],[G.titanT[me.team],'Titan','#d8d2b8'],[me.furyT,'Fury','#ff7a5c'],[me.spdT,'Swift','#7fe0ff'],[me.fhT,'Haste','#7fe0ff'],[me.barrierT,'Barrier','#9fd8ff'],[me.igniteT,'Ignite','#ff7a3a'],[me.exhaustT,'Exhaust','#c9a2ff'],[me.healCutT,'Wounded','#ff9a7a']];
   $('buffs').innerHTML=bf.filter(b=>b[0]>0).map(([t,n,c])=>`<span style="color:${c}">${n} ${Math.ceil(t)}s</span>`).join('');
   {const F=me.H.fin,c=me.hits%F.every,a=$('atk');a.classList.toggle('ready',c===F.every-1);$('combo').innerHTML=Array.from({length:F.every},(_,i)=>`<i class="${i<c||c===F.every-1&&i===F.every-1?'on':''}"></i>`).join('');$('finN').textContent=c===F.every-1?F.n:'Attack'}
   for(let i=0;i<3;i++){const sk=me.H.sk[i],b=$('b'+i),lock=!skReady(me,i);b.classList.toggle('lock',lock);b.style.setProperty('--p',lock?0:me.cds[i]/(sk.cd*(1-cdr(me))));

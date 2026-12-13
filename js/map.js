@@ -24,10 +24,10 @@ HOOK.world.unshift((L,R,Tp,B)=>{const me=G.me;if(!me)return;const ww=innerWidth/
 
 // ---------- wards (#11) ----------
 function placeWard(h,x,y){if(h.wardCh<=0)return false;h.wardCh--;G.units.push({kind:'ward',team:h.team,x,y,r:10,hp:3,maxHp:3,life:90,vis:false,owner:h});UI.flashFor(h,'Ward placed','ping');return true}
-{const _h=hurt;hurt=function(src,t,a,atk){if(t&&t.kind==='ward'){if(!t.dead&&src.kind==='hero'){t.hp--;burst(t.x,t.y,'#ffffff',4,80);if(t.hp<=0){t.dead=true;UI.flashFor(src,'Ward destroyed')}}return}return _h(src,t,a,atk)}}
+{const _h=hurt;hurt=function(src,t,a,atk){if(t&&t.kind==='ward'){if(t.reveal)return;if(!t.dead&&src.kind==='hero'){t.hp--;burst(t.x,t.y,'#ffffff',4,80);if(t.hp<=0){t.dead=true;UI.flashFor(src,'Ward destroyed')}}return}return _h(src,t,a,atk)}}
 HOOK.update.push(dt=>{for(const h of G.units){if(h.kind!=='hero')continue;if(h.wardCh==null){h.wardCh=2;h.wardRe=0}if(h.wardCh<2){h.wardRe+=dt;if(h.wardRe>=45){h.wardRe=0;h.wardCh++}}
     if(h.ai&&!h.dead&&h.wardCh>0&&(h.lane==='jungle'||h.H.role==='Support')&&riverD(h.x,h.y)<160&&!G.units.some(w=>w.kind==='ward'&&!w.dead&&w.team===h.team&&dist(w,h)<500))placeWard(h,h.x,h.y)}
-  for(const w of G.units)if(w.kind==='ward'&&!w.dead){w.life-=dt;if(w.life<=0)w.dead=true;w.vis=G.units.some(o=>o.kind==='hero'&&!o.dead&&o.team!==w.team&&dist(o,w)<150)}});
+  for(const w of G.units)if(w.kind==='ward'&&!w.dead){w.life-=dt;if(w.life<=0)w.dead=true;if(w.reveal){w.vis=false;continue}w.vis=G.units.some(o=>o.kind==='hero'&&!o.dead&&o.team!==w.team&&dist(o,w)<150)}});
 // Bush tips sway every frame. A hero inside tints the bush, but only for the local team or someone already visible.
 HOOK.ground.push((L,R,Tp,B)=>{if(!G.me)return;const g=cx,Tm=G.T,snow=ENV.theme==='snow';
   for(const b of BUSHES){if(b.x<L-b.r||b.x>R+b.r||b.y<Tp-b.r||b.y>B+b.r)continue;
@@ -38,7 +38,7 @@ HOOK.ground.push((L,R,Tp,B)=>{if(!G.me)return;const g=cx,Tm=G.T,snow=ENV.theme==
       if(h!==G.me&&h.team!==G.me.team&&!h.vis)continue;tint=TC[h.team];if(h===G.me)break}
     if(tint){g.globalAlpha=.34;g.fillStyle=tint;g.beginPath();g.ellipse(b.x,b.y,b.r*.92,b.r*.58,0,0,7);g.fill();g.globalAlpha=.8;g.strokeStyle=tint;g.lineWidth=2.5;g.stroke()}
     g.restore()}g.globalAlpha=1});
-function drawWard(u){const me=G.me;if(u.team!==me.team&&!u.vis)return;const c=TC[u.team],p=.6+Math.sin(G.T*4+u.x)*.4;cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.ellipse(u.x,u.y+6,8,3,0,0,7);cx.fill();
+function drawWard(u){const me=G.me;if(u.reveal){if(!me||u.team!==me.team)return;const R=sightR(u);cx.save();cx.globalAlpha=.45;cx.strokeStyle='#ffe08a';cx.lineWidth=2;cx.setLineDash([7,6]);cx.beginPath();cx.arc(u.x,u.y,R,0,7);cx.stroke();cx.setLineDash([]);cx.globalAlpha=.1;cx.fillStyle='#fff4c8';cx.fill();cx.restore();return}if(u.team!==me.team&&!u.vis)return;const c=TC[u.team],p=.6+Math.sin(G.T*4+u.x)*.4;cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.ellipse(u.x,u.y+6,8,3,0,0,7);cx.fill();
   cx.strokeStyle='#5a4632';cx.lineWidth=3;cx.beginPath();cx.moveTo(u.x,u.y+6);cx.lineTo(u.x,u.y-14);cx.stroke();cx.fillStyle=c;cx.shadowColor=c;cx.shadowBlur=12*p;cx.beginPath();cx.ellipse(u.x,u.y-18,7,5,0,0,7);cx.fill();cx.shadowBlur=0;
   cx.fillStyle='#fff';cx.beginPath();cx.arc(u.x,u.y-18,2.2,0,7);cx.fill();if(u.team===me.team){cx.strokeStyle=c+'33';cx.lineWidth=1;cx.setLineDash([4,6]);cx.beginPath();cx.arc(u.x,u.y,sightR(u),0,7);cx.stroke();cx.setLineDash([])}}
 tapHold(document.getElementById('wardB'),e=>{if(!G.running||G.paused||G.me.dead)return;if(!placeWard(G.me,G.me.x+G.me.fx*50,G.me.y+G.me.fy*50))UI.flash('No ward charges: one returns every 45s')},()=>`<b>Ward</b><small>${G.me.wardCh} of 2 charges · one returns every 45s</small><p>Places a glowing eye that lets your team see the area around it for 90 seconds. Enemies only spot it when a hero is right next to it, and 3 hits destroy it.</p><small class="how">Tap to place it where you stand. Keyboard: V.</small>`);

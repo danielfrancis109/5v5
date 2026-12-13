@@ -104,7 +104,7 @@ $('tutB').onclick=startTutorial;
 
 // ---------- layout editor (#35) ----------
 const LAY=Object.assign({pos:{},size:1,op:1},(()=>{try{return JSON.parse(localStorage.getItem('aa_layout')||'{}')}catch(e){return{}}})());
-const LAYIDS=['atk','b0','b1','b2','rec','hitM','hitT','spB','wardB','actB'];
+const LAYIDS=['atk','b0','b1','b2','rec','hitM','hitT','spB','spC','wardB','actB'];
 function applyLayout(){for(const id of LAYIDS){const el=$(id),p=LAY.pos[id];if(el)el.style.translate=p?`${p[0]}px ${p[1]}px`:''}document.documentElement.style.setProperty('--bs',LAY.size);document.documentElement.style.setProperty('--bo',LAY.op);
   const j=LAY.pos.joy;$('ring').style.translate=j?`${j[0]}px ${j[1]}px`:''}
 applyLayout();

@@ -35,13 +35,16 @@ Tap **Quick match** to join an open lobby with other players, or create a lobby 
 | Move | Drag on the left half of the screen | WASD or arrow keys |
 | Attack | Hold Attack (standing still auto-attacks) | Space |
 | Skills | Tap to auto-target, drag to aim, hold to read what it does | 1, 2, 3 |
-| Battle spell | Spell button | F |
+| Battle spell 1 | Inner spell button (next to Home) | F |
+| Battle spell 2 | Outer spell button | C |
 | Ward | Ward button | V |
 | Active item | Item button | G |
 | Recall to base | Home | B |
 | Shop | Shop | P |
 | Look around the map | Tap and drag the minimap | |
 | Ping | Hold on the minimap | |
+
+Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spell key. Pick the two spells on the hero screen; they are saved in this browser. An older saved spell becomes spell 1, and spell 2 starts as Heal (or Flicker, if spell 1 is already Heal).
 
 ## Features
 
@@ -61,6 +64,7 @@ Tap **Quick match** to join an open lobby with other players, or create a lobby 
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
   - 3 mini games: Skillshot Dodge, Last Hit Master and Jungle Rush.
+- **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;
   - roam to help other lanes;

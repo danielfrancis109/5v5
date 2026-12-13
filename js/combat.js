@@ -10,7 +10,10 @@ function learn(h,i){if(!canLearn(h,i))return false;h.sr[i]++;h.sp--;UI.flashFor(
 function aiLearn(h){let g=0;while(h.sp>0&&g++<6){if(canLearn(h,2))learn(h,2);else if(canLearn(h,h.sr[0]<=h.sr[1]?0:1))learn(h,h.sr[0]<=h.sr[1]?0:1);else if(canLearn(h,0))learn(h,0);else if(canLearn(h,1))learn(h,1);else break}}
 function skBadge(b,me,i){let el=b.querySelector('.lp');const on=canLearn(me,i);if(on&&!el){el=document.createElement('b');el.className='lp';el.textContent='+';b.appendChild(el)}if(!on&&el)el.remove();
   let r=b.querySelector('.rk');if(!r){r=document.createElement('u');r.className='rk';b.appendChild(r)}r.innerHTML=Array.from({length:maxRank(i)},(_,k)=>`<i class="${k<me.sr[i]?'on':''}"></i>`).join('')}
-const _mk=mkHero;mkHero=function(key,team,ai,lane){const h=_mk(key,team,ai,lane);h.sr=[1,0,0];h.sp=0;h.spell=ai?['flicker','heal','execute','purify','sprint'][Math.random()*5|0]:'flicker';h.spellCd=0;calc(h);h.hp=h.maxHp;h.sh=h.st.sh;return h};
+const _mk=mkHero;mkHero=function(key,team,ai,lane){const h=_mk(key,team,ai,lane);h.sr=[1,0,0];h.sp=0;
+  const pool=Object.keys(SPELLS);let a='flicker',b='heal';
+  if(ai){a=pool[Math.random()*pool.length|0];b=pool[(pool.indexOf(a)+1+Math.random()*(pool.length-1)|0)%pool.length];if(b===a)b=pool[(pool.indexOf(a)+1)%pool.length]}
+  h.spells=[a,b];h.spell=a;h.spellCds=[0,0];h.spellCd=0;calc(h);h.hp=h.maxHp;h.sh=h.st.sh;return h};
 {const _gx=gainXp;gainXp=function(h,a){const l=h.lv;_gx(h,a);if(h.lv>l&&h.sr){h.sp+=h.lv-l;if(h.ai)aiLearn(h)}}}
 {const _c=cast;cast=function(h,i,aim){const r=h.sr?h.sr[i]:1,d0=h.st.dmg;h.st.dmg=d0*(1+.15*(r-1));let ok;try{ok=_c(h,i,aim)}finally{h.st.dmg=d0}
   if(ok){h.cds[i]*=1-.06*(r-1);skillFx(h,h.H.sk[i]);onCastPassive(h,i)}return ok}}
@@ -74,7 +77,11 @@ function onCastPassive(h,i){if(h.key==='volt'||(h.key==='mystic'&&(h.casts=(h.ca
 {const _f=finisher;finisher=function(h,t,d,F){_f(h,t,d,F);if(h.key==='vael')healU(h,h.maxHp*.04);if(h.key==='talon')h.feetT=G.T+2;if(h===G.me)G.hitstop=.06}}
 {const _d=die;die=function(t,src){const was=t.dead;const helpers=t.kind==='hero'&&!was?[...(t.contrib||new Map()).keys()]:[];_d(t,src);if(!was&&t.kind==='hero')for(const v of heroes())if(v.key==='vesper'&&!v.dead&&v.team!==t.team&&(v===src||helpers.includes(v)))healU(v,v.maxHp*.1)}}
 HOOK.update.push(dt=>{const H=heroes();for(const h of H){h.auraSpd=0;h.auraAs=0}
-  for(const h of H){if(h.dead)continue;if(h.sprintT>0)h.sprintT-=dt;if(h.spellCd>0)h.spellCd-=dt;
+  for(const h of H){if(h.dead)continue;if(h.sprintT>0)h.sprintT-=dt;
+    ensureSpells(h);if(h.spellCds[0]>0)h.spellCds[0]-=dt;if(h.spellCds[1]>0)h.spellCds[1]-=dt;if(h.spellCds[0]<0)h.spellCds[0]=0;if(h.spellCds[1]<0)h.spellCds[1]=0;h.spellCd=h.spellCds[0];
+    if(h.barrierT>0){h.barrierT-=dt;if(h.barrierT<=0)dropBarrier(h)}
+    if(h.exhaustT>0)h.exhaustT-=dt;if(h.healCutT>0)h.healCutT-=dt;
+    if(h.igniteT>0){h.igniteT-=dt;h.igniteTick=(h.igniteTick||0)-dt;if(h.igniteTick<=0&&h.igniteSrc){h.igniteTick=.5;if(h.igniteT>0)trueHurt(h.igniteSrc,h,h.igniteDmg||12)}}
     if(h.key==='tidewall'&&riverD(h.x,h.y)<110)healU(h,h.maxHp*.02*dt,true);
     if(h.key==='zephra'||h.key==='lumen'||h.key==='chime')for(const o of H)if(!o.dead&&o.team===h.team&&dist(o,h)<320){if(h.key==='zephra')o.auraSpd=Math.max(o.auraSpd,.1);if(h.key==='chime')o.auraAs=Math.max(o.auraAs,.08);if(h.key==='lumen'&&o!==h)healU(o,o.maxHp*.01*dt,true)}}
   for(const u of G.units)if(u.burnT>0&&!u.dead){u.burnT-=dt;u.burnTick=(u.burnTick||0)-dt;if(u.burnTick<=0){u.burnTick=.5;hurt(u.burnSrc,u,u.burnSrc.st.dmg*.08)}}
@@ -92,29 +99,87 @@ let _hurtRaw;
 {const _c=calc;calc=function(h){_c(h);const d=DEF[h.H.role],l=growth(h.lv);let arm=d[0]+d[1]*l,mr=d[2]+d[3]*l,pen=0;for(const it of h.items){const is=itemStats(it,it.tier);arm+=is.arm||0;mr+=is.mr||0;pen+=is.pen||0}
   h.st.arm=arm;h.st.mr=mr;h.st.pen=Math.min(.45,pen);if(h.key==='ranger')h.st.rng*=1.1;const b=h.H.bal;if(b){const o=h.maxHp;h.st.dmg*=b.dmg||1;h.st.hp*=b.hp||1;h.maxHp=h.st.hp;h.hp=Math.min(h.maxHp,h.hp*(h.maxHp/o))}}}
 {_hurtRaw=hurt;hurt=function(src,t,a,atk){if(!t||t.dead||t.kind==='crate'||!src)return _hurtRaw(src,t,a,atk);a=passOut(src,t,a,atk);a=passIn(t,src,a,atk);
-  if(t.kind==='hero'&&t.st){const magic=src.kind==='hero'&&src.H.dmgType==='magic',def=(magic?t.st.mr:t.st.arm)*(1-(src.st?src.st.pen||0:0));a*=100/(100+Math.max(0,def))}
+  if(src.exhaustT>0)a*=.6;
+  if(t.kind==='hero'&&t.st&&!src._trueDmg){const magic=src.kind==='hero'&&src.H&&src.H.dmgType==='magic',def=(magic?t.st.mr:t.st.arm)*(1-(src.st?src.st.pen||0:0));a*=100/(100+Math.max(0,def))}
   return _hurtRaw(src,t,a,atk)}}
 
-// ---------- battle spells (#5) ----------
-const SPELLS={flicker:{n:'Flicker',cd:100,d:'Blink a short distance in the direction you are moving.'},heal:{n:'Heal',cd:90,d:'Restore 18% health, and 12% to nearby allies.'},
-  execute:{n:'Execute',cd:90,d:'Strike the nearest enemy hero for heavy damage that grows with their missing health.'},purify:{n:'Purify',cd:80,d:'Break free of stuns and slows, then ignore them for 2 seconds.'},
-  sprint:{n:'Sprint',cd:70,d:'+50% move speed for 5 seconds.'}};
-function castSpell(h,dir){if(h.dead||h.spellCd>0)return false;const s=h.spell;
+// ---------- battle spells: two slots ----------
+// Slot 2 is C. D is already move-right (WASD), so it stays a movement key.
+const SPELLS={
+  flicker:{n:'Flicker',cd:100,d:'Blink a short distance in the direction you are moving.'},
+  heal:{n:'Heal',cd:90,d:'Restore 18% health, and 12% to nearby allies.'},
+  execute:{n:'Execute',cd:90,d:'Strike the nearest enemy hero for heavy damage that grows with their missing health.'},
+  purify:{n:'Purify',cd:80,d:'Break free of stuns and slows, then ignore them for 2 seconds.'},
+  sprint:{n:'Sprint',cd:70,d:'+50% move speed for 5 seconds.'},
+  ignite:{n:'Ignite',cd:90,d:'Burn the nearest enemy hero for true damage over 4 seconds, and cut their healing by 40%.'},
+  barrier:{n:'Barrier',cd:80,d:'Gain a shield of 80 plus 22 per level for 4 seconds.'},
+  exhaust:{n:'Exhaust',cd:90,d:'Slow the nearest enemy hero by 45% and cut the damage they deal by 40% for 3 seconds.'},
+  smite:{n:'Smite',cd:40,d:'True damage to the nearest monster or enemy minion: 380 plus 45 per level.'},
+  reveal:{n:'Reveal',cd:75,d:'Open a patch of the map through the fog for 5 seconds, just ahead of you.'},
+  hush:{n:'Hush',cd:80,d:'Silence the nearest enemy hero for 2 seconds. They cannot cast skills.'}};
+const SPELL_KEY=['F','C'];
+function spellMate(a){return a==='heal'?'flicker':'heal'}
+function normPair(a,b){if(!SPELLS[a])a='flicker';if(!SPELLS[b]||b===a)b=spellMate(a);if(b===a)b=Object.keys(SPELLS).find(x=>x!==a)||'heal';return[a,b]}
+function ensureSpells(h){const cur=h.spells,a=cur&&SPELLS[cur[0]]?cur[0]:(SPELLS[h.spell]?h.spell:'flicker');let b=cur&&SPELLS[cur[1]]?cur[1]:spellMate(a);if(b===a)b=spellMate(a);
+  if(!cur||cur[0]!==a||cur[1]!==b)h.spells=[a,b];h.spell=a;if(!h.spellCds||h.spellCds.length<2)h.spellCds=[h.spellCd||0,0];h.spellCd=h.spellCds[0];return h.spells}
+function bindSpells(h,a,b){const p=normPair(a,b);h.spells=p;h.spell=p[0];if(!h.spellCds||h.spellCds.length<2)h.spellCds=[0,0];h.spellCd=h.spellCds[0];return p}
+function trueHurt(src,t,a){if(!src||!t||t.dead)return;src._trueDmg=1;try{hurt(src,t,a)}finally{src._trueDmg=0}}
+function dropBarrier(h){const extra=Math.max(0,(h.sh||0)-(h.barFloor||0));h.sh=Math.max(0,(h.sh||0)-Math.min(h.barrierAmt||0,extra));h.barrierAmt=0;h.barrierT=0;h.barFloor=h.sh}
+function giveBarrier(h,amt,dur){if(h.barrierT>0)dropBarrier(h);h.barFloor=h.sh||0;h.sh=(h.sh||0)+amt;h.barrierAmt=amt;h.barrierT=dur;
+  G.fx.push({k:'hex',h,t:.8,T:.8,r:32});G.fx.push({k:'ring',x:h.x,y:h.y,r:48,t:.5,T:.5,col:'#9fd8ff'})}
+{const _heal=healU;healU=function(u,a,quiet){if(u&&u.healCutT>0)a*=1-(u.healCut||.4);return _heal(u,a,quiet)}}
+function castSpell(h,dir,slot){if(!h||h.dead)return false;ensureSpells(h);slot=slot===1?1:0;if(h.spellCds[slot]>0)return false;const s=h.spells[slot],S=SPELLS[s];if(!S)return false;
   if(s==='flicker'){const[dx,dy]=dir||[h.fx,h.fy];G.fx.push({k:'ghost',x:h.x,y:h.y,h,t:.4,T:.4});h.x+=dx*220;h.y+=dy*220;clampU(h);burst(h.x,h.y,'#ffe08a',14,160)}
   else if(s==='heal'){healU(h,h.maxHp*.18);for(const o of allies(h,300))if(o!==h)healU(o,o.maxHp*.12);burst(h.x,h.y,'#8fe3a8',18,120,60)}
   else if(s==='execute'){const t=nearestEnemy(h,320,o=>o.kind==='hero');if(!t){UI.flashFor(h,'No enemy hero in range');return false}hurt(h,t,100+h.lv*25+(t.maxHp-t.hp)*.12);G.fx.push({k:'cross',x:t.x,y:t.y,t:.4,T:.4,col:'#ff3a3a'})}
   else if(s==='purify'){h.stunT=0;h.slowT=0;h.ccImm=2;burst(h.x,h.y,'#ffffff',16,140)}
   else if(s==='sprint'){h.sprintT=5;burst(h.x,h.y,'#7fe0ff',10,100)}
-  h.spellCd=SPELLS[s].cd;if(near(h.x,h.y))Snd.play('spell');return true}
-function aiSpell(h){if(h.spellCd>0)return;const s=h.spell,e=nearestEnemy(h,320,o=>o.kind==='hero');
-  if(s==='heal'&&h.hp<h.maxHp*.35&&e)castSpell(h);else if(s==='flicker'&&h.retreat&&e&&dist(h,e)<220){const[dx,dy]=dirOf(e,h);castSpell(h,[dx,dy])}
-  else if(s==='execute'&&e&&e.hp<100+h.lv*25+(e.maxHp-e.hp)*.12)castSpell(h);else if(s==='purify'&&h.stunT>.6)castSpell(h);else if(s==='sprint'&&(h.retreat&&e||e&&e.hp<e.maxHp*.3))castSpell(h)}
-tapHold(document.getElementById('spB'),e=>{if(!G.running||G.paused)return;const m=Math.hypot(input.joy.x,input.joy.y);castSpell(G.me,m>.2?[input.joy.x/m,input.joy.y/m]:null)},()=>spellInfo(G.me));
-addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&G.running&&!G.paused)castSpell(G.me)});
-window.dSpell=(()=>{try{return JSON.parse(localStorage.getItem('aa_spell'))||'flicker'}catch(e){return'flicker'}})();
-function renderSpells(){const el=document.getElementById('spells');if(!el)return;el.innerHTML='<span class="lab">Battle spell</span>'+Object.entries(SPELLS).map(([k,s])=>`<button aria-pressed="${k===dSpell}" data-spell="${k}" title="${s.d}">${s.n}</button>`).join('')+`<small class="spd">${SPELLS[dSpell].d}</small>`;
-  el.onclick=e=>{const b=e.target.closest('[data-spell]');if(!b)return;dSpell=b.dataset.spell;try{localStorage.setItem('aa_spell',JSON.stringify(dSpell))}catch(x){}renderSpells()}}
-HOOK.frame.push(()=>{if(!G.running||!G.me)return;const b=document.getElementById('spB'),me=G.me,S=SPELLS[me.spell];b.querySelector('span').textContent=me.spellCd>0?'':S.n;b.querySelector('em').textContent=me.spellCd>0?Math.ceil(me.spellCd):'';b.style.setProperty('--p',Math.max(0,me.spellCd/S.cd))});
+  else if(s==='ignite'){const t=nearestEnemy(h,420,o=>o.kind==='hero');if(!t){UI.flashFor(h,'No enemy hero in range');return false}
+    t.igniteT=4;t.igniteTick=0;t.igniteDmg=12+h.lv*2;t.igniteSrc=h;t.healCut=.4;t.healCutT=4;burst(t.x,t.y,'#ff6a2a',16,140);G.fx.push({k:'ring',x:t.x,y:t.y,r:36,t:.4,T:.4,col:'#ff6a2a'})}
+  else if(s==='barrier'){giveBarrier(h,80+h.lv*22,4);burst(h.x,h.y,'#bfe6ff',14,110)}
+  else if(s==='exhaust'){const t=nearestEnemy(h,400,o=>o.kind==='hero');if(!t){UI.flashFor(h,'No enemy hero in range');return false}
+    if(!(t.ccImm>0)){t.slowT=Math.max(t.slowT||0,3);t.slow=Math.max(t.slow||0,.45)}t.exhaustT=3;burst(t.x,t.y,'#c9a2ff',14,120);G.fx.push({k:'ring',x:t.x,y:t.y,r:40,t:.45,T:.45,col:'#c9a2ff'})}
+  else if(s==='smite'){const t=nearestEnemy(h,420,o=>o.kind==='monster'||o.kind==='minion');if(!t){UI.flashFor(h,'No monster or minion in range');return false}
+    trueHurt(h,t,380+h.lv*45);G.fx.push({k:'cross',x:t.x,y:t.y,t:.35,T:.35,col:'#ffcf5a'});burst(t.x,t.y,'#ffcf5a',16,160)}
+  else if(s==='reveal'){const[dx,dy]=dir||[h.fx||1,h.fy||0],x=Math.max(40,Math.min(W-40,h.x+dx*160)),y=Math.max(40,Math.min(H-40,h.y+dy*160));
+    G.units.push({kind:'ward',team:h.team,x,y,r:8,hp:1,maxHp:1,life:5,vis:false,reveal:true,owner:h});G.fx.push({k:'ring',x,y,r:200,t:.7,T:.7,col:'#ffe08a'});burst(x,y,'#fff4c8',12,80)}
+  else if(s==='hush'){const t=nearestEnemy(h,380,o=>o.kind==='hero');if(!t){UI.flashFor(h,'No enemy hero in range');return false}
+    t.silT=Math.max(t.silT||0,2);burst(t.x,t.y,'#d7b4ff',14,100);G.fx.push({k:'ring',x:t.x,y:t.y,r:34,t:.4,T:.4,col:'#d7b4ff'})}
+  else return false;
+  h.spellCds[slot]=S.cd;h.spellCd=h.spellCds[0];h.spell=h.spells[0];if(near(h.x,h.y))Snd.play('spell');return true}
+function aiOne(h,slot){if(h.spellCds[slot]>0)return;const s=h.spells[slot],e=nearestEnemy(h,420,o=>o.kind==='hero');
+  if(s==='heal'&&h.hp<h.maxHp*.35&&e)castSpell(h,null,slot);
+  else if(s==='flicker'&&h.retreat&&e&&dist(h,e)<220){const[dx,dy]=dirOf(e,h);castSpell(h,[dx,dy],slot)}
+  else if(s==='execute'&&e&&e.hp<100+h.lv*25+(e.maxHp-e.hp)*.12)castSpell(h,null,slot);
+  else if(s==='purify'&&h.stunT>.6)castSpell(h,null,slot);
+  else if(s==='sprint'&&(h.retreat&&e||e&&e.hp<e.maxHp*.3))castSpell(h,null,slot);
+  else if(s==='ignite'&&e&&(e.hp<e.maxHp*.7||h.hp<h.maxHp*.6))castSpell(h,null,slot);
+  else if(s==='barrier'&&e&&h.hp<h.maxHp*.5)castSpell(h,null,slot);
+  else if(s==='exhaust'&&e&&(h.hp<h.maxHp*.65||e.hp>e.maxHp*.35))castSpell(h,null,slot);
+  else if(s==='smite'){const dmg=380+h.lv*45,mon=nearestEnemy(h,420,o=>o.kind==='monster');
+    if(mon&&(mon.hp<=dmg+40||(mon.M&&(mon.M.boss||mon.M.buff)&&mon.hp<mon.maxHp*.4)||(h.lane==='jungle'&&mon.hp<mon.maxHp*.55)))castSpell(h,null,slot);
+    else{const min=nearestEnemy(h,360,o=>o.kind==='minion'&&o.hp<=Math.min(dmg,(o.maxHp||dmg)*.35));if(min)castSpell(h,null,slot)}}
+  else if(s==='reveal'&&!e){const F=FOUNT[h.team];if(Math.hypot(h.x-F[0],h.y-F[1])>480&&(h.lane==='jungle'||riverD(h.x,h.y)<240))castSpell(h,[h.fx,h.fy],slot)}
+  else if(s==='hush'&&e&&(h.hp<h.maxHp*.7||e.hp<e.maxHp*.55))castSpell(h,null,slot)}
+function aiSpell(h){ensureSpells(h);aiOne(h,0);aiOne(h,1)}
+function spellDir(){const m=Math.hypot(input.joy.x,input.joy.y);return m>.2?[input.joy.x/m,input.joy.y/m]:null}
+function bindSpellBtn(id,slot){const el=document.getElementById(id);if(!el||!el.addEventListener)return;
+  tapHold(el,()=>{if(!G.running||G.paused||!G.me)return;castSpell(G.me,spellDir(),slot)},()=>G.me?spellInfo(G.me,slot):'')}
+bindSpellBtn('spB',0);bindSpellBtn('spC',1);
+addEventListener('keydown',e=>{if(!G.running||G.paused)return;const k=e.key.toLowerCase();if(k!=='f'&&k!=='c')return;if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;e.preventDefault();castSpell(G.me,null,k==='c'?1:0)});
+function loadSpellPick(){let saved=null;try{saved=JSON.parse(localStorage.getItem('aa_spells'))}catch(e){}
+  if(Array.isArray(saved)&&saved.length>=2&&SPELLS[saved[0]])return normPair(saved[0],saved[1]);
+  let a='flicker';try{const o=JSON.parse(localStorage.getItem('aa_spell'));if(SPELLS[o])a=o}catch(e){}return normPair(a,spellMate(a))}
+window.dSpells=loadSpellPick();window.dSpell=window.dSpells[0];
+function saveSpellPick(){window.dSpell=window.dSpells[0];try{localStorage.setItem('aa_spells',JSON.stringify(window.dSpells));localStorage.setItem('aa_spell',JSON.stringify(window.dSpells[0]))}catch(e){}}
+function renderSpells(){const el=document.getElementById('spells');if(!el)return;
+  const row=slot=>`<div class="srow"><span class="lab">Spell ${slot+1} · ${SPELL_KEY[slot]}</span>`+Object.entries(SPELLS).map(([k,s])=>`<button type="button" aria-pressed="${k===dSpells[slot]}" data-spell="${k}" data-slot="${slot}" title="${s.d}">${s.n}</button>`).join('')+`</div><small class="spd">${SPELLS[dSpells[slot]].d}</small>`;
+  el.innerHTML=row(0)+row(1);
+  el.onclick=e=>{const b=e.target.closest('[data-spell]');if(!b)return;const slot=+b.dataset.slot===1?1:0,k=b.dataset.spell,o=slot^1;
+    if(!SPELLS[k])return;if(dSpells[o]===k)dSpells[o]=dSpells[slot];dSpells[slot]=k;if(dSpells[0]===dSpells[1])dSpells[o]=spellMate(k);saveSpellPick();renderSpells()}}
+HOOK.frame.push(()=>{if(!G.running||!G.me)return;const me=G.me;ensureSpells(me);
+  [['spB',0],['spC',1]].forEach(([id,i])=>{const b=document.getElementById(id);if(!b||!b.querySelector)return;const S=SPELLS[me.spells[i]];if(!S)return;const cd=me.spellCds[i]||0;
+    const sp=b.querySelector('span'),em=b.querySelector('em');if(sp)sp.textContent=cd>0?'':S.n;if(em)em.textContent=cd>0?Math.ceil(cd):'';if(b.style&&b.style.setProperty)b.style.setProperty('--p',Math.max(0,cd/S.cd))})});
 function passiveHTML(h){return`<h3>Passive: ${h.pass.n}</h3><p>${h.pass.d}</p><h3>Damage</h3><p>${h.dmgType==='magic'?'Magic damage, reduced by magic resist.':'Physical damage, reduced by armor.'} Starts with ${DEF[h.role][0]} armor and ${DEF[h.role][2]} magic resist.</p>`}
 
 // ---------- skill effects (#46) ----------
@@ -123,7 +188,10 @@ function skillFx(h,s){const c=h.col,t=s.t;
   else if(t==='heal'){for(const o of allies(h,330))burst(o.x,o.y,'#8fe3a8',10,60,90)}else if(t==='haste'){for(const o of s.p.ally?allies(h,320):[h])G.fx.push({k:'wind',h:o,t:.6,T:.6})}
   else if(t==='rage')burst(h.x,h.y,'#ff4a3a',18,110,40);else if(t==='stealth')burst(h.x,h.y,'#6a6070',24,90,20);
   else if(t==='blink'||t==='dash'||t==='charge'||t==='roll'||t==='leap')G.fx.push({k:'ghost',x:h.x,y:h.y,h,t:.35,T:.35});else if(t==='bolt'||t==='fan')burst(h.x+h.fx*20,h.y+h.fy*20,shade(c,.4),8,90)}
-HOOK.world.push(()=>{for(const f of G.fx){const a=f.t/f.T;
+HOOK.world.push(()=>{for(const u of G.units){if(u.dead)continue;
+  if(u.igniteT>0){cx.globalAlpha=.55;cx.fillStyle='#ff6a2a';cx.beginPath();cx.arc(u.x+Math.sin(G.T*9)*6,u.y-u.r-4,3.5,0,7);cx.fill();cx.globalAlpha=1}
+  if(u.exhaustT>0){cx.strokeStyle='#c9a2ff';cx.globalAlpha=.7;cx.lineWidth=2;cx.beginPath();cx.arc(u.x,u.y,u.r+10,0,7);cx.stroke();cx.globalAlpha=1}}
+  for(const f of G.fx){const a=f.t/f.T;
   if(f.k==='hex'){cx.globalAlpha=Math.min(1,a*1.5)*.8;cx.strokeStyle='#bfe6ff';cx.lineWidth=2.5;cx.beginPath();for(let i=0;i<=6;i++){const an=i/6*6.283+G.T,r=f.r+(1-a)*6;cx.lineTo(f.h.x+Math.cos(an)*r,f.h.y-6+Math.sin(an)*r)}cx.stroke();cx.fillStyle='rgba(160,220,255,.15)';cx.fill()}
   else if(f.k==='ghost'){cx.globalAlpha=a*.5;cx.fillStyle=f.h.col;cx.beginPath();cx.ellipse(f.x,f.y-8,14,20,0,0,7);cx.fill()}
   else if(f.k==='wind'){cx.globalAlpha=a;cx.strokeStyle='#bff2ff';cx.lineWidth=2;for(let i=0;i<3;i++){const y=f.h.y-14+i*10,x=f.h.x-f.h.fx*(20+(1-a)*20);cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-f.h.fx*22,y-f.h.fy*22);cx.stroke()}}
@@ -139,4 +207,4 @@ for(const k in BAL)HEROES[k].bal=BAL[k];
 function skillInfo(h,i){const s=h.H.sk[i],r=h.sr[i],cd=s.cd*(1-cdr(h))*(1-.06*Math.max(0,r-1));
   return`<b>${uiEsc(s.n)}</b><small>${i===2?'Ultimate':'Skill '+(i+1)} · ${r?`Rank ${r} of ${maxRank(i)}`:'Not learned'} · ${cd.toFixed(1)}s cooldown</small><p>${uiEsc(s.d)}.</p>
   <small class="how">${r?(SELF.has(s.t)?'Tap to use.':'Tap to cast at the nearest enemy. Drag to aim.'):canLearn(h,i)?'Tap the gold + to learn it.':'Can be learned at level '+learnLv(i,1)+'.'}${r&&r<maxRank(i)?' Each rank: +15% damage, 6% shorter cooldown.':''}</small>`}
-function spellInfo(h){const S=SPELLS[h.spell];return`<b>${S.n}</b><small>Battle spell · ${S.cd}s cooldown</small><p>${S.d}</p><small class="how">Tap to use. Change it on the hero pick screen. Keyboard: F.</small>`}
+function spellInfo(h,slot){ensureSpells(h);const i=slot===1?1:0,S=SPELLS[h.spells[i]];return`<b>${S.n}</b><small>Battle spell ${i+1} · ${S.cd}s cooldown</small><p>${S.d}</p><small class="how">Tap to use. Pick both on the hero screen. Keyboard: ${SPELL_KEY[i]}. Spell 2 is ${SPELL_KEY[1]} because D moves right.</small>`}

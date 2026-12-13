@@ -20,6 +20,24 @@ function catalog() {
   return CATALOG;
 }
 
+const spellOk = (list, k) => typeof k === 'string' && list.includes(k);
+const mateSpell = a => a === 'heal' ? 'flicker' : 'heal';
+// Two distinct catalog spells. A lone spell (old clients) is slot 1; the other slot stays if it still differs.
+function pairSpells(list, raw, fallback, keepSecond) {
+  const ok = k => spellOk(list, k);
+  let a, b;
+  if (Array.isArray(raw)) {
+    a = ok(raw[0]) ? raw[0] : (ok(fallback) ? fallback : 'flicker');
+    b = ok(raw[1]) ? raw[1] : (ok(keepSecond) && keepSecond !== a ? keepSecond : mateSpell(a));
+  } else if (ok(raw)) {
+    a = raw;
+    b = ok(keepSecond) && keepSecond !== a ? keepSecond : mateSpell(a);
+  } else { a = 'flicker'; b = 'heal' }
+  if (a === b) b = mateSpell(a);
+  if (!ok(b) || a === b) b = list.find(k => k !== a) || 'heal';
+  return [a, b];
+}
+
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.randomBytes(5), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
 const newPid = () => crypto.randomBytes(12).toString('base64url');
@@ -31,7 +49,7 @@ class Room {
     this.pub = !!(o && o.pub);    // open: quick match players can be placed here
     this.created = Date.now();
     this.startAt = 0; this.cd = null;
-    this.players = new Map();     // pid -> {pid, name, team, hero, lane, spell, ws, seat}
+    this.players = new Map();     // pid -> {pid, name, team, hero, lane, spell, spells, ws, seat}
     this.host = null;
     this.state = 'lobby';
     this.opts = { mode: 'classic', size: 5, lanes: 4, fog: true, night: true, speed: 1, theme: 'summer', diff: 'normal' };
@@ -44,7 +62,7 @@ class Room {
     if (p) { if (p.ws && p.ws !== ws) { try { p.ws.close(4000, 'Opened in another tab') } catch (e) {} } p.ws = ws; p.name = cleanName(msg.name || p.name) }
     else {
       if (this.players.size >= MAX_PLAYERS) return this.err(ws, 'This room is full (10 players).');
-      p = { pid: newPid(), name: cleanName(msg.name), team: this.openTeam(), hero: null, lane: null, spell: 'flicker', ws, seat: null };
+      p = { pid: newPid(), name: cleanName(msg.name), team: this.openTeam(), hero: null, lane: null, spell: 'flicker', spells: ['flicker', 'heal'], ws, seat: null };
       this.players.set(p.pid, p);
       if (this.startAt && this.state === 'lobby' && p.team >= 0) this.startAt = Math.max(this.startAt, Date.now() + LATE_JOIN_MS);
     }
@@ -90,7 +108,11 @@ class Room {
           if (m.hero && [...this.players.values()].some(o => o !== p && o.hero === m.hero)) this.err(ws, 'Another player already picked that hero.'); else p.hero = m.hero;
         }
         if (typeof m.lane === 'string' && (C.lanes.includes(m.lane) || m.lane === 'jungle')) p.lane = m.lane;
-        if (typeof m.spell === 'string' && C.spells.includes(m.spell)) p.spell = m.spell;
+        if (Array.isArray(m.spells) || typeof m.spell === 'string') {
+          const keep = p.spells && p.spells[1];
+          p.spells = pairSpells(C.spells, Array.isArray(m.spells) ? m.spells : m.spell, typeof m.spell === 'string' ? m.spell : p.spell, keep);
+          p.spell = p.spells[0];
+        }
         if (typeof m.name === 'string') p.name = cleanName(m.name);
         return this.broadcastRoom();
       }
@@ -159,7 +181,7 @@ class Room {
     this.ctx = makeContext();
     this.SV = vm.runInContext('SV', this.ctx);
     const lanes = this.laneList();
-    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell })));
+    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells })));
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     this.state = 'match';
@@ -215,7 +237,7 @@ class Room {
   roomInfo() {
     return { t: 'room', code: this.code, host: this.host, state: this.state, opts: this.opts, size: this.teamSize(), lanes: this.laneList(),
       pub: this.pub, startIn: this.startAt ? Math.max(0, this.startAt - Date.now()) : 0,
-      players: [...this.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, hero: p.hero, lane: p.lane, spell: p.spell, online: !!p.ws, n: p.seat ? p.seat.n : 0 })) };
+      players: [...this.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, hero: p.hero, lane: p.lane, spell: p.spell, spells: p.spells || [p.spell || 'flicker', 'heal'], online: !!p.ws, n: p.seat ? p.seat.n : 0 })) };
   }
   broadcastRoom() { this.armCountdown(); const s = JSON.stringify(this.roomInfo()); for (const p of this.players.values()) if (p.ws && p.ws.readyState === 1) p.ws.send(s) }
   send(ws, o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)) }
