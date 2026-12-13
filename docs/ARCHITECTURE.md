@@ -18,13 +18,15 @@
 12. `hud.js`
 13. `meta.js`
 14. `ultra.js` (level 10 ultimates: rules)
-15. `gfx.js`
-16. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
-17. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
-18. `net.js` (online play; does nothing in a match against AI)
-19. `menu.js` (the main menu's ultimate badge and swipe)
-20. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
-21. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+15. `egg.js` (egg shards, the hatchling, Egg Hunt)
+16. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
+17. `gfx.js`
+18. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+19. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
+20. `net.js` (online play; does nothing in a match against AI)
+21. `menu.js` (the main menu's ultimate badge and swipe)
+22. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+23. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
 
 All are classic scripts sharing one global scope.
 

@@ -186,6 +186,8 @@ globalThis.H2ULT={
   ai:h=>uBest(h,430)},
 };
 if(typeof preloadHeroArt==="function")preloadHeroArt();
+// fill the portrait cache now, while the scripts are loading, not when a lobby message arrives
+if(!globalThis.__server&&typeof portrait==="function")for(const k in HEROES)portrait(HEROES[k]);
 }
 if(typeof ULT!=="undefined"&&HEROES.korrgan&&!HEROES.korrgan.ult){
 // Wired on the second load, after ultra.js, gfx.js and ultrafx.js, so these wraps sit outside every earlier one.

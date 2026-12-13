@@ -59,13 +59,14 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - 4 lanes with 2 towers each plus a core per team;
   - a jungle with 12 camps, the Red and Blue buffs, and the Drake and Titan bosses;
   - river runes, supply crates every 45 seconds, bushes, tree walls, fog of war and day/night;
+  - egg shards to carry home for a companion, and five Seal Guardians that unleash a lane-pushing Colossus;
   - Summer and Winter themes.
 - **Economy:** 24 items, most of them built from cheaper parts. Items have 3 to 5 upgrade tiers, 4 have active abilities, and you can save a build per hero.
 - **Modes:**
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
-  - 4 mini games: Hero Cards (a real-time card battle with all 50 heroes), Skillshot Dodge, Last Hit Master and Jungle Rush.
+  - 4 mini games: Hero Cards (a real-time card battle with all 50 heroes), Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;
@@ -91,6 +92,8 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `index.html` | Every screen's markup and style |
 | `js/data.js` | Roles, the first 25 heroes, items, monsters, map layout (lanes, camps, rocks, bushes, crates) |
 | `js/heroes2.js` | The second 25 heroes (Korrgan through Coppel), their finishers, passives, balance and level-10 ultimates. Loaded twice: roster after `kits.js`, rules after `ultrafx.js` |
+| `js/egg.js` | Egg shards, altars, the hatchling companion, and the Egg Hunt mini game |
+| `js/colossus.js` | The five Seal Guardians, the Colossus, and the Guardian Raid mini game |
 | `js/art.js` | Hero portraits (SVG) and in-battle hero figures (canvas), lobby art |
 | `js/env.js` | Environment kit: ground patterns, props, zones, tree walls, map painter |
 | `js/engine.js` | Simulation, movement, combat, AI, rendering, minimap |
