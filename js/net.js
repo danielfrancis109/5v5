@@ -55,8 +55,6 @@ function endNet() { G.net = false; NET.started = false; NET.U.clear(); for (cons
 const SCR = window.SCREENS; if (SCR && !SCR.includes('online')) SCR.push('online');
 function showOnline() { uiShow('online'); renderOnline() }
 window.showOnline = showOnline;
-// the menu's Quick match card: straight into the queue with the saved name, the same as the Quick match button on the online screen
-window.quickMatch = () => { NET.err = ''; showOnline(); const n = store.get('name', ''); connect(() => send({t: 'quick', name: n})) };
 function renderOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';

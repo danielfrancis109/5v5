@@ -70,7 +70,7 @@ Tap **Quick match** to join an open lobby with other players, or create a lobby 
   - answer quick-chat pings.
 - **Progression:** account level, coins, hero mastery, match history, and optional hero unlocks (all heroes are free by default).
 - **Interface:**
-  - a main menu with the featured hero on a glowing stage (swipe to change hero), their ultimate, big Battle and Online cards, and a layout for phones held upright;
+  - a main menu on painted citadel art, with the featured hero, a badge naming their level 10 ultimate, and swipe to change hero on a phone;
   - kill feed, scoreboard and death recap;
   - objective timers, off-screen enemy arrows and segmented health bars;
   - a button layout editor;
@@ -101,7 +101,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
-| `js/menu.js` | The main menu's animated backdrop, the featured hero's ultimate card, swipe to change hero, Quick match |
+| `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
 | `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |

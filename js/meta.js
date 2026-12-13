@@ -10,7 +10,9 @@ window.toast=t=>{const el=document.createElement('div');el.className='toast';el.
 const lvOf=xp=>{let l=1,need=200;while(xp>=need){xp-=need;l++;need=200+l*60}return{l,xp,need}};
 function renderTop(){const a=lvOf(P.xp);$('pLv').textContent=a.l;$('coins').textContent=P.coins;$('pLevel').textContent=P.games;$('pWins').textContent=P.wins}
 const _rl=renderLobby;window.renderLobby=()=>{_rl();renderTop()};renderTop();SCREENS.push('profile');if(!P.tut)setTimeout(()=>toast('New here? Try the Tutorial from the main menu'),1200);
-$('profB').onclick=()=>{renderProfile();uiShow('profile')};
+function openProfile(){renderProfile();uiShow('profile')}
+$('profB').onclick=openProfile;
+{const dockP=$('dockProf');if(dockP&&dockP.addEventListener)dockP.addEventListener('click',openProfile)}
 function renderProfile(){const a=lvOf(P.xp),top=Object.entries(P.mast).sort((x,y)=>y[1].pts-x[1].pts).slice(0,3);
   $('profBody').innerHTML=`<div class="pf"><div class="pfl"><i>${a.l}</i><div><b>Account level ${a.l}</b><div class="xpb"><i style="width:${a.xp/a.need*100}%"></i></div><small>${a.xp} / ${a.need} XP to level ${a.l+1}</small></div></div>
     <div class="pfs"><span><b>${P.games}</b>games</span><span><b>${P.wins}</b>wins</span><span><b>${P.games?Math.round(P.wins/P.games*100):0}%</b>win rate</span><span><b>${P.coins}</b>coins</span></div></div>

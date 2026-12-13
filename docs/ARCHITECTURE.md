@@ -20,7 +20,7 @@
 14. `gfx.js`
 15. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
 16. `net.js` (online play; does nothing in a match against AI)
-17. `menu.js` (the main menu's moving parts)
+17. `menu.js` (the main menu's ultimate badge and swipe)
 
 All are classic scripts sharing one global scope.
 
@@ -83,7 +83,7 @@ Every hero has an ultimate that unlocks at level 10 (`ULT_LV`). The rules are in
 
 ## Main menu
 
-The lobby is plain HTML and CSS in `index.html`: a top bar, a rail of smaller buttons (Heroes, Mini games, Tutorial, World kit), the featured hero's stage, and the play cards (Battle, Online with Quick match and Lobby with friends). On a phone held upright it becomes one column with the rail at the bottom. `menu.js` adds the animated backdrop (it draws only while the menu is open, and not at all with reduced motion), the featured hero's ultimate card, swiping, and the Quick match button. It watches `#featInfo` for changes rather than wrapping `renderLobby`, because `ui.js` calls its own copy of that function.
+The lobby is plain HTML and CSS in `index.html`, built on the painted citadel art in `assets/ui/`: a top bar, the featured hero's card, the mode buttons and a dock. `menu.js` adds a badge above the featured hero that names their level 10 ultimate in its colour and opens the hero page, and swiping the hero on a phone. When the badge shows, the hero's card shrinks by the badge's height so the two never overlap. It watches `#featInfo` for changes rather than wrapping `renderLobby`, because `ui.js` calls its own copy of that function.
 
 ## Online play
 

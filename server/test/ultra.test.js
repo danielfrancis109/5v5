@@ -145,41 +145,38 @@ test('online: a player casts through the server and everyone gets it', () => {
 });
 
 
-// the rebuilt main menu (js/menu.js) with a small stand-in page: the featured hero's ultimate card follows the hero
-test('menu: the featured hero shows its ultimate, and Quick match goes straight to the queue', () => {
+// the main menu (js/menu.js) with a small stand-in page: the featured hero's ultimate badge follows the hero
+test('menu: the featured hero shows its ultimate badge, which opens the hero page', () => {
   const fs = require('fs'), path = require('path');
   const c = makeContext({ plain: true });
   const els = {}, observers = [], calls = [];
   const mkEl = id => {
-    const e = { id, hidden: id === 'online', innerHTML: '', textContent: '', style: { props: {}, setProperty(k, v) { this.props[k] = v } }, listeners: {},
-      addEventListener(k, f) { this.listeners[k] = f }, clientWidth: 800, clientHeight: 450, width: 0, height: 0,
-      getContext: () => null, click() { calls.push('click:' + id); if (this.onclick) this.onclick() },
+    const e = { id, hidden: id === 'featUlt', innerHTML: '', textContent: '', title: '', attrs: {}, style: { props: {}, setProperty(k, v) { this.props[k] = v } }, listeners: {},
+      addEventListener(k, f) { this.listeners[k] = f }, setAttribute(k, v) { this.attrs[k] = v },
+      click() { calls.push('click:' + id); if (this.onclick) this.onclick() },
       closest: () => els.__feat || (els.__feat = mkEl('__feat')), querySelector: sel => sel === 'h2' && e._h2 ? { textContent: e._h2 } : null };
     return e;
   };
   const el = id => els[id] || (els[id] = mkEl(id));
   c.__el = el;
   c.MutationObserver = class { constructor(f) { this.f = f; observers.push(this) } observe(t) { this.t = t } };
-  c.matchMedia = () => ({ matches: false, addEventListener() {} });
-  c.requestAnimationFrame = () => 1; c.getComputedStyle = () => ({ getPropertyValue: () => '#ffcf5a' });
-  vm.runInContext('document.getElementById=__el;window.openDetail=k=>__opened=k;var __opened=null;window.quickMatch=()=>__quick++;var __quick=0', c);
+  vm.runInContext('document.getElementById=__el;window.openDetail=k=>__opened=k;var __opened=null', c);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'menu.js'), 'utf8'), c, { filename: 'menu.js' });
-  // the menu shows Isolde: her ultimate card appears in her colour
+  assert.strictEqual(el('featUlt').hidden, true, 'no badge before a hero is shown');
+  // the menu shows Isolde: her ultimate badge appears in its colour
   el('featInfo')._h2 = vm.runInContext(`HEROES.isolde.name`, c);
   for (const o of observers) if (o.t === el('featInfo')) o.f();
   const U = vm.runInContext(`({n:HEROES.isolde.ult.n,col:HEROES.isolde.ult.col})`, c);
   assert.strictEqual(el('featUlt').hidden, false);
-  assert.ok(el('featUlt').innerHTML.includes(U.n), 'the card names the ultimate');
-  assert.strictEqual(els.__feat.style.props['--fc'], U.col, 'the halo takes the ultimate colour');
-  el('featView').onclick();
-  assert.strictEqual(vm.runInContext('__opened', c), 'isolde', 'View hero opens her page');
-  // swiping left on the stage moves to the next hero
-  const st = el('featStage');
+  assert.ok(el('featUlt').innerHTML.includes(U.n), 'the badge names the ultimate');
+  assert.strictEqual(el('featUlt').style.props['--uc'], U.col, 'the badge takes the ultimate colour');
+  el('featUlt').onclick();
+  assert.strictEqual(vm.runInContext('__opened', c), 'isolde', 'the badge opens her page');
+  // swiping left on the featured hero moves to the next hero
+  const st = els.__feat;
   st.listeners.pointerdown({ target: { closest: () => null }, clientX: 300, clientY: 200 });
   st.listeners.pointerup({ clientX: 180, clientY: 205 });
   assert.ok(calls.includes('click:featNext'), 'a swipe changes hero');
-  el('quickB').onclick();
-  assert.strictEqual(vm.runInContext('__quick', c), 1, 'Quick match');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1) }
