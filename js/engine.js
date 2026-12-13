@@ -21,7 +21,7 @@ const dmgMul=h=>1+(h.redT>0?.2:0)+(G.drakeT[h.team]>0?.12:0)+(h.furyT>0?.25:0);
 function hurt(src,t,a,atk){if(!t||t.dead)return;if(t.kind==='crate'){if(src.kind==='hero')hitCrate(t,src);return}if(t.kind==='tower'&&guarded(t))return;
   if(src.kind==='hero'){a*=dmgMul(src);if(!atk)a*=1+src.st.amp;if(t.kind==='monster')a*=1+src.st.mon;if(src.pas.has('exec')&&t.hp<t.maxHp*.4)a*=1+PAS.exec.v(src.pasT.exec);if(t.kind==='tower')a*=.6;
     if(atk&&src.pas.has('ember')&&t.kind!=='tower')a+=t.maxHp*PAS.ember.v(src.pasT.ember);src.fhT=0;src.atkT=G.T}
-  if(t.kind==='monster'&&src.kind==='hero')for(const o of t.camp.mons)if(!o.dead)o.aggro=src;
+  if(t.kind==='monster'&&src.kind==='hero'&&t.camp)for(const o of t.camp.mons)if(!o.dead)o.aggro=src;
   a=Math.max(1,Math.round(a));if(t.kind==='hero'||t.kind==='monster'||src===G.me)burst(t.x,t.y-6,(t.sh||0)>0?'#bfe6ff':'#ffd9a0',3,120);if(t===G.me&&a>G.me.maxHp*.08)shake(4);const s=Math.min(t.sh||0,a);if(t.sh)t.sh-=s;t.hp-=a-s;t.hitT=G.T;
   if(t.kind==='hero'){t.fhT=0;if(t.recallT>0){t.recallT=0;UI.flashFor(t,'Recall interrupted')}}
   if(t===G.me||src===G.me||t.kind==='hero')G.fx.push({k:'num',x:t.x+(Math.random()*16-8),y:t.y-t.r-10,t:t._big?1.1:.8,T:t._big?1.1:.8,txt:a,sz:t._big?24:src===G.me?17:15,col:s>=a?'#9fd8ff':t===G.me?'#ff9aa4':t._big?'#ffcf5a':'#fff'});
@@ -147,7 +147,7 @@ function die(t,src){if(t.dead)return;t.dead=true;t.hp=0;burst(t.x,t.y,t.kind==='
     for(const o of near)gainXp(o,Mn.xp);
     if(Mn.boss&&kt<2){for(const o of heroes())if(o.team===kt){gainGold(o,Mn.gold);gainXp(o,200)}if(t.MK==='drake')G.drakeT[kt]=90;else G.titanT[kt]=90;
       UI.teamBanner(kt,'Your team slew the '+Mn.n,'Enemy team slew the '+Mn.n)}
-    if(c.mons.every(m=>m.dead)){c.alive=false;c.timer=Mn.re;if(G.mode==='rush'&&G.camps.every(k=>!k.alive))UI.rushDone()}}
+    if(c&&c.mons.every(m=>m.dead)){c.alive=false;c.timer=Mn.re;if(G.mode==='rush'&&G.camps.every(k=>!k.alive))UI.rushDone()}}
   else if(t.kind==='tower'){for(const o of heroes())if(o.team===kt)gainGold(o,300);if(t.core)setTimeout(()=>UI.endFor(kt),900);else UI.teamBanner(t.team,'Your tower destroyed','Enemy tower destroyed')}}
 function revive(h){h.dead=false;h.hp=h.maxHp;h.sh=h.st.sh;h.x=FOUNT[h.team][0];h.y=FOUNT[h.team][1];h.stunT=h.slowT=h.dashT=0;h.retreat=false;h.fhT=18}
 

@@ -145,7 +145,7 @@ class Room {
         return this.broadcastRoom();
       }
       case 'in': if (this.state === 'match') this.SV.input(p.pid, m); return;
-      case 'act': if (this.state === 'match') this.SV.act(p.pid, m); return;
+      case 'act': if (this.state === 'match') { this.SV.act(p.pid, m); this.publish(); } return;
       case 'ping': return this.send(ws, { t: 'pong', c: m.c });
     }
   }
@@ -191,16 +191,27 @@ class Room {
     let next = Date.now();
     const loop = () => {
       if (this.state !== 'match') return;
+      // nobody is connected: the hero would only be playing for an empty room. Pausing keeps the
+      // process free to answer the next lobby; a rejoin resumes from this moment.
+      if (!this.live()) { this.timer = setTimeout(loop, 400); return }
       const now = Date.now();
       if (now - next > 1000) next = now;   // the server stalled: carry on rather than race to catch up
       let steps = 0;
-      while (next <= now && steps < 5) { this.step(); next += TICK * 1000; steps++ }
+      const t0 = Date.now();
+      // one short slice, then yield, so a join or a spell is never stuck behind a catch-up burst
+      while (next <= now && steps < 4 && (steps === 0 || Date.now() - t0 < 12)) { this.step(); next += TICK * 1000; steps++ }
       this.timer = setTimeout(loop, Math.max(1, next - Date.now()));
     };
     loop();
   }
+  live() { for (const p of this.players.values()) if (p.ws && p.ws.readyState === 1) return true; return false }
   step() {
     try { this.SV.step(TICK) } catch (e) { console.error('room', this.code, 'step failed:', e); }
+    this.publish();
+  }
+  // the latest change set, sent now. Spell casts publish here, so a cooldown is not waiting on the next tick.
+  publish() {
+    if (!this.SV) return;
     const { snap, ev } = this.SV.delta();
     // events go to everyone, to one team, or to one player
     const common = [], byTeam = [[], []], byHero = new Map();

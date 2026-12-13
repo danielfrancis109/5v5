@@ -92,12 +92,14 @@ function renderOnline() {
     <div class="chips"><span class="lab">AI difficulty</span>${['easy', 'normal', 'hard'].map(v => chip(O.diff === v, `data-on="opt" data-k="diff" data-v="${v}"`, v[0].toUpperCase() + v.slice(1))).join('')}<span class="lab">Map</span>${chip(O.theme === 'summer', 'data-on="opt" data-k="theme" data-v="summer"', 'Summer')}${chip(O.theme === 'snow', 'data-on="opt" data-k="theme" data-v="snow"', 'Winter')}</div>`
     : `<p class="onMode">${esc((MODES[O.mode] || MODES.classic).n)} · AI ${esc(O.diff)}${O.mode === 'custom' ? ` · ${O.size}v${O.size}, ${O.lanes} lane${O.lanes > 1 ? 's' : ''}` : ''}</p>`;
   const seated = me.team === 0 || me.team === 1;
+  // read the countdown before the hero grid, so the text matches the moment the room arrived
+  const cdNow = cdText();
   const pick = seated && R.state === 'lobby' ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
     ${spellRows(me, C)}
     <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
   const blocked = !ready.length ? 'Join a team to start' : !R.startIn && ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
-  const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdText()}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';
+  const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdNow}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';
   const pubRow = R.state !== 'lobby' ? '' : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
     : `<p class="onMode">${R.pub ? 'Open lobby: players looking for a quick match are placed here.' : 'Friends-only lobby: people join with the link.'}</p>`;
   const foot = R.state === 'match' ? `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`

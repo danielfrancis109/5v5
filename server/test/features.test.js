@@ -39,9 +39,10 @@ test('classic: shards wait, then four pieces appear', () => {
 test('pickup, slow, drop on death, and an enemy steal', () => {
   const c = boot();
   vm.runInContext('G.eggT=0', c); step(c, 1, 0.05);
-  const picked = vm.runInContext(`(()=>{const h=G.me,s=G.shards[0];h.x=s.x;h.y=s.y;const p=s.p,before=spdOf(h);return {p,before}})()`, c);
+  // drop fountain haste and a nearby aura first, so the ratio is only the shard's carry slow
+  const picked = vm.runInContext(`(()=>{const h=G.me,s=G.shards[0];h.x=s.x;h.y=s.y;h.auraSpd=0;h.sprintT=0;h.spdT=0;h.fhT=0;const p=s.p,before=spdOf(h);return {p,before}})()`, c);
   step(c, 1, 0.05);
-  const held = vm.runInContext(`(()=>{const h=G.me;return {shard:h.shard,n:G.shards.length,ratio:spdOf(h)/${picked.before}}})()`, c);
+  const held = vm.runInContext(`(()=>{const h=G.me;h.auraSpd=0;h.sprintT=0;h.spdT=0;h.fhT=0;return {shard:h.shard,n:G.shards.length,ratio:spdOf(h)/${picked.before}}})()`, c);
   assert.strictEqual(held.shard, picked.p);
   assert.strictEqual(held.n, 3);
   assert.ok(Math.abs(held.ratio - 0.88) < 0.02, 'carry slow ' + held.ratio);
@@ -68,7 +69,8 @@ test('deposit four shards and the depositor hatches one companion', () => {
   assert.ok(r.hp > 100);
   assert.strictEqual(r.n, 1);
   assert.ok(r.gap > 80 && r.gap <= 90);
-  vm.runInContext(`(()=>{const h=heroes().find(o=>o.team===0&&(o.H.role==='Mage'||o.H.role==='Support')&&o!==G.me)||heroes().find(o=>o.H.role==='Mage');h.dead=false;h.ai=false;G._mage=h;})()`, c);
+  // the classic roster is a random nine, so a mage is created here instead of hoped for
+  vm.runInContext(`(()=>{const k=Object.keys(HEROES).find(x=>HEROES[x].role==='Mage');const h=mkHero(k,0,false,'upm');h.dead=false;h.ai=false;G.units.push(h);G._mage=h;})()`, c);
   for (let i = 0; i < 4; i++) {
     vm.runInContext(`(()=>{const h=G._mage;h.shard=${i};h.x=ALTAR[h.team][0];h.y=ALTAR[h.team][1]})()`, c);
     step(c, 1, 0.05);

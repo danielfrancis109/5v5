@@ -297,4 +297,8 @@ portrait=function(h,cls){
   const src=HERO_ART.url(h.key,'portrait');
   return `<span class="hart${cls?' '+cls:''}" style="--rc:${rc}"><img class="hart-img" alt="" draggable="false" decoding="async" src="${src}" onload="hartReady(this)" onerror="this.remove()">${portraitSVG(h,'')}</span>`;
 };
+// the online lobby draws every hero at once. Build each card once; a room update must not
+// redraw fifty procedural portraits before it can show the countdown.
+{const _drawP=portrait,cache=Object.create(null);
+portrait=function(h,cls){if(!h||cls||!h.key)return _drawP(h,cls);return cache[h.key]||(cache[h.key]=_drawP(h))}}
 watchHart();
