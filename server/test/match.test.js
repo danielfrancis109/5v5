@@ -164,14 +164,22 @@ async function server() {
       for (const p of ['/server/room.js', '/server/package.json', '/README.md', '/.git/config', '/js/../server/server.js', '/%2e%2e/etc/passwd', '/tools/'])
         assert.strictEqual((await get(port, p)).status, 404, p);
       const probe = path.join(__dirname, '../../assets/heroes/portraits/_probe.webp');
+      const monster = path.join(__dirname, '../../assets/monsters/_probe.webp');
+      const tiny = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64');
       fs.mkdirSync(path.dirname(probe), { recursive: true });
-      fs.writeFileSync(probe, Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64'));
+      fs.mkdirSync(path.dirname(monster), { recursive: true });
+      fs.writeFileSync(probe, tiny);
+      fs.writeFileSync(monster, tiny);
       try {
         const art = await get(port, '/assets/heroes/portraits/_probe.webp');
         assert.strictEqual(art.status, 200);
         assert.strictEqual(art.headers['content-type'], 'image/webp');
         assert.match(art.headers['cache-control'], /max-age=604800/);
-      } finally { fs.unlinkSync(probe); }
+        const mob = await get(port, '/assets/monsters/_probe.webp');
+        assert.strictEqual(mob.status, 200);
+        assert.strictEqual(mob.headers['content-type'], 'image/webp');
+        assert.match(mob.headers['cache-control'], /max-age=604800/);
+      } finally { fs.unlinkSync(probe); fs.unlinkSync(monster); }
     });
 
     const A = new Client(port, 'A'), B = new Client(port, 'B'), C = new Client(port, 'C');

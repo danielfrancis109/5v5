@@ -112,6 +112,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
   4. Optionally, add a look in `LOOKX` in `art.js`.
 - **Add painted art:**
   - For a hero, set `HEROES[key].sprite = {img, frames:{idle:[...], walk:[...], attack:[...], cast:[...]}, fw, fh}`. The game uses it in place of the code-drawn figure.
+  - For a monster, add `assets/monsters/<key>.webp` (384×384, transparent, facing screen-right, feet 16px above the bottom). The battlefield uses it automatically. Until the file loads, the camp keeps its code-drawn figure.
   - For the ground, set `ENV.images[name]` to a seamless tile image. It replaces the pattern of the same name.
 - **Rebalance:** run `tools/balance_sim.js` in the browser console on a loaded game page to get duel win rates. Then adjust the `BAL` table in `combat.js`.
 - **Tune speed:** `BASE_SPD` in `data.js` sets the starting speed of both heroes and minions.
@@ -120,7 +121,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 
 - **Online:** quick match and lobbies from a link work now. Accounts, skill-based matchmaking, ranked play and server-side fog of war are next.
 - **iPhone app:** wrap the page with Capacitor and set `window.AA_SERVER` to the VPS address (see [docs/ONLINE.md](docs/ONLINE.md)).
-- **Art:** painted hero sprite sheets and environment tiles to replace the code-drawn placeholders.
+- **Art:** more environment tile paintings, on top of the hero and monster sprites already in the battle.
 - **Match length:** with the slow starting speed, AI-only test matches ran past 30 minutes. Late-game tower damage or faster minions would shorten them.
 
 ## License
