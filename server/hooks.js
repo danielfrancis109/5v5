@@ -13,7 +13,7 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
   const R1 = v => Math.round(v * 10) / 10;
 
   // ---------- a spectator stands in for G.me: no screen, on no team, so every rule treats all players alike ----------
-  const SPECTATOR = {kind: 'spectator', team: 2, x: -1e5, y: -1e5, r: 1, dead: true, lv: 1, hp: 0, maxHp: 1, sh: 0, items: [], tp: {}, st: {}, pas: new Set(), cds: [0, 0, 0]};
+  const SPECTATOR = {kind: 'spectator', team: 2, x: -1e5, y: -1e5, r: 1, dead: true, lv: 1, hp: 0, maxHp: 1, sh: 0, items: [], tp: {}, st: {}, pas: new Set(), cds: [0, 0, 0], ultCd: 0};
 
   // ---------- nothing on the server shows or plays anything: messages become events for the right players ----------
   const isHuman = h => !!h && h.kind === 'hero' && !h.ai;
@@ -100,6 +100,7 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
     switch (a.a) {
       case 'cast': if ([0, 1, 2].includes(a.i)) cast(h, a.i, a.aim && num(a.aim.dx) && num(a.aim.dy) ? {dx: a.aim.dx, dy: a.aim.dy, f: num(a.aim.f) ? a.aim.f : 1} : null); break;
       case 'learn': if ([0, 1, 2].includes(a.i)) learn(h, a.i); break;
+      case 'ultra': ultra(h, a.aim && num(a.aim.dx) && num(a.aim.dy) ? {dx: a.aim.dx, dy: a.aim.dy, f: num(a.aim.f) ? Math.max(0, Math.min(1, a.aim.f)) : 1} : null); break;
       case 'spell': castSpell(h, Array.isArray(a.dir) && num(a.dir[0]) && num(a.dir[1]) ? [a.dir[0], a.dir[1]] : undefined); break;
       case 'ward': { let x = num(a.x) ? a.x : h.x, y = num(a.y) ? a.y : h.y; if (Math.hypot(x - h.x, y - h.y) > 120) { x = h.x; y = h.y } if (!h.dead) placeWard(h, x, y); break }
       case 'active': useActive(h); break;
@@ -139,7 +140,7 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
   function ser(o) { const r = {}; for (const k of Object.keys(o)) { if ((k[0] === '_' && !KEEP_.has(k)) || SKIP.has(k)) continue; const s = val(k, o[k], 0); if (s !== undefined) r[k] = s } return r }
   // camps hold their monsters as units; send only what the map shows
   const serCamp = c => ({k: c.k, x: c.x, y: c.y, alive: !!c.alive, timer: rnd('', c.timer || 0)});
-  const TABLES = {u: () => G.units, p: () => G.projs, fd: () => G.fields, tr: () => G.traps || [], wl: () => G.walls || [], ar: () => G.arenas || [], cp: () => G.camps, rn: () => G.runes};
+  const TABLES = {u: () => G.units, p: () => G.projs, fd: () => G.fields, tr: () => G.traps || [], wl: () => G.walls || [], ar: () => G.arenas || [], ul: () => G.ults || [], cp: () => G.camps, rn: () => G.runes};
   const SERS = {cp: serCamp};
   const GKEYS = ['T', 'kills', 'drakeT', 'titanT', 'waveT', 'crateT', 'night', 'fog', 'nightOn', 'speedMul', 'lanesOn', 'matchMode', 'mode'];
   const prev = {}; for (const k in TABLES) prev[k] = new Map(); const prevG = {};

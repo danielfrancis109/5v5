@@ -11,7 +11,7 @@ const SNAP_MS = 50;   // the server sends 20 updates a second
 
 const NET = window.NET = {ws: null, code: null, pid: null, room: null, cat: null, you: 0, spectate: false, err: '',
   U: new Map(), T: {}, serverT: 0, snapAt: 0, gap: SNAP_MS, started: false, wantFull: false, retry: 0, lockSent: null, inSent: '', inAt: 0, pingMs: 0, seen: {}};
-for (const k of ['p', 'fd', 'tr', 'wl', 'ar', 'cp', 'rn']) NET.T[k] = new Map();
+for (const k of ['p', 'fd', 'tr', 'wl', 'ar', 'ul', 'cp', 'rn']) NET.T[k] = new Map();
 const store = {get: (k, d) => { try { const v = localStorage.getItem('aa_' + k); return v == null ? d : v } catch (e) { return d } }, set: (k, v) => { try { localStorage.setItem('aa_' + k, v) } catch (e) {} }};
 
 // ---------- connection ----------
@@ -55,6 +55,8 @@ function endNet() { G.net = false; NET.started = false; NET.U.clear(); for (cons
 const SCR = window.SCREENS; if (SCR && !SCR.includes('online')) SCR.push('online');
 function showOnline() { uiShow('online'); renderOnline() }
 window.showOnline = showOnline;
+// the menu's Quick match card: straight into the queue with the saved name, the same as the Quick match button on the online screen
+window.quickMatch = () => { NET.err = ''; showOnline(); const n = store.get('name', ''); connect(() => send({t: 'quick', name: n})) };
 function renderOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
@@ -177,7 +179,7 @@ function applyUnits(t, now) {
   for (const n in t.c) if (!NET.U.has(+n)) NET.U.set(+n, {_new: 1});
   for (const n in t.c) { const o = NET.U.get(+n); applyRec(o, t.c[n], now, o._new); if (o._new) { delete o._new; o.mv = o.mv || false } }
 }
-const TABLE_TO_G = {p: 'projs', fd: 'fields', tr: 'traps', wl: 'walls', ar: 'arenas', cp: 'camps', rn: 'runes'};
+const TABLE_TO_G = {p: 'projs', fd: 'fields', tr: 'traps', wl: 'walls', ar: 'arenas', ul: 'ults', cp: 'camps', rn: 'runes'};
 function applyTable(k, t, now) {
   const M = NET.T[k]; if (!t) return false;
   for (const n in t.c) { let o = M.get(+n); const fresh = !o; if (!o) { o = {}; M.set(+n, o) } applyRec(o, t.c[n], now, fresh) }
@@ -292,6 +294,7 @@ const act = o => { send(Object.assign({t: 'act'}, o)) };
 const mine = h => G.net && h === G.me && !NET.spectate;
 const wrap = (name, fn) => { const orig = window[name]; window[name] = function (...a) { return G.net ? fn(orig, ...a) : orig.apply(this, a) }; return orig };
 wrap('cast', (o, h, i, aim) => { if (!mine(h)) return false; act({a: 'cast', i, aim: aim ? {dx: aim.dx, dy: aim.dy, f: aim.f} : null}); return !h.dead && skReady(h, i) && h.cds[i] <= 0 });
+wrap('ultra', (o, h, aim) => { if (!mine(h)) return false; const ok = ultReady(h) && !(h.stunT > 0) && !(h.silT > 0); act({a: 'ultra', aim: aim ? {dx: aim.dx, dy: aim.dy, f: aim.f} : null}); return ok });
 wrap('learn', (o, h, i) => { if (!mine(h)) return false; const ok = canLearn(h, i); act({a: 'learn', i}); return ok });
 wrap('castSpell', (o, h, dir) => { if (!mine(h)) return false; act({a: 'spell', dir: dir || null}); return !(h.spellCd > 0) });
 wrap('placeWard', (o, h, x, y) => { if (!mine(h)) return false; act({a: 'ward', x, y}); return h.wardCh > 0 });

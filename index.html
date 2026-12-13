@@ -32,33 +32,78 @@ h1,h2,h3{text-wrap:balance}
 <canvas id="cv"></canvas>
 
 <style>
-#lobby{padding:0;background:#140b2a;overflow:hidden}
-#bgArt,#bgArt svg{position:absolute;inset:0;width:100%;height:100%}
-.lb{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 3vw;padding:max(12px,env(safe-area-inset-top)) max(4vw,16px) max(12px,env(safe-area-inset-bottom))}
-.top{grid-column:1/-1;display:flex;align-items:center;gap:12px}
-.logo{font:900 clamp(24px,4.2vw,44px)/1 Cinzel,serif;color:var(--gold);text-shadow:0 2px 0 #6a3a0c,0 0 24px rgba(255,180,60,.4);margin:0}
-.prof{margin-left:auto;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:30px;padding:4px 14px 4px 4px}
-.prof i{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ffcf5a,#b05a20);display:grid;place-items:center;font:900 15px Cinzel,serif;color:#1b140c;font-style:normal}
-.prof small{color:var(--mute)}
-.feat{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;min-height:0}
-#featArt{position:absolute;inset:0 0 0 0;display:flex;justify-content:center;align-items:flex-end}
-#featArt svg{height:100%;max-height:100%;width:auto;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6));-webkit-mask-image:radial-gradient(ellipse 70% 75% at 50% 45%,#000 60%,transparent 100%);mask-image:radial-gradient(ellipse 70% 75% at 50% 45%,#000 60%,transparent 100%)}
-#featInfo{position:relative;background:linear-gradient(0deg,rgba(14,10,8,.9),rgba(14,10,8,0));padding:30px 12px 6px;text-shadow:0 2px 6px #000}
-#featInfo h2{font:900 clamp(28px,4vw,44px)/1 Cinzel,serif;margin:6px 0 2px}
-#featInfo p{margin:0;color:#e9dcc2;max-width:42ch}
-.fnav{position:absolute;top:45%;left:0;right:0;display:flex;justify-content:space-between;pointer-events:none}
-.fnav button{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:20px}
-.modes{display:flex;flex-direction:column;gap:10px;justify-content:safe center;padding:8px 0;min-height:0;overflow-y:auto}
-.mode{position:relative;text-align:left;border-radius:16px;border:1px solid rgba(255,207,90,.35);background:linear-gradient(120deg,rgba(40,24,14,.92),rgba(70,30,20,.82));padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform .15s}
-.mode:hover{transform:translateX(-4px)}
-.mode b{display:block;font:700 clamp(20px,2.6vw,28px)/1.1 Cinzel,serif}
-.mode span{color:var(--mute);font-size:15px}
-.mode.main{background:linear-gradient(120deg,#ffcf5a,#e08a2a);color:#1b140c;border:0}
-.mode.main span{color:#3a2408}
-.mode.off{opacity:.62;cursor:not-allowed}
-.mrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mrow.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (max-height:520px){.modes{gap:6px}.mode{padding:7px 12px}.mode b{font-size:18px}.mrow .mode span{display:none}.mode.main b{font-size:22px}}
-@media (max-width:700px) and (orientation:portrait){.lb{grid-template-columns:1fr;grid-template-rows:auto minmax(260px,1fr) auto}#lobby{overflow-y:auto}}
+/* main menu: a dusk sky over the arena, the featured hero on a glowing stage, big play cards on the right */
+#lobby{padding:0;background:#0d0817;overflow:hidden}
+#bgArt,#bgArt svg,#lobbyFx{position:absolute;inset:0;width:100%;height:100%}
+#lobbyFx{pointer-events:none}
+.lbShade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(80% 70% at 42% 62%,transparent 35%,rgba(8,5,12,.7)),linear-gradient(180deg,rgba(8,5,12,.6),transparent 20%,transparent 72%,rgba(8,5,12,.85))}
+.lb{position:relative;height:100%;display:grid;grid-template-columns:auto minmax(0,1.15fr) minmax(270px,.85fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top top" "rail feat play";gap:8px 2.2vw;
+  padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.top{grid-area:top;display:flex;align-items:center;gap:10px;min-width:0}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.crest{width:46px;height:46px;flex:none;filter:drop-shadow(0 0 12px rgba(255,180,60,.55));animation:crest 6s ease-in-out infinite}
+@keyframes crest{50%{filter:drop-shadow(0 0 20px rgba(255,200,90,.85))}}
+.logo{font:900 clamp(22px,3.3vw,40px)/1 Cinzel,serif;margin:0;background:linear-gradient(180deg,#fff7d6,#ffcf5a 48%,#c8761e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #4a2608) drop-shadow(0 0 18px rgba(255,170,60,.35));white-space:nowrap}
+.season{display:block;font-size:12px;font-weight:700;color:#ffdca0;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tright{margin-left:auto;display:flex;align-items:center;gap:8px}
+.tright .coins{margin-left:0}
+.rail{grid-area:rail;display:flex;flex-direction:column;gap:8px;justify-content:safe center;min-height:0;overflow-y:auto;padding:2px}
+.rail button{position:relative;width:78px;min-height:68px;border-radius:18px;border:1px solid rgba(255,207,90,.22);background:linear-gradient(160deg,rgba(52,30,52,.86),rgba(18,11,22,.92));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:13.5px;line-height:1.05;padding:6px 4px;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .2s,border-color .2s,box-shadow .2s;animation:railIn .45s cubic-bezier(.2,.9,.3,1.15) backwards}
+.rail button:nth-child(2){animation-delay:.05s}.rail button:nth-child(3){animation-delay:.1s}.rail button:nth-child(4){animation-delay:.15s}.rail button:nth-child(5){animation-delay:.2s}
+@keyframes railIn{from{opacity:0;translate:-24px 0}}
+.rail svg{width:26px;height:26px;color:var(--gold)}
+.rail button:hover,.rail button:focus-visible{border-color:var(--gold);transform:translateX(3px);box-shadow:0 6px 22px rgba(0,0,0,.4),0 0 16px rgba(255,207,90,.25)}
+.feat{grid-area:feat;position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.stage{position:relative;min-height:0;touch-action:pan-y}
+.halo{position:absolute;left:50%;top:50%;width:min(62vh,92%);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--fc,#ffcf5a) 50%,transparent) 0%,color-mix(in srgb,var(--fc,#ffcf5a) 14%,transparent) 45%,transparent 68%);transition:background .6s;animation:halo 5s ease-in-out infinite}
+.halo::before,.halo::after{content:"";position:absolute;inset:9%;border-radius:50%;border:2px dashed color-mix(in srgb,var(--fc,#ffcf5a) 45%,transparent);animation:spin 40s linear infinite}
+.halo::after{inset:18%;border:1px solid color-mix(in srgb,var(--fc,#ffcf5a) 35%,transparent);border-top-color:transparent;border-bottom-color:transparent;animation-duration:14s;animation-direction:reverse}
+@keyframes halo{50%{scale:1.05;opacity:.85}}@keyframes spin{to{rotate:360deg}}
+.pedestal{position:absolute;left:50%;bottom:1%;width:min(50vh,72%);height:13%;translate:-50% 0;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--fc,#ffcf5a) 40%,transparent),rgba(10,6,12,.4) 60%,transparent 72%);border-top:2px solid color-mix(in srgb,var(--fc,#ffcf5a) 50%,transparent)}
+#featArt{position:absolute;inset:0 0 4% 0;display:flex;justify-content:center;align-items:flex-end}
+#featArt svg{height:100%;max-height:100%;width:auto;filter:drop-shadow(0 14px 30px rgba(0,0,0,.6));-webkit-mask-image:radial-gradient(ellipse 70% 76% at 50% 44%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 70% 76% at 50% 44%,#000 62%,transparent 100%);animation:featIn .55s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes featIn{from{opacity:0;translate:0 18px;scale:.96}}
+#featInfo{position:relative;padding:2px 6px 0;text-shadow:0 2px 8px #000}
+#featInfo h2{font:900 clamp(26px,3.6vw,46px)/1 Cinzel,serif;margin:4px 0 2px;letter-spacing:.02em}
+#featInfo p{margin:0;color:#e9dcc2;max-width:46ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#featUlt{display:flex;gap:10px;align-items:center;margin:8px 6px 0;padding:8px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--fc,#ffcf5a) 55%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--fc,#ffcf5a) 22%,rgba(14,9,16,.9)),rgba(14,9,16,.88) 60%);box-shadow:0 0 24px color-mix(in srgb,var(--fc,#ffcf5a) 18%,transparent);max-width:560px}
+#featUlt .ub{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:900 13px Cinzel,serif;color:#1b140c;background:radial-gradient(circle at 35% 30%,#fff,var(--fc,#ffcf5a) 55%,color-mix(in srgb,var(--fc,#ffcf5a) 50%,#000));box-shadow:0 0 0 2px rgba(255,255,255,.25),0 0 18px var(--fc,#ffcf5a);animation:ubPulse 2.4s ease-in-out infinite}
+@keyframes ubPulse{50%{box-shadow:0 0 0 4px rgba(255,255,255,.12),0 0 30px var(--fc,#ffcf5a)}}
+#featUlt small{display:block;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--fc,#ffcf5a)}
+#featUlt b{display:block;font:700 19px/1.1 Cinzel,serif}
+#featUlt span{display:block;color:#d9ccb2;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#featUlt button{margin-left:auto;flex:none;min-height:40px;padding:4px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:700}
+.fnav{position:absolute;top:42%;left:0;right:0;display:flex;justify-content:space-between;pointer-events:none}
+.fnav button{pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,207,90,.35);background:rgba(18,11,22,.75);font-size:24px;line-height:1;backdrop-filter:blur(4px);transition:transform .15s,border-color .15s}
+.fnav button:hover{border-color:var(--gold);transform:scale(1.08)}
+.play{grid-area:play;display:flex;flex-direction:column;gap:10px;justify-content:safe center;min-height:0;overflow-y:auto;padding:4px 2px}
+.pcard{position:relative;display:block;width:100%;text-align:left;border-radius:20px;border:1px solid rgba(255,207,90,.3);background:linear-gradient(140deg,rgba(54,30,46,.9),rgba(20,12,24,.92));padding:14px 18px;box-shadow:0 10px 28px rgba(0,0,0,.4);overflow:hidden;animation:cardIn .5s cubic-bezier(.2,.9,.3,1.12) backwards}
+.pcard:nth-child(2){animation-delay:.07s}.pcard:nth-child(3){animation-delay:.14s}
+@keyframes cardIn{from{opacity:0;translate:30px 0}}
+.pcard small{display:block;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffdca0}
+.pcard b{display:block;font:900 clamp(24px,3vw,36px)/1.05 Cinzel,serif;margin:2px 0}
+.pcard>span{display:block;color:var(--mute);font-size:15px}
+.pcard.main{border:0;color:#1b140c;background:linear-gradient(120deg,#fff0b8,#ffcf5a 35%,#e8892a 80%,#c25a1c);box-shadow:0 12px 32px rgba(232,137,42,.35),inset 0 1px 0 rgba(255,255,255,.6);min-height:118px;transition:transform .18s,box-shadow .18s}
+.pcard.main small{color:#6a3a0c}.pcard.main>span{color:#4a2a08}.pcard.main b{font-size:clamp(30px,4vw,48px)}
+.pcard.main:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(232,137,42,.5),inset 0 1px 0 rgba(255,255,255,.6)}
+.pcard.main::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);translate:-120% 0;animation:shine 3.4s ease-in-out 1.2s infinite;pointer-events:none}
+.pcard .go{position:absolute;right:16px;top:50%;translate:0 -50%;width:54px;height:54px;border-radius:50%;background:#1b140c;color:var(--gold);display:grid;place-items:center;box-shadow:0 0 0 4px rgba(27,20,12,.15)}
+.pcard .go svg{width:22px;height:22px;margin-left:3px}
+.pcard.online{background:linear-gradient(140deg,rgba(24,40,72,.92),rgba(14,14,30,.94));border-color:rgba(120,170,255,.4)}
+.pcard.online small{color:#a9c8ff}
+.pbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.pbtns button{min-height:48px;border-radius:12px;font-weight:700;font-size:16px;line-height:1.05;padding:4px 8px}
+#quickB{border:0;background:linear-gradient(120deg,#8fc1ff,#3d8bff);color:#08122a;box-shadow:0 6px 18px rgba(61,139,255,.35)}
+#onlineB{border:1px solid rgba(143,193,255,.5);background:rgba(143,193,255,.08);color:#d6e6ff}
+.pnews{display:flex;gap:10px;align-items:center;border-radius:14px;border:1px dashed rgba(255,207,90,.35);background:rgba(14,9,16,.7);padding:8px 12px;font-size:14px;color:#e9dcc2}
+.pnews i{font-style:normal;flex:none;font-size:11px;font-weight:800;letter-spacing:.1em;padding:2px 8px;border-radius:8px;background:var(--gold);color:#1b140c}
+@media (max-height:520px){.crest{width:34px;height:34px}.season{display:none}.rail{gap:6px}.rail button{width:64px;min-height:50px;font-size:12px;border-radius:14px}.rail svg{width:20px;height:20px}
+  #featInfo p{display:none}#featInfo h2{font-size:26px}#featUlt{margin-top:4px;padding:6px 10px}#featUlt span{-webkit-line-clamp:1}#featUlt .ub{width:36px;height:36px;font-size:11px}
+  .pcard{padding:10px 14px}.pcard.main{min-height:88px}.pcard.main b{font-size:30px}.pcard .go{width:44px;height:44px}.pnews{display:none}.pbtns button{min-height:42px}}
+@media (max-width:900px) and (min-aspect-ratio:1/1){.lb{grid-template-columns:auto minmax(0,1fr) minmax(230px,.95fr)}#featUlt button{display:none}.prof div{display:none}.prof{padding:4px}}
+@media (max-width:760px) and (orientation:portrait){#lobby{overflow-y:auto}.lb{height:auto;min-height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(320px,50vh) auto auto;grid-template-areas:"top" "feat" "play" "rail";padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  .rail{flex-direction:row;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.rail button{width:auto}.season{display:none}.prof div{display:none}.prof{padding:4px}.logo{font-size:24px}.crest{width:36px;height:36px}
+  .fnav{top:38%}.play{overflow:visible}}
 .onCard{display:flex;flex-wrap:wrap;align-items:end;gap:12px;max-width:640px;margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#1d1712}
 .onCard label{display:flex;flex-direction:column;gap:4px;font-weight:600;flex:1 1 200px}.onCard input,.onShare input{min-height:40px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:#120e0a;color:inherit;font:inherit}
 .onCard small,.onMode{color:var(--mute);flex-basis:100%}.onErr{color:#ff9aa4;font-weight:600}
@@ -70,15 +115,30 @@ h1,h2,h3{text-wrap:balance}
 .onGrid .hc.taken{opacity:.35}.onCdRow b{color:var(--gold);font-size:18px;margin-right:6px}.onH{margin:14px 0 6px}.chips .lab{align-self:center;color:var(--mute);margin:0 4px 0 8px}.onFoot{justify-content:flex-end}
 </style>
 <div id="lobby" class="screen">
-  <div id="bgArt"></div>
+  <div id="bgArt"></div><canvas id="lobbyFx" aria-hidden="true"></canvas><div class="lbShade"></div>
   <div class="lb">
-    <div class="top"><h1 class="logo">Ascent Arena</h1><button class="ib" data-fs aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ib" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button><span class="coins" id="coins" title="Coins">0</span><button class="prof" id="profB"><i id="pLv">1</i><div><b>Player</b><br><small><span id="pLevel">0</span> games · <span id="pWins">0</span> wins</small></div></button></div>
-    <div class="feat"><div id="featArt"></div><div class="fnav"><button id="featPrev" aria-label="Previous hero">‹</button><button id="featNext" aria-label="Next hero">›</button></div><div id="featInfo"></div></div>
-    <div class="modes">
-      <button class="mode main" data-go="classic"><b>Battle</b><span>5v5, 1v1 duel, 3v3 brawl or custom · vs AI</span></button>
-      <div class="mrow"><button class="mode" data-go="heroes"><b>Heroes</b><span>25 heroes, 6 roles</span></button><button class="mode" data-go="mini"><b>Mini games</b><span>Dodge, last hit, rush</span></button><button class="mode" data-go="kit"><b>World kit</b><span>Map patterns and props</span></button></div>
-      <div class="mrow two"><button class="mode" id="tutB"><b>Tutorial</b><span>Learn the basics</span></button><button class="mode" id="onlineB"><b>Play online</b><span>Quick match, or a lobby with friends</span></button></div>
-    </div>
+    <header class="top">
+      <div class="brand"><svg class="crest" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="crG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#ffcf5a"/><stop offset="1" stop-color="#b0581c"/></linearGradient></defs><path d="M24 3 L42 10 V24 C42 35 33 42 24 45 C15 42 6 35 6 24 V10Z" fill="#2a1424" stroke="url(#crG)" stroke-width="3"/><path d="M24 11 L30 24 L24 21 L18 24Z M15 29 L24 22 L33 29 L24 36Z" fill="url(#crG)"/></svg>
+        <div><h1 class="logo">Ascent Arena</h1><small class="season">Season of Ascension · every hero has a level 10 ultimate</small></div></div>
+      <div class="tright"><span class="coins" id="coins" title="Coins">0</span><button class="prof" id="profB"><i id="pLv">1</i><div><b>Player</b><br><small><span id="pLevel">0</span> games · <span id="pWins">0</span> wins</small></div></button><button class="ib" data-fs aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ib" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></div>
+    </header>
+    <nav class="rail" aria-label="More">
+      <button data-go="heroes"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-5 11c.8-2.3 2.8-3.6 5-3.6s4.2 1.3 5 3.6c-1.3 1.4-3 2.4-5 3-2-.6-3.7-1.6-5-3z"/></svg>Heroes</button>
+      <button data-go="mini"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 6h10a5 5 0 0 1 0 10c-1.4 0-2.3-.7-3-1.5h-4C9.3 15.3 8.4 16 7 16A5 5 0 0 1 7 6zm-.5 3v1.5H5V12h1.5v1.5H8V12h1.5v-1.5H8V9zm9.8.3a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>Mini games</button>
+      <button id="tutB"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 1 9l11 6 9-4.9V17h2V9zM5 13.2V17c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.8l-7 3.8z"/></svg>Tutorial</button>
+      <button data-go="kit"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m15 4-6-2-7 2.5v17l7-2.5 6 2 7-2.5v-17zm0 15.2-6-2V4.8l6 2z"/></svg>World kit</button>
+    </nav>
+    <section class="feat" aria-label="Featured hero">
+      <div class="stage" id="featStage"><div class="halo"></div><div class="pedestal"></div><div id="featArt"></div>
+        <div class="fnav"><button id="featPrev" aria-label="Previous hero">‹</button><button id="featNext" aria-label="Next hero">›</button></div></div>
+      <div><div id="featInfo"></div><div id="featUlt" hidden></div></div>
+    </section>
+    <section class="play" aria-label="Play">
+      <button class="pcard main" data-go="classic"><small>Play vs AI</small><b>Battle</b><span>5v5, 1v1 duel, 3v3 brawl or custom</span><i class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4v16l13-8z"/></svg></i></button>
+      <div class="pcard online"><small>Online</small><b>Play with people</b><span>Real players, with AI heroes in any empty seats</span>
+        <div class="pbtns"><button id="quickB">Quick match</button><button id="onlineB">Lobby with friends</button></div></div>
+      <div class="pnews"><i>NEW</i><span>Reach level 10 in a match to unleash your hero’s ultimate. Press R or tap the gold button.</span></div>
+    </section>
   </div>
 </div>
 
@@ -196,6 +256,14 @@ h1,h2,h3{text-wrap:balance}
 .sk span{position:relative;z-index:1;padding:0 4px}.sk.lock{opacity:.5}
 #b0{right:100px;bottom:0}#b1{right:88px;bottom:76px}#b2{right:12px;bottom:110px;border-color:rgba(255,207,90,.5)!important}
 #rec{width:50px;height:50px;right:176px;bottom:4px;font-size:14px;font-weight:600}
+/* ultimate button: dim until level 10, gold ring in the hero's colour once it unlocks, pulses when ready */
+#bU{width:68px;height:68px;right:92px;bottom:150px;font-size:11.5px!important;font-weight:700;line-height:1.05;--uc:#ffcf5a;border:2px solid color-mix(in srgb,var(--uc) 70%,#fff)!important;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--uc) 45%,#1b140c),#140d08 75%)!important;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 14px color-mix(in srgb,var(--uc) 40%,transparent)}
+#bU span{max-width:60px;text-shadow:0 1px 3px #000}
+#bU em{font-size:15px!important;top:auto!important;bottom:-20px;height:auto;inset:auto 0 -20px 0!important;color:var(--uc);text-shadow:0 1px 3px #000}
+#bU.lock{opacity:.62;filter:saturate(.35)}#bU.lock em{color:#e9dcc2;font-size:12px!important}
+#bU.ready{animation:uRdy 1s ease-in-out infinite alternate}
+@keyframes uRdy{from{box-shadow:0 0 0 3px color-mix(in srgb,var(--uc) 45%,transparent),0 0 18px var(--uc)}to{box-shadow:0 0 0 7px color-mix(in srgb,var(--uc) 22%,transparent),0 0 34px var(--uc)}}
+#bU.pop{animation:uPop .7s cubic-bezier(.2,1.6,.4,1),uRdy 1s .7s ease-in-out infinite alternate}@keyframes uPop{0%{scale:.6}60%{scale:1.25}100%{scale:1}}
 .hint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font:700 22px Cinzel,serif;text-shadow:0 2px 10px #000;text-align:center;pointer-events:none;width:80%}
 @media (max-width:700px){#stats b{font-size:15px}#stats div{padding:1px 4px}.score{font-size:16px}.econ,#pts{max-width:100%}}
 #shop{background:rgba(14,11,9,.96);z-index:6}
@@ -335,7 +403,7 @@ body.ledit #btns button,body.ledit #ring{outline:2px dashed var(--gold);outline-
   <div id="pts" class="chip" hidden></div>
   <div id="joy"><div id="ring"><div id="knob"></div></div></div>
   <div id="btns"><button id="rec">Home</button><button id="actB" class="sk ab" hidden><span></span><em></em></button><button id="wardB" class="sk wb"><span>Ward</span><em></em></button><button id="spB" class="sk spb"><span></span><em></em></button><button id="hitM" class="hb">Minion</button><button id="hitT" class="hb">Tower</button>
-    <button id="b0" class="sk"><span></span><em></em></button><button id="b1" class="sk"><span></span><em></em></button><button id="b2" class="sk"><span></span><em></em></button>
+    <button id="b0" class="sk"><span></span><em></em></button><button id="b1" class="sk"><span></span><em></em></button><button id="b2" class="sk"><span></span><em></em></button><button id="bU" class="sk ub" aria-label="Ultimate"><span></span><em></em></button>
     <button id="atk"><span id="finN">Attack</span><span id="combo"></span></button></div>
   <div class="hint" id="msg"></div>
   <div id="tip" hidden></div><div id="feed"></div><div id="tut" hidden></div><div id="fps" hidden></div><div id="lbar" hidden><b>Drag buttons to move them</b><button data-l="s-">Size −</button><button data-l="s+">Size +</button><button data-l="o-">Fade</button><button data-l="o+">Solid</button><button data-l="reset">Reset</button><button data-l="done" class="dn">Done</button></div><div id="qwheel" hidden></div><div id="chat"></div><div id="timers"></div><div id="recap" hidden></div>
@@ -345,6 +413,26 @@ body.ledit #btns button,body.ledit #ring{outline:2px dashed var(--gold);outline-
   <div class="slots" id="slots"></div><div class="tabs" id="tabs"></div><div class="items" id="items"></div>
 </div>
 
+<style>
+/* menu rebuild: the screens around the main menu share its dusk sky, glass panels and gold headers */
+.screen{background:radial-gradient(110% 70% at 50% -10%,#4a2a3c 0%,#1d1220 45%,#0d0817 100%)}
+#lobby.screen{background:#0d0817}
+.bar{position:sticky;top:calc(-1*max(16px,env(safe-area-inset-top)));z-index:3;margin:calc(-1*max(16px,env(safe-area-inset-top))) calc(-1*max(4vw,16px)) 14px;padding:max(12px,env(safe-area-inset-top)) max(4vw,16px) 10px;background:linear-gradient(180deg,rgba(13,8,23,.96),rgba(13,8,23,.82));backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,207,90,.18)}
+.bar h1{background:linear-gradient(180deg,#fff7d6,#ffcf5a 55%,#c8761e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(74,38,8,.8))}
+.back{border-radius:12px;border-color:rgba(255,207,90,.28);background:linear-gradient(160deg,rgba(60,36,52,.9),rgba(24,14,26,.95));transition:border-color .15s,transform .15s}
+.back:hover,.back:focus-visible{border-color:var(--gold)}
+.bar>.back:first-child{display:inline-flex;align-items:center;gap:6px}
+.bar>.back:first-child::before{content:"";width:9px;height:9px;border-left:2.5px solid var(--gold);border-bottom:2.5px solid var(--gold);rotate:45deg;margin-left:3px}
+.hc{border-radius:16px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.onCard{background:linear-gradient(150deg,rgba(40,26,46,.88),rgba(18,11,22,.92));border-color:rgba(255,207,90,.22);border-radius:16px;backdrop-filter:blur(6px)}
+#detail{background:radial-gradient(90% 60% at 20% 0%,rgba(74,42,60,.6),transparent 60%),rgba(10,6,14,.97)}
+#detail .x{border-radius:12px;border-color:rgba(255,207,90,.35);background:rgba(24,14,26,.9)}
+.ultd{position:relative;display:grid;gap:3px;padding:12px 14px 12px 64px;border-radius:14px;border:1px solid color-mix(in srgb,var(--uc,#ffcf5a) 55%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--uc,#ffcf5a) 20%,#140d12),#140d12 70%);box-shadow:0 0 22px color-mix(in srgb,var(--uc,#ffcf5a) 16%,transparent)}
+.ultd::before{content:"10";position:absolute;left:12px;top:50%;translate:0 -50%;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 14px Cinzel,serif;color:#1b140c;background:radial-gradient(circle at 35% 30%,#fff,var(--uc,#ffcf5a) 55%,color-mix(in srgb,var(--uc,#ffcf5a) 50%,#000));box-shadow:0 0 16px var(--uc,#ffcf5a)}
+.ultd b{font:700 19px Cinzel,serif}.ultd small{color:var(--uc,#ffcf5a);font-weight:700}.ultd span{color:#e2d4b8}
+#over{background:radial-gradient(80% 60% at 50% 30%,rgba(74,42,60,.75),rgba(10,6,14,.96) 70%)}
+@media (prefers-reduced-motion:reduce){.halo,.halo::before,.halo::after,.crest,.pcard.main::after,#featUlt .ub,#bU.ready,.rail button,.pcard{animation:none!important}}
+</style>
 <script src="js/data.js"></script>
 <script src="js/art.js"></script>
 <script src="js/env.js"></script>
@@ -361,6 +449,9 @@ body.ledit #btns button,body.ledit #ring{outline:2px dashed var(--gold);outline-
 <script src="js/ui.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/meta.js"></script>
+<script src="js/ultra.js"></script>
 <script src="js/gfx.js"></script>
+<script src="js/ultrafx.js"></script>
 <script src="js/net.js"></script>
+<script src="js/menu.js"></script>
 </body></html>

@@ -16,8 +16,11 @@
 10. `ui.js`
 11. `hud.js`
 12. `meta.js`
-13. `gfx.js`
-14. `net.js` (online play; does nothing in a match against AI)
+13. `ultra.js` (level 10 ultimates: rules)
+14. `gfx.js`
+15. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+16. `net.js` (online play; does nothing in a match against AI)
+17. `menu.js` (the main menu's moving parts)
 
 All are classic scripts sharing one global scope.
 
@@ -66,6 +69,21 @@ Skill descriptions are generated from `SKD`, so the text always matches the numb
 - It wraps `tryAttack`, `hurt` and `die` only to read what happened (attack timing, damage taken, deaths) and start effects. Each wrapper returns the original result.
 - Turning off "High-quality effects" in Settings skips glows, lights, cloud shadows and long trails, and caps its particles lower.
 - To remove the layer, delete its `<script>` line in `index.html`. The game falls back to the original drawing.
+
+## Ultimates
+
+Every hero has an ultimate that unlocks at level 10 (`ULT_LV`). The rules are in `ultra.js`, which loads before `gfx.js` so the server runs them too; the drawing is in `ultrafx.js`.
+
+- `ULT[key]` (also `HEROES[key].ult`) holds the name `n`, description `d`, aim type `t` (`self`, `point`, `line` or `target`), range `r`, cooldown `cd`, colour `col`, the cast `go(h, aim)` and the AI's check `ai(h)`, which returns a target or `true` when now is a good moment.
+- `ultra(h, aim)` casts it. `aim` is `{dx, dy, f}` from the button drag (`f` is how far, 0 to 1), or `null` to aim at the nearest enemy. Units carry `ultCd`, and while an ultimate runs, `ultA` (time left) and `ultK` (whose).
+- Lasting areas (domes, whirlpools, storms) go in `G.ults`, which the server sends as the `ul` table. Effects go in `G.fx` with new kinds (`ultcast`, `usun`, `umeteor` and the rest), drawn by `ultrafx.js`.
+- `ultra.js` wraps `gainXp` (the unlock notice), `hurt` (Warden's dome, Brakka's lifesteal), `die` (Pyra's rebirth), `tryAttack` (Talon's extra arrows), `setupWorld` and `aiUpdate` (AI casting, faster on Hard).
+- Online, the button sends the `ultra` action; `server/hooks.js` checks the aim and casts on the server.
+- `server/test/ultra.test.js` casts every ultimate in a small fight, checks the damage stays in bounds, that AI heroes use them, and that a cast goes through the server.
+
+## Main menu
+
+The lobby is plain HTML and CSS in `index.html`: a top bar, a rail of smaller buttons (Heroes, Mini games, Tutorial, World kit), the featured hero's stage, and the play cards (Battle, Online with Quick match and Lobby with friends). On a phone held upright it becomes one column with the rail at the bottom. `menu.js` adds the animated backdrop (it draws only while the menu is open, and not at all with reduced motion), the featured hero's ultimate card, swiping, and the Quick match button. It watches `#featInfo` for changes rather than wrapping `renderLobby`, because `ui.js` calls its own copy of that function.
 
 ## Online play
 
