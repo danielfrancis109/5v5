@@ -575,7 +575,8 @@ html{color-scheme:dark}
   .dock-item{flex-direction:row;gap:5px;font-size:11px;min-height:44px}
   .dock-item svg{width:16px;height:16px}
   .fnav{top:4%;bottom:30%}
-  .toast{bottom:auto;top:max(6px,env(safe-area-inset-top));max-width:70vw}
+  .toast{top:auto;bottom:52px;max-width:70vw}
+  body.battle .toast{top:max(6px,env(safe-area-inset-top));bottom:auto}
   /* role tabs sit at the top of the hero and draft screens; keep the tip off them */
   body:has(#heroes:not([hidden])) .toast,body:has(#draft:not([hidden])) .toast{top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
   body:has(#draft:not([hidden])) .toast{bottom:86px}
