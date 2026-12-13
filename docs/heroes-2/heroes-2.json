@@ -1,0 +1,2150 @@
+{
+ "_format": "Ascent Arena hero data, matches js/data.js hero(), FIN, js/combat.js PASS/BAL and js/ultra.js ULT (main @16c15230). sk entries are final values ([name,type,cd,range,params]); no KIT override needed. passCode = implementation notes for each passive (passives are per-key code in combat.js). newMech = engine additions the hero needs.",
+ "heroes": [
+  {
+   "key": "korrgan",
+   "name": "Korrgan",
+   "role": "Tank",
+   "c1": "#4fc3b0",
+   "c2": "#14332e",
+   "look": {
+    "helm": "dome",
+    "wpn": "hammer",
+    "skin": "#c99a78"
+   },
+   "atk": "cleave3",
+   "sk": [
+    [
+     "Anchor Toss",
+     "pull",
+     10,
+     400,
+     {
+      "m": 1.3
+     }
+    ],
+    [
+     "Barnacle Hide",
+     "shield",
+     14,
+     0,
+     {
+      "m": 1.8
+     }
+    ],
+    [
+     "Drop Anchor",
+     "nova",
+     30,
+     170,
+     {
+      "m": 2.5,
+      "r": 180,
+      "air": 1.1,
+      "slow": 0.4,
+      "dur": 2
+     }
+    ]
+   ],
+   "lore": "The harbour sank. He walked out of the sea dragging its anchor.",
+   "mod": {
+    "rng": 100
+   },
+   "fin": [
+    "Keelhaul",
+    4,
+    "knock",
+    {
+     "m": 1.8,
+     "d": 140
+    }
+   ],
+   "pass": [
+    "Ballast",
+    "Can’t be knocked up or knocked back, and takes 10% less damage while standing still."
+   ],
+   "bal": {
+    "dmg": 1.2,
+    "hp": 1.15
+   },
+   "ult": {
+    "n": "Leviathan Chain",
+    "t": "line",
+    "r": 700,
+    "cd": 90,
+    "col": "#4fc3b0",
+    "d": "Hurl the anchor down a long line. It hooks every enemy it passes and reels them all back to your feet, then slams down for a 1s knock-up",
+    "go": "go(h,P){const hit=[];uFx({k:'uline',x:h.x,y:h.y,dx:P.dx,dy:P.dy,len:700,w:50,t:.5,T:.5,col:'#4fc3b0'});line(h,P.dx,P.dy,700,50,UB(h)*1.4,false,o=>hit.push(o));uLater(.35,()=>{if(h.dead)return;for(const o of hit)if(!o.dead&&uCanMove(o)){o.x=uClampX(h.x+P.dx*50+(Math.random()-.5)*40);o.y=uClampY(h.y+P.dy*50+(Math.random()-.5)*40)}aoe(h,h.x+P.dx*50,h.y+P.dy*50,170,UB(h)*1.6,o=>{if(uCanMove(o))uAir(o,1)},false,true);uFx({k:'ushock',x:h.x,y:h.y,r:180,t:.8,T:.8,col:'#4fc3b0'});shake(h===G.me?9:0)});return true}",
+    "ai": "h=>uBest(h,640)"
+   },
+   "weapon": "Chained ship anchor",
+   "identity": "Immovable dwarf harbour-guard who hooks divers in and drops an anchor that launches the whole fight.",
+   "passCode": "passIn: if(!t.mv) a*=.9; skip air/knock CC when target key is korrgan.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/korrgan.webp",
+    "sprite": "assets/heroes/sprites/korrgan.webp"
+   }
+  },
+  {
+   "key": "dhoruk",
+   "name": "Dhoruk",
+   "role": "Tank",
+   "c1": "#e0a94a",
+   "c2": "#4a3010",
+   "look": {
+    "helm": "band",
+    "wpn": "shield",
+    "skin": "#9a6a48"
+   },
+   "atk": "splash",
+   "sk": [
+    [
+     "Toll",
+     "silence",
+     10,
+     130,
+     {
+      "m": 1.1,
+      "r": 135,
+      "sil": 1
+     }
+    ],
+    [
+     "Bell Ward",
+     "shield",
+     15,
+     0,
+     {
+      "m": 1.5,
+      "ally": 1
+     }
+    ],
+    [
+     "Great Toll",
+     "taunt",
+     28,
+     190,
+     {
+      "r": 190,
+      "dur": 1.8
+     }
+    ]
+   ],
+   "lore": "A temple giant who rings his bronze bell once for every oath kept.",
+   "mod": {},
+   "fin": [
+    "Resonance Ring",
+    3,
+    "shock",
+    {
+     "m": 1.4,
+     "r": 110,
+     "slow": 0.3
+    }
+   ],
+   "pass": [
+    "Echoing Hide",
+    "After casting a skill, takes 15% less damage for 2 seconds."
+   ],
+   "bal": {
+    "dmg": 1.15,
+    "hp": 1.12
+   },
+   "ult": {
+    "n": "Bell of Ages",
+    "t": "self",
+    "r": 300,
+    "cd": 95,
+    "col": "#e0a94a",
+    "d": "Drop the great bell over yourself for 3s: you are untargetable inside it, and it tolls three times, each toll damaging, silencing (1s) and slowing enemies within 300",
+    "go": "go(h){h.phaseT=3;h.chanT=3;h.ultA=3;h.ultK='dhoruk';for(let i=0;i<3;i++)uLater(.4+i*1,()=>{if(h.dead)return;aoe(h,h.x,h.y,300,UB(h)*1.1,CC({sil:1,slow:.4,dur:1.2}),false,true);uFx({k:'ushock',x:h.x,y:h.y,r:300,t:.7,T:.7,col:'#e0a94a'});shake(h===G.me?5:0)});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,280).length>=2||(uFoeHeroes(h,h.x,h.y,280).length&&h.hp<h.maxHp*.4)"
+   },
+   "weapon": "Giant bronze temple bell (shield and hammer)",
+   "identity": "Bald monk-giant whose bell silences casters and drags every enemy’s attention onto himself.",
+   "passCode": "onCastPassive: h.echoT=G.T+2; passIn: if(t.echoT>G.T) a*=.85.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/dhoruk.webp",
+    "sprite": "assets/heroes/sprites/dhoruk.webp"
+   }
+  },
+  {
+   "key": "emberhide",
+   "name": "Emberhide",
+   "role": "Tank",
+   "c1": "#ff6a2a",
+   "c2": "#3a1004",
+   "look": {
+    "helm": "horns",
+    "wpn": "hammer",
+    "skin": "#5a2a1a"
+   },
+   "atk": "melee",
+   "sk": [
+    [
+     "Molten Rush",
+     "charge",
+     9,
+     220,
+     {
+      "m": 1.2,
+      "len": 220,
+      "air": 0.4
+     }
+    ],
+    [
+     "Magma Shell",
+     "shield",
+     14,
+     0,
+     {
+      "m": 1.8
+     }
+    ],
+    [
+     "Eruption",
+     "zone",
+     28,
+     220,
+     {
+      "m": 0.8,
+      "r": 160,
+      "dur": 4,
+      "slow": 0.4,
+      "air": 0.8
+     }
+    ]
+   ],
+   "lore": "A salamander chieftain who sleeps in volcanoes to keep warm.",
+   "mod": {},
+   "fin": [
+    "Cinder Slam",
+    4,
+    "shock",
+    {
+     "m": 1.6,
+     "r": 115
+    }
+   ],
+   "pass": [
+    "Molten Core",
+    "Enemies that hit Emberhide with basic attacks are set alight for 2 seconds."
+   ],
+   "bal": {
+    "dmg": 1.2,
+    "hp": 1.2
+   },
+   "ult": {
+    "n": "Volcano Heart",
+    "t": "point",
+    "r": 450,
+    "cd": 95,
+    "col": "#ff6a2a",
+    "d": "Burrow and burst up under a spot as a volcano: knock enemies up for 1s, gain a 30% max-health shield, and leave a lava pool that burns for 4s",
+    "go": "go(h,P){uWarn(P.x,P.y,200,.4,'#ff6a2a');h.phaseT=.45;uLater(.4,()=>{if(h.dead)return;h.x=P.x;h.y=P.y;aoe(h,P.x,P.y,200,UB(h)*2.2,o=>{if(uCanMove(o))uAir(o,1)},false,true);h.sh=(h.sh||0)+h.maxHp*.3;G.fields.push({x:P.x,y:P.y,r:200,t:4,src:h,dps:UB(h)*.45,slow:.3,tick:.3,ult:1,fire:1});uFx({k:'ushock',x:P.x,y:P.y,r:210,t:.9,T:.9,col:'#ff6a2a'});shake(h===G.me?9:0)});return true}",
+    "ai": "h=>uBest(h,420)"
+   },
+   "weapon": "Spiked obsidian flail",
+   "identity": "Lava salamander bruiser who bulldozes in and turns the ground into an erupting trap.",
+   "passCode": "passIn: if(atk&&src.kind!==\"tower\"){src.burnT=2;src.burnSrc=t} (reuses the Pyra burn tick).",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/emberhide.webp",
+    "sprite": "assets/heroes/sprites/emberhide.webp"
+   }
+  },
+  {
+   "key": "mortis",
+   "name": "Mortis",
+   "role": "Tank",
+   "c1": "#9fb6a6",
+   "c2": "#1c2622",
+   "look": {
+    "helm": "visor",
+    "wpn": "shield",
+    "skin": "#b8c0b4"
+   },
+   "atk": "cleave3",
+   "sk": [
+    [
+     "Coffin Slam",
+     "bash",
+     7,
+     100,
+     {
+      "m": 1.5,
+      "stun": 1.1
+     }
+    ],
+    [
+     "Grave Rampart",
+     "wall",
+     16,
+     260,
+     {
+      "dur": 4,
+      "n": 6
+     }
+    ],
+    [
+     "Undying Vigil",
+     "guardian",
+     55,
+     400,
+     {
+      "dur": 2.5
+     }
+    ]
+   ],
+   "lore": "Buried with honours. Got up anyway. The war wasn’t finished.",
+   "mod": {},
+   "fin": [
+    "Burial Blow",
+    4,
+    "smite",
+    {
+     "m": 1.9,
+     "stun": 0.5
+    }
+   ],
+   "pass": [
+    "Deathless",
+    "Once every 90 seconds, a killing blow leaves Mortis at 1 health and shields him for 15% of max health."
+   ],
+   "bal": {
+    "dmg": 1.1,
+    "hp": 1.18
+   },
+   "ult": {
+    "n": "Entomb",
+    "t": "target",
+    "r": 500,
+    "cd": 90,
+    "col": "#9fb6a6",
+    "d": "Seal an enemy hero inside a stone coffin for 1.5s (stunned and unhealable), then it bursts for heavy damage around them",
+    "go": "go(h,P){const o=P.t||uBest(h,500);if(!o)return false;o.stunT=Math.max(o.stunT||0,1.5);o.healBlockT=G.T+1.5;uFx({k:'umark',x:o.x,y:o.y,h:o,t:1.5,T:1.5,col:'#9fb6a6'});uLater(1.5,()=>{if(h.dead)return;aoe(h,o.x,o.y,170,UB(h)*2.4,CC({slow:.4,dur:1.5}),false,true);uFx({k:'ushock',x:o.x,y:o.y,r:180,t:.8,T:.8,col:'#9fb6a6'});shake(h===G.me?7:0)});return true}",
+    "ai": "h=>uBest(h,480)"
+   },
+   "weapon": "Stone sarcophagus lid on chains (shield) and grave-iron mace",
+   "identity": "Undead knight who walls off escapes and refuses to let anyone, himself included, die.",
+   "passCode": "die hook: if(t.key===\"mortis\"&&!(t.dlCd>G.T)){t.hp=1;t.sh+=t.maxHp*.15;t.dlCd=G.T+90;return}",
+   "newMech": [
+    "healBlockT (optional): healU skips heals on units with healBlockT>G.T"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/mortis.webp",
+    "sprite": "assets/heroes/sprites/mortis.webp"
+   }
+  },
+  {
+   "key": "torva",
+   "name": "Torva",
+   "role": "Fighter",
+   "c1": "#e6b35a",
+   "c2": "#4a2a12",
+   "look": {
+    "helm": "crest",
+    "wpn": "sword",
+    "skin": "#b5784e"
+   },
+   "atk": "stack",
+   "sk": [
+    [
+     "Net Cast",
+     "bolt",
+     8,
+     320,
+     {
+      "m": 1.1,
+      "stun": 0.8,
+      "v": 520,
+      "range": 340,
+      "w": 16
+     }
+    ],
+    [
+     "Gladius Rush",
+     "dash",
+     7,
+     200,
+     {
+      "m": 1.3,
+      "reset": 1
+     }
+    ],
+    [
+     "Crowd Pleaser",
+     "arena",
+     32,
+     300,
+     {
+      "r": 165,
+      "dur": 3.5,
+      "m": 1.5
+     }
+    ]
+   ],
+   "lore": "Freed from the pits after 300 wins. She went back for the crowd.",
+   "mod": {
+    "rng": 84
+   },
+   "fin": [
+    "Thumbs Down",
+    4,
+    "exec",
+    {
+     "m": 1.9,
+     "miss": 0.2
+    }
+   ],
+   "pass": [
+    "Showboat",
+    "Each hero takedown gives +6% damage for the rest of the match, up to 5 stacks."
+   ],
+   "bal": {
+    "dmg": 0.95,
+    "hp": 0.97
+   },
+   "ult": {
+    "n": "Champion of the Pit",
+    "t": "target",
+    "r": 450,
+    "cd": 85,
+    "col": "#e6b35a",
+    "d": "Challenge an enemy hero to a 4s duel: you are both trapped in a small ring, you take 30% less damage, and winning the duel resets this cooldown",
+    "go": "go(h,P){const o=P.t||uBest(h,450);if(!o)return false;const x=(h.x+o.x)/2,y=(h.y+o.y)/2;G.arenas.push({x,y,r:150,until:G.T+4,team:h.team,ins:[o,h]});h.drT=4;h.duel=o;h.duelT=G.T+4;aoe(h,x,y,150,UB(h)*1,null,false,true);uFx({k:'ushock',x,y,r:150,t:.6,T:.6,col:'#e6b35a'});return true}",
+    "ai": "h=>{const o=uBest(h,430);return o&&o.hp<h.hp?o:null}"
+   },
+   "weapon": "Weighted gladiator net and short gladius",
+   "identity": "Arena gladiatrix who nets a target, rushes in and locks them inside a cheering ring.",
+   "passCode": "die hook: credited torva gets h.show=min(5,(h.show||0)+1); passOut: a*=1+.06*(src.show||0).",
+   "newMech": [
+    "die hook: if killer.duel===victim && killer.duelT>G.T then killer.ultCd=0"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/torva.webp",
+    "sprite": "assets/heroes/sprites/torva.webp"
+   }
+  },
+  {
+   "key": "ashkar",
+   "name": "Ashkar",
+   "role": "Fighter",
+   "c1": "#f2c14e",
+   "c2": "#3d2a0a",
+   "look": {
+    "helm": "band",
+    "wpn": "sword",
+    "skin": "#a8714f"
+   },
+   "atk": "double",
+   "sk": [
+    [
+     "Sandstep",
+     "blink",
+     8,
+     220,
+     {
+      "d": 220
+     }
+    ],
+    [
+     "Sand Spiral",
+     "nova",
+     9,
+     120,
+     {
+      "m": 1.4,
+      "r": 125,
+      "slow": 0.35,
+      "dur": 1.5
+     }
+    ],
+    [
+     "Sunscourge",
+     "line",
+     22,
+     400,
+     {
+      "m": 3,
+      "len": 400,
+      "w": 28
+     }
+    ]
+   ],
+   "lore": "Last blade of a buried desert empire, still guarding its sun-gate.",
+   "mod": {},
+   "fin": [
+    "Twin Crescent",
+    3,
+    "spin",
+    {
+     "m": 1.5,
+     "r": 110
+    }
+   ],
+   "pass": [
+    "Desert Wind",
+    "Basic attacks on slowed targets deal +12% damage and keep the slow going 0.5s longer."
+   ],
+   "bal": {
+    "dmg": 0.95,
+    "hp": 0.98
+   },
+   "ult": {
+    "n": "Sandstorm Sovereign",
+    "t": "self",
+    "r": 320,
+    "cd": 85,
+    "col": "#f2c14e",
+    "d": "Become a living sandstorm for 5s: enemies within 320 are blinded (basic attacks miss 50%) and slowed 30%, and you deal 20% more damage",
+    "go": "go(h){h.ultA=5;h.ultK='ashkar';h.furyT=Math.max(h.furyT||0,5);h._st=0;uFx({k:'ushock',x:h.x,y:h.y,r:320,t:.7,T:.7,col:'#f2c14e'});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,300).length>0"
+   },
+   "weapon": "Twin golden khopesh sickle-swords",
+   "identity": "Desert duelist who blinks through sand, spins up a slowing storm and cleaves a sun-line.",
+   "passCode": "passOut: if(atk&&t.slowT>0){a*=1.12;t.slowT=Math.max(t.slowT,.5)}",
+   "newMech": [
+    "ultK \"ashkar\" tick: every .5s CC slow .3 on uFoes within 320 and set o.blindT=G.T+.6; tryAttack: 50% miss when attacker.blindT>G.T"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/ashkar.webp",
+    "sprite": "assets/heroes/sprites/ashkar.webp"
+   }
+  },
+  {
+   "key": "ironhoof",
+   "name": "Ironhoof",
+   "role": "Fighter",
+   "c1": "#c98a5a",
+   "c2": "#3a2214",
+   "look": {
+    "helm": "horns",
+    "wpn": "spear",
+    "skin": "#8a5a44"
+   },
+   "atk": "cleave3",
+   "sk": [
+    [
+     "Trample",
+     "charge",
+     8,
+     240,
+     {
+      "m": 1.2,
+      "len": 240,
+      "air": 0.5
+     }
+    ],
+    [
+     "Glaive Sweep",
+     "nova",
+     9,
+     130,
+     {
+      "m": 1.4,
+      "r": 135
+     }
+    ],
+    [
+     "Thunder Gallop",
+     "haste",
+     24,
+     0,
+     {
+      "v": 0.6,
+      "dur": 4,
+      "ally": 1
+     }
+    ]
+   ],
+   "lore": "A centaur war-chief whose hooves were shod with a fallen king’s crown.",
+   "mod": {
+    "rng": 115
+   },
+   "fin": [
+    "Hoofquake",
+    4,
+    "shock",
+    {
+     "m": 1.6,
+     "r": 120,
+     "stun": 0.4
+    }
+   ],
+   "pass": [
+    "Momentum",
+    "The first basic attack after moving 300 units deals +40% damage and slows 30% for 1s."
+   ],
+   "bal": {
+    "dmg": 0.93,
+    "hp": 1.0
+   },
+   "ult": {
+    "n": "Warherd Charge",
+    "t": "line",
+    "r": 800,
+    "cd": 85,
+    "col": "#c98a5a",
+    "d": "Lead a stampede of spectral centaurs down a long line: you dash with them, every enemy in the path is knocked up for 0.8s, and nearby allies move 40% faster for 4s",
+    "go": "go(h,P){const x=h.x,y=h.y;uFx({k:'uline',x,y,dx:P.dx,dy:P.dy,len:800,w:90,t:.6,T:.6,col:'#c98a5a'});line(h,P.dx,P.dy,800,90,UB(h)*2.4,false,o=>{if(uCanMove(o))uAir(o,.8)});dash(h,P.dx,P.dy,560);h.ccImm=Math.max(h.ccImm||0,.6);for(const a of allies(h,500)){a.spdT=4;a.spdV=.4}shake(h===G.me?8:0);return true}",
+    "ai": "h=>uBest(h,700)"
+   },
+   "weapon": "Long bronze war-glaive",
+   "identity": "Centaur chief who tramples through lines and gallops his whole team into the fight.",
+   "passCode": "track distance moved in h.mom; passOut: if(atk&&src.mom>=300){a*=1.4;t.slowT=1;t.slow=.3;src.mom=0}",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/ironhoof.webp",
+    "sprite": "assets/heroes/sprites/ironhoof.webp"
+   }
+  },
+  {
+   "key": "liang",
+   "name": "Liang",
+   "role": "Fighter",
+   "c1": "#7fd88a",
+   "c2": "#163a1c",
+   "look": {
+    "helm": "topknot",
+    "wpn": "fists",
+    "skin": "#e8b48f"
+   },
+   "atk": "double",
+   "sk": [
+    [
+     "Drunken Sway",
+     "roll",
+     8,
+     140,
+     {}
+    ],
+    [
+     "Whirling Staff",
+     "nova",
+     8,
+     110,
+     {
+      "m": 1.3,
+      "r": 115,
+      "stun": 0.5
+     }
+    ],
+    [
+     "Hundred Section Storm",
+     "frenzy",
+     22,
+     0,
+     {
+      "dur": 5
+     }
+    ]
+   ],
+   "lore": "Swears the gourd is only tea. The masters of nine temples disagree.",
+   "mod": {
+    "rng": 92
+   },
+   "fin": [
+    "Dragon Uppercut",
+    4,
+    "knock",
+    {
+     "m": 1.7,
+     "d": 120
+    }
+   ],
+   "pass": [
+    "Tipsy",
+    "20% chance to sway out of an incoming basic attack, taking no damage."
+   ],
+   "bal": {
+    "dmg": 0.9,
+    "hp": 0.95
+   },
+   "ult": {
+    "n": "Eight Immortals",
+    "t": "self",
+    "r": 260,
+    "cd": 80,
+    "col": "#7fd88a",
+    "d": "Take a long swig and go wild for 4s: untargetable for the first 1s, then every 0.5s you whirl the staff around you, hurting and pushing enemies, and you dodge 50% of basic attacks",
+    "go": "go(h){h.phaseT=1;h.ultA=4;h.ultK='liang';h._lt=0;uHeal(h,h.maxHp*.12);uFx({k:'ushock',x:h.x,y:h.y,r:200,t:.6,T:.6,col:'#7fd88a'});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,240).length>0"
+   },
+   "weapon": "Three-section jade staff (sanjiegun) and a wine gourd",
+   "identity": "Drunken-fist monk who sways out of hits and whips a three-section staff into an attack-speed frenzy.",
+   "passCode": "passIn: if(atk&&Math.random()<.2){a=0;UI.flashFor(t,\"Dodge\")}",
+   "newMech": [
+    "ultK \"liang\" tick: every .5s aoe(h,h.x,h.y,260,UB(h)*.55) and push foes 40 units out; passIn dodge chance .5 while ultK is liang"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/liang.webp",
+    "sprite": "assets/heroes/sprites/liang.webp"
+   }
+  },
+  {
+   "key": "sevra",
+   "name": "Sevra",
+   "role": "Fighter",
+   "c1": "#ff5a7a",
+   "c2": "#3a0a1a",
+   "look": {
+    "helm": "crown",
+    "wpn": "sword",
+    "skin": "#e6c8b8"
+   },
+   "atk": "pierce",
+   "sk": [
+    [
+     "Serpent Lash",
+     "pull",
+     10,
+     360,
+     {
+      "m": 1.2
+     }
+    ],
+    [
+     "Coil",
+     "nova",
+     9,
+     120,
+     {
+      "m": 1.3,
+      "r": 125,
+      "slow": 0.45,
+      "dur": 1.8
+     }
+    ],
+    [
+     "Serpent Dance",
+     "phase",
+     26,
+     320,
+     {
+      "m": 1.5,
+      "n": 5
+     }
+    ]
+   ],
+   "lore": "A duchess who forged her whip from her family’s heirloom sword. Twice.",
+   "mod": {
+    "rng": 125
+   },
+   "fin": [
+    "Viper Strike",
+    4,
+    "lance",
+    {
+     "m": 1.7,
+     "len": 250,
+     "w": 18
+    }
+   ],
+   "pass": [
+    "Venomed Edge",
+    "Basic attacks apply venom: 1.5% of the target’s max health per second for 3s (refreshes)."
+   ],
+   "bal": {
+    "dmg": 0.95,
+    "hp": 0.96
+   },
+   "ult": {
+    "n": "Thousand Coils",
+    "t": "self",
+    "r": 300,
+    "cd": 85,
+    "col": "#ff5a7a",
+    "d": "Unfurl the whip-sword into a spinning ring of blades: after 0.5s every enemy within 300 is pulled to you and bound for 1.2s, and venom on them is tripled for 4s",
+    "go": "go(h){uWarn(h.x,h.y,300,.5,'#ff5a7a');uLater(.5,()=>{if(h.dead)return;for(const o of uFoes(h,h.x,h.y,300)){if(uCanMove(o)){const d=dist(h,o)||1;o.x=h.x+(o.x-h.x)/d*50;o.y=h.y+(o.y-h.y)/d*50}o.venT=4;o.venSrc=h;o.venX=3}aoe(h,h.x,h.y,120,UB(h)*2.2,CC({stun:1.2}),false,true);uFx({k:'ushock',x:h.x,y:h.y,r:300,t:.8,T:.8,col:'#ff5a7a'});shake(h===G.me?7:0)});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,280).length>0"
+   },
+   "weapon": "Segmented whip-sword (chain blade)",
+   "identity": "Noble duelist whose whip-sword lashes from long reach and dances through five enemies.",
+   "passCode": "passOut: if(atk){t.venT=3;t.venSrc=src} + HOOK.update tick dealing t.maxHp*.015*(t.venX||1)*dt (cap 60/s vs monsters).",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/sevra.webp",
+    "sprite": "assets/heroes/sprites/sevra.webp"
+   }
+  },
+  {
+   "key": "kagero",
+   "name": "Kagero",
+   "role": "Assassin",
+   "c1": "#7a8cff",
+   "c2": "#14183a",
+   "look": {
+    "helm": "hood",
+    "wpn": "daggers",
+    "skin": "#d9a37c"
+   },
+   "atk": "double",
+   "sk": [
+    [
+     "Chain Snare",
+     "pull",
+     10,
+     380,
+     {
+      "m": 1.2
+     }
+    ],
+    [
+     "Smoke Bomb",
+     "stealth",
+     14,
+     0,
+     {
+      "dur": 2.5
+     }
+    ],
+    [
+     "Shadow Harvest",
+     "execute",
+     22,
+     130,
+     {
+      "m": 2.2,
+      "miss": 0.3
+     }
+    ]
+   ],
+   "lore": "The clan erased his name. He returned the favour, one member at a time.",
+   "mod": {},
+   "fin": [
+    "Sickle Arc",
+    4,
+    "crit",
+    {
+     "m": 2.4
+    }
+   ],
+   "pass": [
+    "Shinobi",
+    "Leaving stealth grants +40% move speed for 1.5 seconds."
+   ],
+   "bal": {
+    "dmg": 1.08,
+    "hp": 1.04
+   },
+   "ult": {
+    "n": "Shadow Clan",
+    "t": "target",
+    "r": 650,
+    "cd": 80,
+    "col": "#7a8cff",
+    "d": "Split into four shadows that strike an enemy hero from every side (4 hits), then reappear behind them. Heroes left under 15% health are executed",
+    "go": "go(h,P){const o=P.t||uBest(h,650);if(!o)return false;h.phaseT=.9;for(let i=0;i<4;i++)uLater(.1+i*.18,()=>{if(h.dead||o.dead)return;const a=i/4*6.283;uFx({k:'ghost',x:o.x+Math.cos(a)*40,y:o.y+Math.sin(a)*40,h,t:.4,T:.4});hurt(h,o,UB(h)*.7);uFx({k:'bigslash',x:o.x,y:o.y,r:44,a,t:.25,T:.25,col:'#7a8cff'})});uLater(.85,()=>{if(h.dead)return;const d=dist(h,o)||1;h.x=uClampX(o.x+(o.x-h.x)/d*36);h.y=uClampY(o.y+(o.y-h.y)/d*36);face(h,o);uExec(h,o,.15)});return true}",
+    "ai": "h=>{const o=uBest(h,620);return o&&o.hp<o.maxHp*.6?o:null}"
+   },
+   "weapon": "Kusarigama (sickle on a weighted chain)",
+   "identity": "Masked shinobi who reels victims in with a chain-sickle, vanishes in smoke and reaps the wounded.",
+   "passCode": "when stealthT goes from >0 to 0: h.shinT=G.T+1.5; spdOf +.4 while shinT>G.T.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/kagero.webp",
+    "sprite": "assets/heroes/sprites/kagero.webp"
+   }
+  },
+  {
+   "key": "kitsu",
+   "name": "Kitsu",
+   "role": "Assassin",
+   "c1": "#ff9a3a",
+   "c2": "#4a1a06",
+   "look": {
+    "helm": "feather",
+    "wpn": "claw",
+    "skin": "#f1c9a5"
+   },
+   "atk": "stack",
+   "sk": [
+    [
+     "Foxfire",
+     "fan",
+     7,
+     260,
+     {
+      "m": 0.8,
+      "n": 3,
+      "range": 300
+     }
+    ],
+    [
+     "Fox Feint",
+     "clone",
+     16,
+     0,
+     {
+      "dur": 5
+     }
+    ],
+    [
+     "Ninetail Rush",
+     "phase",
+     24,
+     320,
+     {
+      "m": 1.7,
+      "n": 4
+     }
+    ]
+   ],
+   "lore": "A nine-tailed fox spirit who trades in favours and collects in tails.",
+   "mod": {},
+   "fin": [
+    "Spirit Flame",
+    3,
+    "shock",
+    {
+     "m": 1.4,
+     "r": 80
+    }
+   ],
+   "pass": [
+    "Nine Lives",
+    "Every hero takedown grows a spirit tail (max 9): +2% damage per tail. Dying drops 3 tails."
+   ],
+   "bal": {
+    "dmg": 1.1,
+    "hp": 1.05
+   },
+   "ult": {
+    "n": "Spirit Bloom",
+    "t": "self",
+    "r": 400,
+    "cd": 85,
+    "col": "#ff9a3a",
+    "d": "Release nine foxfire wisps that orbit you for 5s and dart one by one at the nearest enemy hero (each hits hard), while you move 30% faster",
+    "go": "go(h){h.spdT=5;h.spdV=.3;for(let i=0;i<9;i++)uLater(.3+i*.5,()=>{if(h.dead)return;const o=uBest(h,400)||nearestEnemy(h,400,x=>x.kind!=='tower');if(o)homing(h,o,UB(h)*.65,{v:700,r:7,col:'#ff9a3a',atk:false,life:2})});uFx({k:'ushock',x:h.x,y:h.y,r:180,t:.6,T:.6,col:'#ff9a3a'});return true}",
+    "ai": "h=>uBest(h,380)"
+   },
+   "weapon": "Twin steel war-fans (tessen) edged with foxfire",
+   "identity": "Trickster fox spirit who throws foxfire, leaves a decoy, and flickers through four foes.",
+   "passCode": "die hook: credited kitsu tails=min(9,+1); own death tails=max(0,tails-3); passOut a*=1+.02*(src.tails||0).",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/kitsu.webp",
+    "sprite": "assets/heroes/sprites/kitsu.webp"
+   }
+  },
+  {
+   "key": "ixa",
+   "name": "Ixa",
+   "role": "Assassin",
+   "c1": "#a3ff5a",
+   "c2": "#1a2a0a",
+   "look": {
+    "helm": "hood",
+    "wpn": "claw",
+    "skin": "#6a5a7a"
+   },
+   "atk": "melee",
+   "sk": [
+    [
+     "Web Line",
+     "bolt",
+     8,
+     340,
+     {
+      "m": 1.1,
+      "stun": 0.8,
+      "v": 600,
+      "range": 360,
+      "w": 14
+     }
+    ],
+    [
+     "Silk Snare",
+     "trap",
+     8,
+     260,
+     {
+      "m": 1.4,
+      "stun": 1.1
+     }
+    ],
+    [
+     "Venom Pounce",
+     "leap",
+     22,
+     300,
+     {
+      "m": 2.6,
+      "r": 100,
+      "air": 0.5
+     }
+    ]
+   ],
+   "lore": "The jungle’s queen weaves her webs across every lane she owns.",
+   "mod": {},
+   "fin": [
+    "Necrotic Bite",
+    4,
+    "drain",
+    {
+     "m": 1.9,
+     "heal": 0.5
+    }
+   ],
+   "pass": [
+    "Brood Mother",
+    "+20% damage to stunned or rooted targets."
+   ],
+   "bal": {
+    "dmg": 1.08,
+    "hp": 1.04
+   },
+   "ult": {
+    "n": "Cocoon",
+    "t": "target",
+    "r": 350,
+    "cd": 85,
+    "col": "#a3ff5a",
+    "d": "Leap onto an enemy hero and wrap them in silk: they are stunned for 1.6s while you bite three times, healing for half the damage",
+    "go": "go(h,P){const o=P.t||uBest(h,350);if(!o)return false;uFx({k:'ghost',x:h.x,y:h.y,h,t:.35,T:.35});h.x=uClampX(o.x-h.fx*30);h.y=uClampY(o.y-h.fy*30);face(h,o);o.stunT=Math.max(o.stunT||0,1.6);uFx({k:'umark',x:o.x,y:o.y,h:o,t:1.6,T:1.6,col:'#a3ff5a'});for(let i=0;i<3;i++)uLater(.3+i*.5,()=>{if(h.dead||o.dead)return;const hp0=o.hp;hurt(h,o,UB(h)*.95);uHeal(h,Math.max(0,hp0-o.hp)*.5)});return true}",
+    "ai": "h=>uBest(h,330)"
+   },
+   "weapon": "Twin venom katars (punch-daggers) and spider legs",
+   "identity": "Spider assassin who webs a target, lays hidden snares and pounces for the kill.",
+   "passCode": "passOut: if(t.stunT>0) a*=1.2.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/ixa.webp",
+    "sprite": "assets/heroes/sprites/ixa.webp"
+   }
+  },
+  {
+   "key": "corvin",
+   "name": "Corvin",
+   "role": "Assassin",
+   "c1": "#8a7aa8",
+   "c2": "#1a1424",
+   "look": {
+    "helm": "mask",
+    "wpn": "daggers",
+    "skin": "#d8c8c0"
+   },
+   "atk": "double",
+   "sk": [
+    [
+     "Raven Shift",
+     "blink",
+     7,
+     240,
+     {
+      "d": 240
+     }
+    ],
+    [
+     "Murder of Crows",
+     "fan",
+     8,
+     280,
+     {
+      "m": 0.75,
+      "n": 6,
+      "range": 300
+     }
+    ],
+    [
+     "Final Feather",
+     "execute",
+     24,
+     130,
+     {
+      "m": 2.3,
+      "miss": 0.35
+     }
+    ]
+   ],
+   "lore": "Wherever the ravens gather, someone is about to have a very bad day.",
+   "mod": {},
+   "fin": [
+    "Gutting Talon",
+    4,
+    "exec",
+    {
+     "m": 1.8,
+     "miss": 0.15
+    }
+   ],
+   "pass": [
+    "Carrion Sight",
+    "Enemy heroes below 30% health are revealed to Corvin, and he moves 15% faster toward them."
+   ],
+   "bal": {
+    "dmg": 1.07,
+    "hp": 1.04
+   },
+   "ult": {
+    "n": "Unkindness",
+    "t": "self",
+    "r": 1200,
+    "cd": 90,
+    "col": "#8a7aa8",
+    "d": "Become a flock of ravens for 3s: untargetable, 60% faster, and every enemy hero you fly through is shredded and blinded (attacks miss 50%) for 2s",
+    "go": "go(h){h.phaseT=3;h.ultA=3;h.ultK='corvin';h.spdT=3;h.spdV=.6;h._ch=new Set();uFx({k:'ushock',x:h.x,y:h.y,r:160,t:.5,T:.5,col:'#8a7aa8'});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,500).some(o=>o.hp<o.maxHp*.5)||h.hp<h.maxHp*.25"
+   },
+   "weapon": "Hidden wrist blades and a flock of ravens",
+   "identity": "Raven-masked hunter who shifts into a burst of feathers and finishes anyone who is low.",
+   "passCode": "vision: treat enemy heroes with hp<30% as visible to corvin; spdOf +.15 when one is within 600.",
+   "newMech": [
+    "ultK \"corvin\" tick: foes within 60 not in h._ch get hurt(UB*1.6) and blindT=G.T+2 (blind = 50% basic-attack miss, shared with Ashkar)"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/corvin.webp",
+    "sprite": "assets/heroes/sprites/corvin.webp"
+   }
+  },
+  {
+   "key": "morwen",
+   "name": "Morwen",
+   "role": "Mage",
+   "c1": "#7affc9",
+   "c2": "#0e2a22",
+   "look": {
+    "helm": "hood",
+    "wpn": "staff",
+    "skin": "#cfd8d0"
+   },
+   "atk": "bounce",
+   "sk": [
+    [
+     "Soul Bolt",
+     "bolt",
+     5,
+     320,
+     {
+      "m": 1.5,
+      "boom": 60,
+      "v": 460,
+      "range": 340
+     }
+    ],
+    [
+     "Raise Dead",
+     "summon",
+     18,
+     0,
+     {
+      "pet": "skeleton",
+      "dur": 12,
+      "m": 0.5,
+      "hp": 380
+     }
+    ],
+    [
+     "Grave Tide",
+     "zone",
+     26,
+     280,
+     {
+      "m": 0.9,
+      "r": 170,
+      "dur": 5,
+      "slow": 0.4
+     }
+    ]
+   ],
+   "lore": "She reads her grimoire aloud. The graveyard always answers.",
+   "mod": {},
+   "fin": [
+    "Wither",
+    4,
+    "drain",
+    {
+     "m": 1.6,
+     "heal": 0.4
+    }
+   ],
+   "pass": [
+    "Soul Harvest",
+    "Each enemy that dies near her stores a soul (max 10); each soul adds 2% skill damage."
+   ],
+   "bal": {
+    "dmg": 0.9,
+    "hp": 0.94
+   },
+   "ult": {
+    "n": "Army of the Dead",
+    "t": "point",
+    "r": 600,
+    "cd": 100,
+    "col": "#7affc9",
+    "d": "Tear open the earth: hands root enemies in an area for 1.2s, and four skeleton warriors climb out to fight for 10s (one extra per 3 stored souls)",
+    "go": "go(h,P){uWarn(P.x,P.y,240,.4,'#7affc9');uLater(.4,()=>{if(h.dead)return;aoe(h,P.x,P.y,240,UB(h)*1.8,CC({stun:1.2}),false,true);uFx({k:'uroots',x:P.x,y:P.y,r:240,t:1.4,T:1.4,col:'#7affc9'});const n=4+Math.floor((h.souls||0)/3);for(let i=0;i<n;i++){petSpawn(h,'skeleton',{hp:340,m:.45,dur:10});const p=G.units[G.units.length-1];const a=i/n*6.283;p.x=uClampX(P.x+Math.cos(a)*70);p.y=uClampY(P.y+Math.sin(a)*70)}});return true}",
+    "ai": "h=>uBest(h,560)"
+   },
+   "weapon": "Bone-bound grimoire and skull-topped wand",
+   "identity": "Necromancer who bounces soul bolts, raises a skeleton bodyguard and floods the area with grasping dead.",
+   "passCode": "die hook: if a morwen is within 500 of the dying enemy: souls=min(10,+1); passOut: if(!atk) a*=1+.02*(src.souls||0).",
+   "newMech": [
+    "summon pet \"skeleton\": draw a skeleton warrior (melee rng 30, spd 70); petSpawn handles stats"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/morwen.webp",
+    "sprite": "assets/heroes/sprites/morwen.webp"
+   }
+  },
+  {
+   "key": "selune",
+   "name": "Selune",
+   "role": "Mage",
+   "c1": "#bfc8ff",
+   "c2": "#1a1e4a",
+   "look": {
+    "helm": "crown",
+    "wpn": "staff",
+    "skin": "#e6eef5"
+   },
+   "atk": "chain",
+   "sk": [
+    [
+     "Moonbeam",
+     "bolt",
+     6,
+     400,
+     {
+      "m": 1.4,
+      "pierce": 1,
+      "v": 720,
+      "range": 420,
+      "w": 14
+     }
+    ],
+    [
+     "Lunar Ring",
+     "nova",
+     10,
+     140,
+     {
+      "m": 0.9,
+      "r": 145,
+      "slow": 0.5,
+      "dur": 2
+     }
+    ],
+    [
+     "Moonfall",
+     "meteor",
+     28,
+     340,
+     {
+      "m": 3.8,
+      "r": 140
+     }
+    ]
+   ],
+   "lore": "Priestess of the pale moon. She only fights at night. It is always night where she is.",
+   "mod": {},
+   "fin": [
+    "Crescent",
+    4,
+    "chain",
+    {
+     "m": 1.4,
+     "n": 4
+    }
+   ],
+   "pass": [
+    "Night Tide",
+    "Skills deal +10% damage, +20% while she is hidden in a bush."
+   ],
+   "bal": {
+    "dmg": 0.88,
+    "hp": 0.93
+   },
+   "ult": {
+    "n": "Eclipse Tide",
+    "t": "line",
+    "r": 1400,
+    "cd": 90,
+    "col": "#bfc8ff",
+    "d": "Channel for 0.7s, then sweep a colossal moonbeam across the map: huge damage, a 1.5s 60% slow, and everyone hit is revealed for 4s",
+    "go": "go(h,P){h.chanT=.7;h.windDir=[P.dx,P.dy];uFx({k:'uline',x:h.x,y:h.y,dx:P.dx,dy:P.dy,len:1400,w:80,t:.7,T:.7,col:'#bfc8ff'});uLater(.7,()=>{if(h.dead)return;line(h,P.dx,P.dy,1400,80,UB(h)*2.7,false,o=>{CC({slow:.6,dur:1.5})(o);o.revT=G.T+4});uFx({k:'ucut',x:h.x,y:h.y,dx:P.dx,dy:P.dy,len:1400,t:.9,T:.9,col:'#bfc8ff'});shake(h===G.me?7:0)});return true}",
+    "ai": "h=>uBest(h,1200)"
+   },
+   "weapon": "Crescent-moon sceptre",
+   "identity": "Moon priestess with long piercing moonbeams, a slowing lunar ring and a giant falling moon.",
+   "passCode": "passOut: if(!atk) a*=src.hidden?1.2:1.1.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/selune.webp",
+    "sprite": "assets/heroes/sprites/selune.webp"
+   }
+  },
+  {
+   "key": "tempra",
+   "name": "Tempra",
+   "role": "Mage",
+   "c1": "#ffd98a",
+   "c2": "#3a2a0a",
+   "look": {
+    "helm": "veil",
+    "wpn": "orb",
+    "skin": "#e8c8a8"
+   },
+   "atk": "frost",
+   "sk": [
+    [
+     "Sand of Ages",
+     "bolt",
+     6,
+     320,
+     {
+      "m": 1.4,
+      "slow": 0.5,
+      "dur": 2,
+      "v": 520,
+      "range": 340
+     }
+    ],
+    [
+     "Rewind",
+     "rewind",
+     18,
+     0,
+     {
+      "back": 3
+     }
+    ],
+    [
+     "Time Stop",
+     "silence",
+     28,
+     190,
+     {
+      "m": 2,
+      "r": 190,
+      "sil": 1.5,
+      "stun": 1.2
+     }
+    ]
+   ],
+   "lore": "She has seen this fight 400 times. She wins in most of them.",
+   "mod": {},
+   "fin": [
+    "Hourstrike",
+    4,
+    "frost",
+    {
+     "m": 1.6,
+     "r": 90,
+     "slow": 0.5
+    }
+   ],
+   "pass": [
+    "Borrowed Time",
+    "Each skill hit on an enemy hero takes 0.5s off Rewind’s cooldown."
+   ],
+   "bal": {
+    "dmg": 0.9,
+    "hp": 0.94
+   },
+   "ult": {
+    "n": "Chrono Break",
+    "t": "self",
+    "r": 0,
+    "cd": 110,
+    "col": "#ffd98a",
+    "d": "Reset time for your team: you and allies within 600 return to where they were 4s ago with the health they had then (if higher), and all their skill cooldowns drop by 4s",
+    "go": "go(h){for(const a of[h,...allies(h,600).filter(a=>a!==h)]){const r=a._hist&&a._hist[0];if(r){a.x=r.x;a.y=r.y;if(r.hp>a.hp)a.hp=Math.min(a.maxHp,r.hp)}if(a.cds)for(let j=0;j<a.cds.length;j++)a.cds[j]=Math.max(0,a.cds[j]-4);uFx({k:'urise',x:a.x,y:a.y,h:a,t:1,T:1,col:'#ffd98a'})}return true}",
+    "ai": "h=>allies(h,600).some(a=>a.hp<a.maxHp*.3&&a._hist&&a._hist[0]&&a._hist[0].hp>a.hp*1.5)"
+   },
+   "weapon": "Giant floating golden hourglass",
+   "identity": "Chronomancer who slows with sand, rewinds her own mistakes and freezes a whole team in time.",
+   "passCode": "passOut: if(!atk&&t.kind===\"hero\"&&src.key===\"tempra\") src.cds[1]=Math.max(0,src.cds[1]-.5).",
+   "newMech": [
+    "NEW skill type \"rewind\" + history buffer: every 0.25s push {x,y,hp} into h._hist for ALL heroes (keep the last 4s, _hist[0] = oldest); the rewind skill teleports Tempra to the entry p.back seconds ago and restores hp to max(now, then); add \"rewind\" to SELF; SKD.rewind=p=>\"Return to where you were \"+p.back+\"s ago and regain the health you lost\""
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/tempra.webp",
+    "sprite": "assets/heroes/sprites/tempra.webp"
+   }
+  },
+  {
+   "key": "sumi",
+   "name": "Sumi",
+   "role": "Mage",
+   "c1": "#e0e0e0",
+   "c2": "#1a1a1a",
+   "look": {
+    "helm": "topknot",
+    "wpn": "staff",
+    "skin": "#f1c9a5"
+   },
+   "atk": "rpierce",
+   "sk": [
+    [
+     "Ink Stroke",
+     "line",
+     6,
+     320,
+     {
+      "m": 1.5,
+      "len": 320,
+      "w": 22
+     }
+    ],
+    [
+     "Ink Pool",
+     "zone",
+     12,
+     260,
+     {
+      "m": 0.6,
+      "r": 130,
+      "dur": 4,
+      "slow": 0.35
+     }
+    ],
+    [
+     "Ink Dragon",
+     "channel",
+     26,
+     420,
+     {
+      "m": 0.75,
+      "dur": 2
+     }
+    ]
+   ],
+   "lore": "Whatever she paints comes alive. She paints a lot of dragons.",
+   "mod": {},
+   "fin": [
+    "Splatter",
+    4,
+    "heavy",
+    {
+     "m": 1.8,
+     "r": 90
+    }
+   ],
+   "pass": [
+    "Wet Ink",
+    "Skill hits mark enemies for 3s; her next basic attack on a marked target deals +30% and removes the mark."
+   ],
+   "bal": {
+    "dmg": 0.9,
+    "hp": 0.94
+   },
+   "ult": {
+    "n": "Living Masterpiece",
+    "t": "line",
+    "r": 900,
+    "cd": 95,
+    "col": "#e0e0e0",
+    "d": "Paint a great ink dragon that surges down a line, knocking enemies up for 0.7s, then coils into an ink lake that slows 40% and silences anyone inside every second for 3s",
+    "go": "go(h,P){const x=h.x,y=h.y;uFx({k:'udragon',x,y,dx:P.dx,dy:P.dy,len:900,t:.9,T:.9,col:'#e0e0e0'});line(h,P.dx,P.dy,900,70,UB(h)*2.4,false,o=>{if(uCanMove(o))uAir(o,.7)});const ex=uClampX(x+P.dx*900),ey=uClampY(y+P.dy*900);G.fields.push({x:ex,y:ey,r:200,t:3,src:h,dps:UB(h)*.4,slow:.4,tick:.3,ult:1});for(let i=0;i<3;i++)uLater(i+.5,()=>{if(!h.dead)aoe(h,ex,ey,200,1,CC({sil:1}),false,true)});return true}",
+    "ai": "h=>uBest(h,820)"
+   },
+   "weapon": "Giant calligraphy brush",
+   "identity": "Ink-painter mage whose brush strokes cut lines, pool into slowing ink and unleash a painted dragon barrage.",
+   "passCode": "passOut: if(!atk) t.inkT=G.T+3; else if(t.inkT>G.T){a*=1.3;t.inkT=0}.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/sumi.webp",
+    "sprite": "assets/heroes/sprites/sumi.webp"
+   }
+  },
+  {
+   "key": "rani",
+   "name": "Rani",
+   "role": "Marksman",
+   "c1": "#ffcf3a",
+   "c2": "#4a3204",
+   "look": {
+    "helm": "band",
+    "wpn": "orb",
+    "skin": "#a8714f"
+   },
+   "atk": "bounce",
+   "sk": [
+    [
+     "Ricochet",
+     "fan",
+     7,
+     280,
+     {
+      "m": 0.85,
+      "n": 3,
+      "range": 310
+     }
+    ],
+    [
+     "Dancer’s Step",
+     "roll",
+     8,
+     140,
+     {}
+    ],
+    [
+     "Twin Moons",
+     "windup",
+     22,
+     900,
+     {
+      "m": 3.4,
+      "range": 900
+     }
+    ]
+   ],
+   "lore": "A temple dancer whose chakrams never land in the same place twice.",
+   "mod": {
+    "rng": 205
+   },
+   "fin": [
+    "Blade Dance",
+    3,
+    "volley",
+    {
+     "m": 1.1,
+     "n": 2
+    }
+   ],
+   "pass": [
+    "Rhythm",
+    "Every 3rd hit in a row on the same target bounces to 2 extra enemies."
+   ],
+   "bal": {
+    "dmg": 1.1,
+    "hp": 1.06
+   },
+   "ult": {
+    "n": "Whirling Halo",
+    "t": "self",
+    "r": 360,
+    "cd": 80,
+    "col": "#ffcf3a",
+    "d": "Set six chakrams orbiting you for 5s: they slice every enemy within 360 every 0.4s, and you attack and move 25% faster",
+    "go": "go(h){h.ultA=5;h.ultK='rani';h.rageT=5;h.rageV=.25;h.spdT=5;h.spdV=.25;h._rt=0;uFx({k:'ushock',x:h.x,y:h.y,r:360,t:.6,T:.6,col:'#ffcf3a'});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,340).length>0"
+   },
+   "weapon": "Twin golden chakrams",
+   "identity": "Chakram dancer whose rings bounce between enemies, plus a charged double-chakram that crosses the map.",
+   "passCode": "count consecutive hits on the same target; on the 3rd, homing to 2 nearest foes within 220 for 60% damage.",
+   "newMech": [
+    "ultK \"rani\" tick: every .4s aoe(h,h.x,h.y,360,UB(h)*.35)"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/rani.webp",
+    "sprite": "assets/heroes/sprites/rani.webp"
+   }
+  },
+  {
+   "key": "atalan",
+   "name": "Atalan",
+   "role": "Marksman",
+   "c1": "#7ae0ff",
+   "c2": "#0e2e3a",
+   "look": {
+    "helm": "feather",
+    "wpn": "spear",
+    "skin": "#c98e6a"
+   },
+   "atk": "pierce",
+   "sk": [
+    [
+     "Javelin Volley",
+     "fan",
+     7,
+     300,
+     {
+      "m": 0.9,
+      "n": 4,
+      "range": 330
+     }
+    ],
+    [
+     "Hunt Sprint",
+     "haste",
+     12,
+     0,
+     {
+      "v": 0.5,
+      "dur": 3
+     }
+    ],
+    [
+     "Skypiercer",
+     "bolt",
+     24,
+     700,
+     {
+      "m": 3.5,
+      "pierce": 1,
+      "stun": 0.6,
+      "v": 1000,
+      "range": 800,
+      "w": 14
+     }
+    ]
+   ],
+   "lore": "The amazons’ champion. Her javelins have outrun horses.",
+   "mod": {
+    "rng": 210
+   },
+   "fin": [
+    "Impale",
+    4,
+    "rail",
+    {
+     "m": 2.2,
+     "range": 480
+    }
+   ],
+   "pass": [
+    "Huntress",
+    "Basic attacks deal +2% damage per 100 range to the target (up to +8%) and reveal it for 2s."
+   ],
+   "bal": {
+    "dmg": 1.1,
+    "hp": 1.06
+   },
+   "ult": {
+    "n": "Spear of the Sky",
+    "t": "target",
+    "r": 1100,
+    "cd": 90,
+    "col": "#7ae0ff",
+    "d": "Mark an enemy hero; after 1s a giant javelin falls on them: heavy damage that grows with missing health, a 1s stun, and a shockwave that slows nearby enemies",
+    "go": "go(h,P){const o=P.t||uBest(h,1100);if(!o)return false;uFx({k:'umark',x:o.x,y:o.y,h:o,t:1,T:1,col:'#7ae0ff'});uLater(1,()=>{if(h.dead||o.dead)return;hurt(h,o,UB(h)*2.6+(o.maxHp-o.hp)*.15);o.stunT=Math.max(o.stunT||0,1);aoe(h,o.x,o.y,160,UB(h)*.8,CC({slow:.4,dur:1.5}),false,true);uFx({k:'umeteor',x:o.x,y:o.y,t:.4,T:.4,col:'#7ae0ff'});uFx({k:'ushock',x:o.x,y:o.y,r:170,t:.7,T:.7,col:'#7ae0ff'});shake(h===G.me?6:0)});return true}",
+    "ai": "h=>uBest(h,1050)"
+   },
+   "weapon": "Quiver of barbed bronze javelins",
+   "identity": "Amazon huntress who pierces lines of enemies and pins a fleeing target with a stunning sky-javelin.",
+   "passCode": "passOut: if(atk){a*=1+Math.min(.08,dist(src,t)/100*.02);t.revT=G.T+2}",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/atalan.webp",
+    "sprite": "assets/heroes/sprites/atalan.webp"
+   }
+  },
+  {
+   "key": "pip",
+   "name": "Pip",
+   "role": "Marksman",
+   "c1": "#a8d86a",
+   "c2": "#2a3a10",
+   "look": {
+    "helm": "cap",
+    "wpn": "bow",
+    "skin": "#f1c9a5"
+   },
+   "atk": "splash",
+   "sk": [
+    [
+     "Big Rock",
+     "bolt",
+     7,
+     320,
+     {
+      "m": 1.6,
+      "stun": 0.9,
+      "v": 520,
+      "range": 340
+     }
+    ],
+    [
+     "Tumble",
+     "roll",
+     8,
+     140,
+     {}
+    ],
+    [
+     "Pebble Storm",
+     "channel",
+     24,
+     420,
+     {
+      "m": 0.65,
+      "dur": 2
+     }
+    ]
+   ],
+   "lore": "Three feet tall, undefeated, and terribly smug about both.",
+   "mod": {
+    "rng": 200
+   },
+   "fin": [
+    "Lucky Stone",
+    3,
+    "heavy",
+    {
+     "m": 1.7,
+     "r": 80
+    }
+   ],
+   "pass": [
+    "Small Target",
+    "15% chance to dodge enemy skill projectiles; +10% move speed in bushes."
+   ],
+   "bal": {
+    "dmg": 1.15,
+    "hp": 1.08
+   },
+   "ult": {
+    "n": "Boulder Toss",
+    "t": "point",
+    "r": 800,
+    "cd": 90,
+    "col": "#a8d86a",
+    "d": "Somehow sling an enormous boulder: after 0.9s it crashes onto an area (big damage, 1.2s stun), then rolls onward knocking up anyone it hits",
+    "go": "go(h,P){uWarn(P.x,P.y,190,.9,'#a8d86a');uFx({k:'umeteor',x:P.x,y:P.y,t:.9,T:.9,col:'#a8d86a'});uLater(.9,()=>{if(h.dead)return;aoe(h,P.x,P.y,190,UB(h)*2.4,CC({stun:1.2}),false,true);uFx({k:'ushock',x:P.x,y:P.y,r:200,t:.8,T:.8,col:'#a8d86a'});const ox=h.x,oy=h.y;h.x=P.x;h.y=P.y;line(h,P.dx,P.dy,450,60,UB(h)*1,false,o=>{if(uCanMove(o))uAir(o,.6)});h.x=ox;h.y=oy;shake(h===G.me?8:0)});return true}",
+    "ai": "h=>uBest(h,760)"
+   },
+   "weapon": "Leather sling and a pouch of enchanted stones",
+   "identity": "Halfling slinger who stuns with a big rock and buries teams under a pebble barrage.",
+   "passCode": "projectile hit: if(t.key===\"pip\"&&!p.atk&&Math.random()<.15) skip; spdOf +.1 if hidden.",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/pip.webp",
+    "sprite": "assets/heroes/sprites/pip.webp"
+   }
+  },
+  {
+   "key": "yara",
+   "name": "Yara",
+   "role": "Marksman",
+   "c1": "#5affb0",
+   "c2": "#0a3a22",
+   "look": {
+    "helm": "mask",
+    "wpn": "gun",
+    "skin": "#7a4a32"
+   },
+   "atk": "stack",
+   "sk": [
+    [
+     "Sleep Dart",
+     "bolt",
+     9,
+     380,
+     {
+      "m": 1,
+      "stun": 1.4,
+      "v": 700,
+      "range": 400,
+      "w": 10
+     }
+    ],
+    [
+     "Camouflage",
+     "stealth",
+     14,
+     0,
+     {
+      "dur": 3
+     }
+    ],
+    [
+     "Venom Rain",
+     "zone",
+     24,
+     320,
+     {
+      "m": 0.8,
+      "r": 160,
+      "dur": 4,
+      "slow": 0.3
+     }
+    ]
+   ],
+   "lore": "You won’t hear the dart. You’ll just feel very, very sleepy.",
+   "mod": {
+    "rng": 220
+   },
+   "fin": [
+    "Toxic Barb",
+    4,
+    "rail",
+    {
+     "m": 2.1,
+     "range": 500
+    }
+   ],
+   "pass": [
+    "Neurotoxin",
+    "Each basic attack slows the target 4% more (up to 20%) for 1s."
+   ],
+   "bal": {
+    "dmg": 1.12,
+    "hp": 1.07
+   },
+   "ult": {
+    "n": "Jungle’s Embrace",
+    "t": "point",
+    "r": 700,
+    "cd": 90,
+    "col": "#5affb0",
+    "d": "Fill an area with a choking spore cloud for 4s: enemies inside are slowed 40% and poisoned, then fall asleep (1.5s stun) when the cloud bursts",
+    "go": "go(h,P){G.fields.push({x:P.x,y:P.y,r:240,t:4,src:h,dps:UB(h)*.5,slow:.4,tick:.4,ult:1});uWarn(P.x,P.y,240,4,'#5affb0');uLater(4,()=>{if(h.dead)return;aoe(h,P.x,P.y,240,UB(h)*1.4,CC({stun:1.5}),false,true);uFx({k:'ushock',x:P.x,y:P.y,r:250,t:.8,T:.8,col:'#5affb0'})});return true}",
+    "ai": "h=>uBest(h,660)"
+   },
+   "weapon": "Long carved blowgun with poison darts",
+   "identity": "Jungle huntress who puts targets to sleep, vanishes into the leaves and rains venom.",
+   "passCode": "passOut: if(atk){t.ntx=Math.min(5,(t.ntxT>G.T?t.ntx:0)+1);t.ntxT=G.T+1;t.slowT=Math.max(t.slowT,1);t.slow=Math.max(t.slow||0,.04*t.ntx)}",
+   "newMech": [
+    "optional: stealthT for Yara while inside her own spore field"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/yara.webp",
+    "sprite": "assets/heroes/sprites/yara.webp"
+   }
+  },
+  {
+   "key": "oru",
+   "name": "Oru",
+   "role": "Support",
+   "c1": "#ff8a4a",
+   "c2": "#3a1a0a",
+   "look": {
+    "helm": "horns",
+    "wpn": "lute",
+    "skin": "#7a4a32"
+   },
+   "atk": "heal",
+   "sk": [
+    [
+     "Healing Rhythm",
+     "heal",
+     10,
+     0,
+     {
+      "m": 2.3
+     }
+    ],
+    [
+     "Earth Pulse",
+     "nova",
+     12,
+     140,
+     {
+      "m": 1.1,
+      "r": 145,
+      "stun": 0.9
+     }
+    ],
+    [
+     "War Chant",
+     "haste",
+     26,
+     0,
+     {
+      "v": 0.35,
+      "dur": 5,
+      "ally": 1,
+      "as": 0.3
+     }
+    ]
+   ],
+   "lore": "His drum is the heartbeat of the war-band. When it stops, so do they.",
+   "mod": {},
+   "fin": [
+    "Drumroll",
+    4,
+    "mend",
+    {
+     "m": 1.2,
+     "heal": 2
+    }
+   ],
+   "pass": [
+    "Heartbeat",
+    "Nearby allied heroes regenerate 0.5% health per second, doubled below 30% health."
+   ],
+   "bal": {
+    "dmg": 1.0,
+    "hp": 1.0
+   },
+   "ult": {
+    "n": "Thunder of the Ancestors",
+    "t": "self",
+    "r": 550,
+    "cd": 100,
+    "col": "#ff8a4a",
+    "d": "Beat the war drum for 4s: every second a shockwave heals allies within 550 by 6% and stuns enemies near you for 0.5s, and allies attack 30% faster throughout",
+    "go": "go(h){h.chanT=4;for(const a of[h,...allies(h,550).filter(a=>a!==h)]){a.rageT=4;a.rageV=.3}for(let i=0;i<4;i++)uLater(i*1,()=>{if(h.dead)return;for(const a of[h,...allies(h,550).filter(a=>a!==h)])uHeal(a,a.maxHp*.06);aoe(h,h.x,h.y,260,UB(h)*.6,CC({stun:.5}),false,true);uFx({k:'ushock',x:h.x,y:h.y,r:550,t:.8,T:.8,col:'#ff8a4a'})});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,400).length>0&&allies(h,550).length>=2"
+   },
+   "weapon": "Great horned war drum and bone mallets",
+   "identity": "Drum shaman whose rhythm heals, whose pulse stuns and whose war chant sends the team in fast and furious.",
+   "passCode": "HOOK.update aura like Lumen: healU(o,o.maxHp*(o.hp<o.maxHp*.3?.01:.005)*dt,true) within 320.",
+   "newMech": [
+    "haste param \"as\": while the haste is active also add p.as to asBonus"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/oru.webp",
+    "sprite": "assets/heroes/sprites/oru.webp"
+   }
+  },
+  {
+   "key": "wren",
+   "name": "Wren",
+   "role": "Support",
+   "c1": "#ffe27a",
+   "c2": "#3a3008",
+   "look": {
+    "helm": "hood",
+    "wpn": "staff",
+    "skin": "#f1c9a5"
+   },
+   "atk": "heal",
+   "sk": [
+    [
+     "Lantern Snare",
+     "bolt",
+     8,
+     340,
+     {
+      "m": 1.1,
+      "stun": 1.1,
+      "v": 520,
+      "range": 360
+     }
+    ],
+    [
+     "Guiding Light",
+     "heal",
+     11,
+     0,
+     {
+      "m": 2.2
+     }
+    ],
+    [
+     "Beacon",
+     "zone",
+     28,
+     260,
+     {
+      "m": 0.6,
+      "r": 180,
+      "dur": 5,
+      "heal": 0.04
+     }
+    ]
+   ],
+   "lore": "She guides lost souls home. Lost armies, too, if they ask nicely.",
+   "mod": {},
+   "fin": [
+    "Wick Flare",
+    4,
+    "mend",
+    {
+     "m": 1.2,
+     "heal": 2.2
+    }
+   ],
+   "pass": [
+    "Shepherd",
+    "When a fight starts near her, each ally within 300 gains a 6% max-health shield (once every 12s per ally)."
+   ],
+   "bal": {
+    "dmg": 0.9,
+    "hp": 0.95
+   },
+   "ult": {
+    "n": "Lantern Road",
+    "t": "self",
+    "r": 2500,
+    "cd": 110,
+    "col": "#ffe27a",
+    "d": "A road of light carries you to your most endangered allied hero anywhere on the map; then you both heal 25% and gain a shield worth 20% of max health",
+    "go": "go(h){const a=allies(h,2500).filter(x=>x!==h).sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp)[0];if(!a)return false;uFx({k:'ghost',x:h.x,y:h.y,h,t:.5,T:.5});h.x=uClampX(a.x-a.fx*40);h.y=uClampY(a.y-a.fy*40);for(const o of[h,a]){uHeal(o,o.maxHp*.25);o.sh=(o.sh||0)+o.maxHp*.2;uFx({k:'urise',x:o.x,y:o.y,h:o,t:1,T:1,col:'#ffe27a'})}return true}",
+    "ai": "h=>allies(h,2500).some(a=>a!==h&&a.hp<a.maxHp*.35&&uFoeHeroes(h,a.x,a.y,500).length>0)"
+   },
+   "weapon": "Shepherd’s crook with a hanging spirit lantern",
+   "identity": "Lantern-keeper who snares with lantern light and plants a beacon that heals allies while burning foes.",
+   "passCode": "HOOK.update: for allies within 300 with !(o.shepT>G.T), if an enemy hero is within 400: o.sh+=o.maxHp*.06;o.shepT=G.T+12.",
+   "newMech": [
+    "zone param \"heal\": the field also heals allies inside by p.heal*maxHp per second"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/wren.webp",
+    "sprite": "assets/heroes/sprites/wren.webp"
+   }
+  },
+  {
+   "key": "aurel",
+   "name": "Aurel",
+   "role": "Support",
+   "c1": "#ffb84a",
+   "c2": "#4a2a0a",
+   "look": {
+    "helm": "crest",
+    "wpn": "spear",
+    "skin": "#d9a37c"
+   },
+   "atk": "cleave3",
+   "sk": [
+    [
+     "Rally",
+     "haste",
+     12,
+     0,
+     {
+      "v": 0.4,
+      "dur": 4,
+      "ally": 1
+     }
+    ],
+    [
+     "Hold the Line",
+     "shield",
+     15,
+     0,
+     {
+      "m": 1.6,
+      "ally": 1
+     }
+    ],
+    [
+     "Plant the Standard",
+     "taunt",
+     30,
+     200,
+     {
+      "r": 200,
+      "dur": 1.5
+     }
+    ]
+   ],
+   "lore": "He carried the banner through forty battles. It has never touched the ground.",
+   "mod": {
+    "rng": 110
+   },
+   "fin": [
+    "Banner Strike",
+    4,
+    "mend",
+    {
+     "m": 1.3,
+     "heal": 1.8
+    }
+   ],
+   "pass": [
+    "Standard Bearer",
+    "Nearby allied heroes deal 6% more damage."
+   ],
+   "bal": {
+    "dmg": 1.0,
+    "hp": 1.0
+   },
+   "ult": {
+    "n": "Last Stand",
+    "t": "point",
+    "r": 400,
+    "cd": 110,
+    "col": "#ffb84a",
+    "d": "Plant the great banner for 6s: allies within 300 of it can’t drop below 1 health, deal 25% more damage and regain 3% health per second; enemies near it when planted are knocked back",
+    "go": "go(h,P){uFx({k:'ushock',x:P.x,y:P.y,r:300,t:.8,T:.8,col:'#ffb84a'});aoe(h,P.x,P.y,180,UB(h)*1.2,o=>{if(uCanMove(o)){const d=Math.hypot(o.x-P.x,o.y-P.y)||1;o.x=uClampX(o.x+(o.x-P.x)/d*120);o.y=uClampY(o.y+(o.y-P.y)/d*120)}},false,true);for(let i=0;i<12;i++)uLater(i*.5,()=>{for(const a of heroes())if(!a.dead&&a.team===h.team&&Math.hypot(a.x-P.x,a.y-P.y)<300){a.guardT=Math.max(a.guardT||0,.6);a.furyT=Math.max(a.furyT||0,.6);uHeal(a,a.maxHp*.015)}});return true}",
+    "ai": "h=>uFoeHeroes(h,h.x,h.y,450).length>=1&&allies(h,400).length>=2"
+   },
+   "weapon": "War banner on an iron-tipped standard pole",
+   "identity": "Banner knight who rallies, shields and taunts, buffing every ally fighting under his flag.",
+   "passCode": "aura like Chime: o.auraDmg=.06 within 320; passOut: a*=1+(src.auraDmg||0).",
+   "newMech": [],
+   "art": {
+    "portrait": "assets/heroes/portraits/aurel.webp",
+    "sprite": "assets/heroes/sprites/aurel.webp"
+   }
+  },
+  {
+   "key": "coppel",
+   "name": "Coppel",
+   "role": "Support",
+   "c1": "#d88aff",
+   "c2": "#2a0e3a",
+   "look": {
+    "helm": "hat",
+    "wpn": "staff",
+    "skin": "#f1c9a5"
+   },
+   "atk": "bounce",
+   "sk": [
+    [
+     "String Bind",
+     "bolt",
+     8,
+     340,
+     {
+      "m": 1.1,
+      "stun": 1,
+      "v": 560,
+      "range": 360,
+      "w": 12
+     }
+    ],
+    [
+     "Puppet Guard",
+     "summon",
+     20,
+     0,
+     {
+      "pet": "puppet",
+      "dur": 12,
+      "m": 0.45,
+      "hp": 600
+     }
+    ],
+    [
+     "Cut the Strings",
+     "silence",
+     26,
+     190,
+     {
+      "m": 1.8,
+      "r": 190,
+      "sil": 2
+     }
+    ]
+   ],
+   "lore": "Her puppets dance for applause. Her enemies dance for her.",
+   "mod": {},
+   "fin": [
+    "Marionette",
+    4,
+    "knock",
+    {
+     "m": 1.4,
+     "d": 130
+    }
+   ],
+   "pass": [
+    "Puppet Master",
+    "Enemy heroes she stuns take 10% more damage from all sources for 2s."
+   ],
+   "bal": {
+    "dmg": 0.95,
+    "hp": 0.97
+   },
+   "ult": {
+    "n": "Grand Puppet Show",
+    "t": "target",
+    "r": 450,
+    "cd": 100,
+    "col": "#d88aff",
+    "d": "Attach strings to an enemy hero for 2.5s: they are forced to walk to you and can’t cast, take 10% more damage, then the strings snap for heavy damage",
+    "go": "go(h,P){const o=P.t||uBest(h,450);if(!o)return false;o.tauntT=2.5;o.tauntBy=h;o.silT=Math.max(o.silT||0,2.5);o.vulnT=G.T+2.5;uFx({k:'umark',x:o.x,y:o.y,h:o,t:2.5,T:2.5,col:'#d88aff'});uLater(2.5,()=>{if(h.dead||o.dead)return;hurt(h,o,UB(h)*2.2);uFx({k:'ushock',x:o.x,y:o.y,r:140,t:.6,T:.6,col:'#d88aff'})});return true}",
+    "ai": "h=>uBest(h,430)"
+   },
+   "weapon": "Puppeteer cross-bar with glowing magic strings",
+   "identity": "Puppeteer who binds foes with strings, sends a marionette bodyguard and silences a whole team.",
+   "passCode": "when coppel stuns a hero: t.vulnT=G.T+2; passIn: if(t.vulnT>G.T) a*=1.1.",
+   "newMech": [
+    "summon pet \"puppet\": draw a wooden marionette knight (melee, tanky)"
+   ],
+   "art": {
+    "portrait": "assets/heroes/portraits/coppel.webp",
+    "sprite": "assets/heroes/sprites/coppel.webp"
+   }
+  }
+ ]
+}

@@ -203,7 +203,19 @@ async function server() {
       const names = A.room.players.map(p => p.name);
       assert.ok(names.includes('Benscript'), 'names are cleaned: ' + names);
       assert.deepStrictEqual(A.room.players.map(p => p.team).sort(), [0, 0, 1], 'new players are spread over the teams');
-      assert.ok(A.catalog.heroes.length === 25 && A.catalog.modes.includes('classic') && !A.catalog.modes.includes('brawl'));
+      assert.ok(A.catalog.heroes.length === 50 && A.catalog.modes.includes('classic') && !A.catalog.modes.includes('brawl'));
+    });
+
+    await test('server: every hero portrait and sprite is served as image/webp', async () => {
+      assert.strictEqual(A.catalog.heroes.length, 50);
+      for (const k of A.catalog.heroes) {
+        for (const kind of ['portraits', 'sprites']) {
+          const art = await get(port, '/assets/heroes/' + kind + '/' + k + '.webp');
+          assert.strictEqual(art.status, 200, k + ' ' + kind);
+          assert.strictEqual(art.headers['content-type'], 'image/webp', k + ' ' + kind);
+          assert.ok(art.body.startsWith('RIFF'), k + ' ' + kind + ' is not a webp');
+        }
+      }
     });
 
     await test('server: picks, the same hero twice is refused, only the host starts', async () => {

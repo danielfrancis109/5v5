@@ -44,7 +44,7 @@ const basic=(h,t,d,o)=>h.st.rng>140?homing(h,t,d,o):melee(h,t,d);
 function dash(h,dx,dy,d){h.dashT=.18;h.dvx=dx*d/.18;h.dvy=dy*d/.18}
 function line(h,dx,dy,len,w,d,atk,cb){for(const o of G.units){if(o.dead||o.team===h.team||(o.team===2&&h.kind!=='hero'))continue;const px=o.x-h.x,py=o.y-h.y,al=px*dx+py*dy,pp=Math.abs(px*dy-py*dx);if(al>-10&&al<len+o.r&&pp<w+o.r){hurt(h,o,d,atk);cb&&cb(o)}}
   G.fx.push({k:'line',x:h.x,y:h.y,dx,dy,len,w,t:.2,T:.2,col:h.col})}
-const CC=(p)=>o=>{if(p.stun)stunU(o,p.stun);if(p.air&&!(o.ccImm>0)&&o.kind!=='tower'&&!(o.M&&o.M.boss)&&o.kind!=='crate'&&o.kind!=='ward'){stunU(o,p.air);o.airT=o.airT0=p.air}if(p.sil&&o.kind==='hero')o.silT=p.sil;if(p.slow){o.slowT=p.dur||2;o.slow=p.slow}};
+const CC=(p)=>o=>{if(p.stun)stunU(o,p.stun);if(p.air&&!(o.ccImm>0)&&!o.kbImm&&o.kind!=='tower'&&!(o.M&&o.M.boss)&&o.kind!=='crate'&&o.kind!=='ward'){stunU(o,p.air);o.airT=o.airT0=p.air}if(p.sil&&o.kind==='hero')o.silT=p.sil;if(p.slow){o.slowT=p.dur||2;o.slow=p.slow}};
 
 const ATK={
   melee:(h,t,d)=>melee(h,t,d*1.1),
