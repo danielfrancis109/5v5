@@ -182,6 +182,14 @@ async function server() {
       } finally { fs.unlinkSync(probe); fs.unlinkSync(monster); }
     });
 
+    await test('server: ui art is served as image/webp', async () => {
+      for (const name of ['lobby-bg.webp', 'logo-crest.webp', 'btn-battle-bg.webp', 'btn-online-bg.webp', 'card-heroes-bg.webp', 'card-practice-bg.webp']) {
+        const ui = await get(port, '/assets/ui/' + name);
+        assert.strictEqual(ui.status, 200, name);
+        assert.strictEqual(ui.headers['content-type'], 'image/webp', name);
+      }
+    });
+
     const A = new Client(port, 'A'), B = new Client(port, 'B'), C = new Client(port, 'C');
     await test('server: create a room, others join with its code', async () => {
       await A.open(); A.send({ t: 'create', name: 'Ann', pub: false });
