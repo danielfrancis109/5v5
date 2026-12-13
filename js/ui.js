@@ -13,8 +13,8 @@ const clock=t=>(t/60|0)+':'+String(t%60|0).padStart(2,'0');
 // ---------- lobby ----------
 $('bgArt').innerHTML=lobbyArt();
 let feat=store.get('fav','warden');
-function renderLobby(){const h=HEROES[feat];$('featArt').innerHTML=portrait(h,'big');
-  $('featInfo').innerHTML=`<span class="rolechip" style="--rc:${ROLE[h.role].c}">${h.role}</span><h2>${esc(h.name)}</h2><p>${esc(h.lore)}</p>`;
+function renderLobby(){const h=HEROES[feat],rc=ROLE[h.role].c;$('lobby').style.setProperty('--rc',rc);$('featArt').innerHTML=portrait(h,'big');
+  $('featInfo').innerHTML=`<span class="rolechip" style="--rc:${rc}">${h.role}</span><h2>${esc(h.name)}</h2><p>${esc(h.lore)}</p>`;
   $('pLevel').textContent=store.get('games',0);$('pWins').textContent=store.get('wins',0)}
 $('featPrev').onclick=()=>{feat=keys[(keys.indexOf(feat)+keys.length-1)%keys.length];renderLobby()};
 $('featNext').onclick=()=>{feat=keys[(keys.indexOf(feat)+1)%keys.length];renderLobby()};
