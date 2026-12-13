@@ -59,13 +59,14 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - 4 lanes with 2 towers each plus a core per team;
   - a jungle with 12 camps, the Red and Blue buffs, and the Drake and Titan bosses;
   - river runes, supply crates every 45 seconds, bushes, tree walls, fog of war and day/night;
+  - egg shards to carry home for a companion, and five Seal Guardians that unleash a lane-pushing Colossus;
   - Summer and Winter themes.
 - **Economy:** 24 items, most of them built from cheaper parts. Items have 3 to 5 upgrade tiers, 4 have active abilities, and you can save a build per hero.
 - **Modes:**
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
-  - 3 mini games: Skillshot Dodge, Last Hit Master and Jungle Rush.
+  - 3 mini games: Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;

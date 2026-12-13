@@ -16,7 +16,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 'Barlow Condensed',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-canvas#cv,canvas#mg{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .screen{position:fixed;inset:0;overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px) 28px;touch-action:pan-y;z-index:5;background:radial-gradient(90% 46% at 80% -8%,rgba(180,90,40,.16),transparent 52%),radial-gradient(70% 40% at 8% 0%,rgba(80,110,170,.1),transparent 46%),linear-gradient(180deg,#16130f 0%,#0c0e12 42%,#090b10 100%)}
 .screen[hidden],[hidden]{display:none!important}
 h1,h2,h3{text-wrap:balance}
@@ -77,8 +77,7 @@ h1,h2,h3{text-wrap:balance}
         </button>
       </div>
       <div class="mrow slim">
-        <button class="mode slim" data-go="mini" type="button"><b>Mini games</b><span>Dodge, last hit, rush</span></button>
-        <button class="mode slim" data-go="kit" type="button"><b>World kit</b><span>Map patterns and props</span></button>
+        <button class="mode slim" data-go="mini" type="button"><b>Mini games</b><span>Egg hunt, guardian raid, jungle rush</span></button>
       </div>
     </div>
     <nav class="dock" aria-label="Menu">
@@ -133,18 +132,6 @@ h1,h2,h3{text-wrap:balance}
 .mgl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;max-width:1000px}
 .mgc{text-align:left;border-radius:16px;border:1px solid var(--line);background:linear-gradient(140deg,#2e2117,#1a1310);padding:16px;display:flex;flex-direction:column;gap:6px;min-height:150px}
 .mgc b{font:700 24px Cinzel,serif;color:var(--gold)}.mgc span{color:#e2d4b8}.mgc small{margin-top:auto;color:var(--mute)}
-.kp{color:var(--mute);max-width:75ch;margin:0 0 6px}.kp code{color:var(--gold)}
-.kh{font:700 22px Cinzel,serif;color:var(--gold);margin:18px 0 8px}
-.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(45%,150px),1fr));gap:10px;max-width:1240px}
-.kc{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;overflow:hidden}.kc canvas{display:block;width:100%;aspect-ratio:1}
-.kc b{display:block;padding:6px 8px 0}.kc small{display:block;padding:0 8px 8px;color:var(--mute)}
-.kmap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start;max-width:1000px}.kmap canvas{width:100%;aspect-ratio:1;border-radius:12px;border:1px solid var(--line)}
-#kZones{list-style:none;padding:0;margin:0;display:grid;gap:6px}#kZones li{display:flex;gap:10px;align-items:flex-start}#kZones i{width:14px;height:14px;border-radius:4px;flex:none;margin-top:4px}#kZones small{display:block;color:var(--mute)}
-@media(max-width:640px){.kmap{grid-template-columns:1fr}}
-#mgplay{background:none;padding:0;overflow:hidden;touch-action:none}
-#mgOver{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,8,6,.8);text-align:center}
-#mgOver h2{font:900 36px Cinzel,serif;color:var(--gold);margin:0}
-.mgx{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px}
 #over:not([hidden]){display:grid!important;place-items:center;text-align:center}
 #over h1{font:900 clamp(40px,8vw,64px)/1 Cinzel,serif;color:var(--gold);margin:0}
 #over p{font-size:19px;color:var(--mute);max-width:60ch}
@@ -160,20 +147,11 @@ h1,h2,h3{text-wrap:balance}
   <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
   <div class="dfoot"><div id="dPick"></div><button class="cta" id="dGo">Start</button></div>
 </div>
-<div id="kit" class="screen" hidden>
-  <div class="bar"><button class="back" data-go="lobby">Back</button><h1>World kit</h1></div>
-  <p class="kp">The battlefield is assembled from these pieces. Ground patterns are seamless tiles that repeat across a zone; props are placed on top. Each is drawn from code in <code>js/env.js</code> and can be swapped for painted art of the same name without touching the map.</p>
-  <h2 class="kh">Map</h2><div class="kmap"><canvas id="kMap"></canvas><ul id="kZones"></ul></div>
-  <h2 class="kh">Ground patterns</h2><div class="kgrid" id="kPat"></div>
-  <h2 class="kh">Props</h2><div class="kgrid" id="kProps"></div>
-</div>
 <div id="profile" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Profile</h1></div><div id="profBody"></div></div>
 <div id="mini" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1>Mini games</h1></div>
   <div class="mgl" id="mgList"></div>
 </div>
-<div id="mgplay" class="screen" hidden><canvas id="mg"></canvas><button class="back mgx" id="mgBack">Exit</button>
-  <div id="mgOver" hidden><div><h2>Round over</h2><p id="mgRes" style="font-size:19px"></p><button class="cta" id="mgAgain">Play again</button></div></div></div>
 <div id="online" class="screen" hidden>
   <div class="bar"><button class="back" id="onBack">Back</button><h1>Play online</h1></div>
   <div id="onBody"></div>
@@ -549,7 +527,7 @@ html{color-scheme:dark}
 @keyframes aaShine{0%{translate:-130% 0}32%,100%{translate:140% 0}}
 .mrow{display:grid;gap:8px;min-width:0;min-height:0}
 .mrow.cards{grid-template-columns:1fr 1fr;flex:1.2 1 0}
-.mrow.slim{grid-template-columns:1fr 1fr;flex:.58 1 0}
+.mrow.slim{grid-template-columns:1fr;flex:.58 1 0}
 .mrow>.mode{height:100%;min-height:44px}
 .mode.scene{justify-content:flex-end;padding-bottom:10px}
 .mode.scene .mode-copy{max-width:100%}
@@ -622,7 +600,7 @@ html{color-scheme:dark}
   .mode.battle{min-height:74px}
   .mode.online{min-height:60px}
   .mrow.cards{min-height:108px;height:108px}
-  .mrow.slim{min-height:52px;height:52px}
+  .mrow.slim{min-height:64px;height:64px}
   .dock{position:relative}
   #featInfo p{display:none}
   #featInfo h2{font-size:22px}
@@ -821,6 +799,8 @@ html{color-scheme:dark}
 <script src="js/hud.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/ultra.js"></script>
+<script src="js/egg.js"></script>
+<script src="js/colossus.js"></script>
 <script src="js/gfx.js"></script>
 <script src="js/ultrafx.js"></script>
 <script src="js/net.js"></script>

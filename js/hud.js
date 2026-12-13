@@ -34,7 +34,7 @@ $('eyeB').onclick=()=>{const order=['full','min','clean'],cur=order.indexOf(SET.
   UI.flash(({full:'Full interface',min:'Minimal interface: stats, timers, chat and item bar hidden',clean:'Clean interface: only movement, skills and health'})[m])};
 // ---------- per-frame HUD work ----------
 let acc=0;
-HOOK.frame.push(dt=>{document.body.classList.toggle('battle',!!G.running&&$('mgplay').hidden);if(!G.running||!G.me)return;acc+=dt;const me=G.me;
+HOOK.frame.push(dt=>{document.body.classList.toggle('battle',!!G.running);if(!G.running||!G.me)return;acc+=dt;const me=G.me;
   if(me.dead&&!recapShown){recapShown=true;recap()}if(!me.dead&&recapShown){recapShown=false;$('recap').hidden=true}
   if(acc>.25){acc=0;timers();if(!$('board').hidden)board()}});
 

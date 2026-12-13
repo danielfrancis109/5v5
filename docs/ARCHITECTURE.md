@@ -17,10 +17,12 @@
 11. `hud.js`
 12. `meta.js`
 13. `ultra.js` (level 10 ultimates: rules)
-14. `gfx.js`
-15. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
-16. `net.js` (online play; does nothing in a match against AI)
-17. `menu.js` (the main menu's ultimate badge and swipe)
+14. `egg.js` (egg shards, the hatchling, Egg Hunt)
+15. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
+16. `gfx.js`
+17. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+18. `net.js` (online play; does nothing in a match against AI)
+19. `menu.js` (the main menu's ultimate badge and swipe)
 
 All are classic scripts sharing one global scope.
 

@@ -11,7 +11,7 @@ const SNAP_MS = 50;   // the server sends 20 updates a second
 
 const NET = window.NET = {ws: null, code: null, pid: null, room: null, cat: null, you: 0, spectate: false, err: '',
   U: new Map(), T: {}, serverT: 0, snapAt: 0, gap: SNAP_MS, started: false, wantFull: false, retry: 0, lockSent: null, inSent: '', inAt: 0, pingMs: 0, seen: {}};
-for (const k of ['p', 'fd', 'tr', 'wl', 'ar', 'ul', 'cp', 'rn']) NET.T[k] = new Map();
+for (const k of ['p', 'fd', 'tr', 'wl', 'ar', 'ul', 'cp', 'rn', 'sh']) NET.T[k] = new Map();
 const store = {get: (k, d) => { try { const v = localStorage.getItem('aa_' + k); return v == null ? d : v } catch (e) { return d } }, set: (k, v) => { try { localStorage.setItem('aa_' + k, v) } catch (e) {} }};
 
 // ---------- connection ----------
@@ -152,7 +152,7 @@ function beginMatch(m) {
   NET.U.clear(); for (const k in NET.T) NET.T[k].clear(); clearWallRocks();
   NET.you = m.you || 0; NET.spectate = !NET.you; NET.started = false; NET.opts = m.opts; NET.wantFull = true;
   if (typeof closeShop === 'function' && !$('shop').hidden) closeShop();
-  Object.assign(G, {units: [], projs: [], fx: [], timers: [], fields: [], camps: [], runes: [], parts: [], pings: [], traps: [], walls: [], arenas: [], T: 0, kills: [0, 0], net: true, running: false, paused: false, hitstop: 0, mode: 'classic'});
+  Object.assign(G, {units: [], projs: [], fx: [], timers: [], fields: [], camps: [], runes: [], parts: [], pings: [], traps: [], walls: [], arenas: [], shards: [], eggBits: [0, 0], seal: [0, 0], colT: [0, 0], eggT: 0, eggStall: 0, eggOn: 0, T: 0, kills: [0, 0], net: true, running: false, paused: false, hitstop: 0, mode: 'classic'});
   if (ENV.theme !== m.opts.theme) ENV.theme = m.opts.theme;
 }
 function enterMatch() {
@@ -197,7 +197,7 @@ function applyUnits(t, now) {
   for (const n in t.c) if (!NET.U.has(+n)) NET.U.set(+n, {_new: 1});
   for (const n in t.c) { const o = NET.U.get(+n); applyRec(o, t.c[n], now, o._new); if (o._new) { delete o._new; o.mv = o.mv || false } }
 }
-const TABLE_TO_G = {p: 'projs', fd: 'fields', tr: 'traps', wl: 'walls', ar: 'arenas', ul: 'ults', cp: 'camps', rn: 'runes'};
+const TABLE_TO_G = {p: 'projs', fd: 'fields', tr: 'traps', wl: 'walls', ar: 'arenas', ul: 'ults', cp: 'camps', rn: 'runes', sh: 'shards'};
 function applyTable(k, t, now) {
   const M = NET.T[k]; if (!t) return false;
   for (const n in t.c) { let o = M.get(+n); const fresh = !o; if (!o) { o = {}; M.set(+n, o) } applyRec(o, t.c[n], now, fresh) }

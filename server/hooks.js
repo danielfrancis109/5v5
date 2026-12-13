@@ -146,9 +146,9 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
   function ser(o) { const r = {}; for (const k of Object.keys(o)) { if ((k[0] === '_' && !KEEP_.has(k)) || SKIP.has(k)) continue; const s = val(k, o[k], 0); if (s !== undefined) r[k] = s } return r }
   // camps hold their monsters as units; send only what the map shows
   const serCamp = c => ({k: c.k, x: c.x, y: c.y, alive: !!c.alive, timer: rnd('', c.timer || 0)});
-  const TABLES = {u: () => G.units, p: () => G.projs, fd: () => G.fields, tr: () => G.traps || [], wl: () => G.walls || [], ar: () => G.arenas || [], ul: () => G.ults || [], cp: () => G.camps, rn: () => G.runes};
+  const TABLES = {u: () => G.units, p: () => G.projs, fd: () => G.fields, tr: () => G.traps || [], wl: () => G.walls || [], ar: () => G.arenas || [], ul: () => G.ults || [], cp: () => G.camps, rn: () => G.runes, sh: () => G.shards || []};
   const SERS = {cp: serCamp};
-  const GKEYS = ['T', 'kills', 'drakeT', 'titanT', 'waveT', 'crateT', 'night', 'fog', 'nightOn', 'speedMul', 'lanesOn', 'matchMode', 'mode'];
+  const GKEYS = ['T', 'kills', 'drakeT', 'titanT', 'waveT', 'crateT', 'night', 'fog', 'nightOn', 'speedMul', 'lanesOn', 'matchMode', 'mode', 'eggOn', 'eggBits', 'eggT', 'eggStall', 'seal', 'colT'];
   const prev = {}; for (const k in TABLES) prev[k] = new Map(); const prevG = {};
   const sentFx = new WeakSet();
   function diffTable(k) {

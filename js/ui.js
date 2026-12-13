@@ -6,7 +6,7 @@ const fmtS=s=>Object.entries(s).map(([k,v])=>{const[l,p]=SL[k];return`+${p?Math.
 const abbr=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('aa_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('aa_'+k,JSON.stringify(v))}catch(e){}}};
-const SCREENS=['lobby','heroes','draft','mini','over','shop','mgplay','kit'];
+const SCREENS=['lobby','heroes','draft','mini','over','shop'];
 function show(id){const how=$('howto');if(how)how.hidden=true;for(const s of SCREENS)$(s).hidden=s!==id;$('hud').hidden=id!==null&&id!=='shop';if(id==='lobby')window.renderLobby()}
 const clock=t=>(t/60|0)+':'+String(t%60|0).padStart(2,'0');
 
@@ -21,7 +21,7 @@ function renderLobby(){const h=HEROES[feat],rc=ROLE[h.role].c;$('lobby').style.s
 $('featPrev').onclick=()=>{feat=keys[(keys.indexOf(feat)+keys.length-1)%keys.length];renderLobby()};
 $('featNext').onclick=()=>{feat=keys[(keys.indexOf(feat)+1)%keys.length];renderLobby()};
 let featTimer=setInterval(()=>{if(!$('lobby').hidden){feat=keys[(keys.indexOf(feat)+1)%keys.length];renderLobby()}},7000);
-for(const b of document.querySelectorAll('[data-go]'))b.addEventListener('click',()=>{const g=b.dataset.go;if(g==='classic'||g==='rush')openDraft(g);else{show(g);if(g==='heroes')renderGallery();if(g==='mini')renderMini();if(g==='kit')renderKit()}});
+for(const b of document.querySelectorAll('[data-go]'))b.addEventListener('click',()=>{const g=b.dataset.go;if(g==='classic'||g==='rush'||g==='egghunt'||g==='raid')openDraft(g);else{show(g);if(g==='heroes')renderGallery();if(g==='mini')renderMini()}});
 {const howB=$('howB'),how=$('howto'),howX=$('howClose');
   if(howB&&how)howB.addEventListener('click',()=>{how.hidden=false});
   if(howX&&how)howX.addEventListener('click',()=>{how.hidden=true});
@@ -48,34 +48,27 @@ function detailHTML(h){return`<div class="dArt">${portrait(h,'big')}${window.pre
   <h3>Skills</h3><ul class="skl">${h.sk.map(s=>`<li><b>${esc(s.n)}</b><small>Lv ${s.lv} · ${s.cd}s</small><span>${esc(s.d)}</span></li>`).join('')}</ul>${h.ult?`<h3>Ultimate · unlocks at level 10</h3><div class="ultd" style="--uc:${h.ult.col}"><b>${esc(h.ult.n)}</b><small>${h.ult.cd}s cooldown · R or the gold button</small><span>${esc(h.ult.d)}</span></div>`:''}</div>`}
 function openDetail(k){feat=k;store.set('fav',k);$('detail').innerHTML=detailHTML(HEROES[k])+`<button class="x" id="dClose">Close</button>`;$('detail').hidden=false;$('dClose').onclick=()=>$('detail').hidden=true}
 
-// ---------- world kit ----------
-let kitDone=false;
-function renderKit(){if(kitDone)return;kitDone=true;
-  const m=$('kMap'),mg=m.getContext('2d');m.width=m.height=600;mg.drawImage(ground,0,0,600,600);
-  $('kZones').innerHTML=ZONES.map(z=>`<li><i style="background:${z.col}"></i><div><b>${z.n}</b><small>Pattern: ${PATTERNS[z.pattern].n}. ${z.props}.</small></div></li>`).join('');
-  $('kPat').innerHTML=Object.entries(PATTERNS).map(([k,p])=>`<div class="kc"><canvas data-p="${k}" width="300" height="300"></canvas><b>${p.n}</b><small>${p.use}</small></div>`).join('');
-  for(const c of document.querySelectorAll('[data-p]')){const g=c.getContext('2d');g.scale(300/(TILE*1.5),300/(TILE*1.5));g.fillStyle=pat(g,c.dataset.p,1);g.fillRect(0,0,TILE*1.5,TILE*1.5)}
-  const V={oak:'',pine:'',shrub:'',crystal:'#7fe0ff',banner:'#3d8bff',statue:'#ffcf5a'};
-  $('kProps').innerHTML=Object.entries(PROPS).map(([k,p])=>`<div class="kc"><canvas data-k="${k}" width="300" height="300"></canvas><b>${p.n}</b></div>`).join('');
-  for(const c of document.querySelectorAll('[data-k]')){const g=c.getContext('2d'),k=c.dataset.k;g.fillStyle=pat(g,'grass');g.fillRect(0,0,300,300);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,300,300);
-    const big=['oak','pine','statue','banner'].includes(k);g.translate(150,big?220:180);g.scale(2.6,2.6);PROPS[k].f(g,0,0,big?36:k==='boulder'?24:28,mkRnd(5),V[k]||'');
-    if(k==='brazier')flame(g,0,-14,0)}}
 // ---------- draft ----------
 let dMode='classic',dHero=feat,dLane='upm',dRole='All';
 function openDraft(m){dMode=m;dHero=feat;show('draft');renderDraft()}
-function renderDraft(){$('dTitle').textContent=dMode==='rush'?'Jungle Rush: pick a hero':'Classic 5v5: pick your hero and lane';
-  $('lanes').hidden=dMode==='rush';$('lanes').innerHTML=[...LANE_KEYS,'jungle'].map(l=>`<button aria-pressed="${l===dLane}" data-l="${l}">${LANE_N[l]}</button>`).join('');
+function renderDraft(){const solo=dMode==='rush'||dMode==='egghunt'||dMode==='raid';
+  $('dTitle').textContent=dMode==='rush'?'Jungle Rush: pick a hero':dMode==='egghunt'?'Egg Hunt: pick a hero':dMode==='raid'?'Guardian Raid: pick a hero':'Classic 5v5: pick your hero and lane';
+  $('lanes').hidden=solo;$('lanes').innerHTML=[...LANE_KEYS,'jungle'].map(l=>`<button aria-pressed="${l===dLane}" data-l="${l}">${LANE_N[l]}</button>`).join('');
   $('dTabs').innerHTML=roleTabs(dRole,'dr');$('dGrid').innerHTML=keys.map(k=>HEROES[k]).filter(h=>dRole==='All'||h.role===dRole).map(h=>heroCard(h,h.key===dHero)).join('');
-  if(window.renderSpells)renderSpells();if(window.renderModes)renderModes(dMode==='rush');const h=HEROES[dHero];$('dPick').innerHTML=`<div class="dpA">${portrait(h)}</div><div><b>${esc(h.name)}</b><small>${h.role} · Finisher every ${h.fin.every} hits: ${esc(h.fin.n)}</small></div>`}
+  if(window.renderSpells)renderSpells();if(window.renderModes)renderModes(solo);const h=HEROES[dHero];$('dPick').innerHTML=`<div class="dpA">${portrait(h)}</div><div><b>${esc(h.name)}</b><small>${h.role} · Finisher every ${h.fin.every} hits: ${esc(h.fin.n)}</small></div>`}
 $('draft').addEventListener('click',e=>{const l=e.target.closest('[data-l]'),r=e.target.closest('[data-dr]'),h=e.target.closest('[data-h]');
   if(l)dLane=l.dataset.l;if(r)dRole=r.dataset.dr;if(h){if(!window.isUnlocked||isUnlocked(h.dataset.h))dHero=h.dataset.h;else toast('Locked: unlock '+HEROES[h.dataset.h].name+' on the Heroes screen, or turn on Free play in Settings')}if(l||r||h)renderDraft()});
 $('dGo').onclick=()=>startGame(dMode,dHero,dMode==='rush'?'jungle':dLane);
 
 
 // ---------- game start / end ----------
-function startGame(mode,hero,lane){store.set('fav',hero);if(mode==='rush'){G.lanesOn=null;G.fog=false;G.nightOn=false;G.speedMul=1;G.matchMode='rush';setupWorld(mode,hero,lane)}else{setupMatch(Object.assign({},matchOpts,{hero,lane}));lane=G.me.lane}if(window.bindSpells){const p=window.dSpells||[window.dSpell||'flicker','heal'];bindSpells(G.me,p[0],p[1])}else G.me.spell=window.dSpell||'flicker';G.running=true;G.shown=true;hudT=0;selSlot=-1;
+function startGame(mode,hero,lane){store.set('fav',hero);
+  if(mode==='egghunt'||mode==='raid')beginFeatMini(mode,hero);
+  else if(mode==='rush'){G.lanesOn=null;G.fog=false;G.nightOn=false;G.speedMul=1;G.matchMode='rush';setupWorld(mode,hero,lane)}
+  else{setupMatch(Object.assign({},matchOpts,{hero,lane}));lane=G.me.lane}
+  if(window.bindSpells){const p=window.dSpells||[window.dSpell||'flicker','heal'];bindSpells(G.me,p[0],p[1])}else G.me.spell=window.dSpell||'flicker';G.running=true;G.shown=true;hudT=0;selSlot=-1;
   for(let i=0;i<3;i++){const s=G.me.H.sk[i];$('b'+i).querySelector('span').textContent=s.n}
-  show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')}
+  show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':mode==='egghunt'?'Race the rivals. Four shards hatch your companion.':mode==='raid'?'Five guardians, then walk the Colossus to their core.':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')}
 UI.end=win=>{if(!G.running)return;G.running=false;const me=G.me;store.set('games',store.get('games',0)+1);if(win)store.set('wins',store.get('wins',0)+1);
   $('ovT').textContent=win?'Victory':'Defeat';$('ovP').textContent=`${me.H.name} reached level ${me.lv} with ${me.items.length} item${me.items.length===1?'':'s'}. Hero kills ${G.kills[me.team]} to ${G.kills[1-me.team]} in ${clock(G.T)}.`;show('over')};
 UI.rushDone=()=>{if(!G.running)return;G.running=false;const best=store.get('rush',0),t=G.T;if(!best||t<best)store.set('rush',t);
@@ -135,66 +128,22 @@ joyEl.addEventListener('pointerup',jEnd);joyEl.addEventListener('pointercancel',
 const atk=$('atk');atk.addEventListener('pointerdown',e=>{input.atk=true;atk.setPointerCapture(e.pointerId)});
 for(const ev of['pointerup','pointercancel','lostpointercapture'])atk.addEventListener(ev,()=>input.atk=false);
 $('rec').addEventListener('pointerdown',e=>{e.preventDefault();if(G.running&&!G.paused){recall(G.me);UI.flash('Recalling…')}});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();input.keys[k]=true;mgKeys[k]=true;if(k===' ')e.preventDefault();if(!G.running||!$('mgplay').hidden)return;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();input.keys[k]=true;if(k===' ')e.preventDefault();if(!G.running)return;
   if('123'.includes(k)&&k.length===1&&!G.paused)cast(G.me,+k-1);if(k==='b'&&!G.paused)recall(G.me);if(k==='p')G.paused?closeShop():openShop()});
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();input.keys[k]=false;mgKeys[k]=false});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();input.keys[k]=false});
 addEventListener('blur',()=>{for(const k in input.keys)input.keys[k]=false;input.atk=false});
 
 // ---------- mini games ----------
-const MG=[{id:'dodge',n:'Skillshot Dodge',d:'Dodge telegraphed skillshots and meteors. Three hits and you are out.',unit:'s'},
-  {id:'lasthit',n:'Last Hit Master',d:'Minions are being chipped down. Tap one only when its health is under your strike line.',unit:' last hits'},
-  {id:'rush',n:'Jungle Rush',d:'Solo time trial: clear all 12 jungle camps with the hero of your choice.',unit:''}];
-function renderMini(){$('mgList').innerHTML=MG.map(m=>{const b=store.get(m.id,0);return`<button class="mgc" data-mg="${m.id}"><b>${m.n}</b><span>${m.d}</span><small>Best: ${b?(m.id==='rush'?clock(b):Math.floor(b)+m.unit):'none yet'}</small></button>`}).join('')}
-$('mgList').onclick=e=>{const b=e.target.closest('[data-mg]');if(!b)return;if(b.dataset.mg==='rush')openDraft('rush');else playMini(b.dataset.mg)};
-const mc=$('mg'),mx=mc.getContext('2d'),mgKeys={};let MGS=null;
-function playMini(id){show('mgplay');const w=innerWidth,h=innerHeight;mc.width=w*dpr;mc.height=h*dpr;
-  MGS={id,t:0,w,h,over:false,score:0,lives:3,p:{x:w/2,y:h/2},shots:[],tg:null,mins:[],msg:'',msgT:0,spawn:1};
-  if(id==='lasthit'){for(let i=0;i<5;i++)MGS.mins.push(newMin(i));MGS.t=40}
-  $('mgOver').hidden=true}
-function newMin(i){return{i,hp:200,max:200,tick:.5+Math.random(),dead:0}}
-mc.addEventListener('pointerdown',e=>{if(!MGS||MGS.over)return;const x=e.clientX,y=e.clientY;
-  if(MGS.id==='dodge'){MGS.tg={x,y};mc.setPointerCapture(e.pointerId)}
-  else{const L=layoutMins();for(const m of MGS.mins){const b=L[m.i];if(!m.dead&&x>b.x-b.w/2&&x<b.x+b.w/2&&y>b.y-b.w/2&&y<b.y+b.w/2){
-    if(m.hp<=40){m.dead=1;MGS.score++;mgMsg('Last hit! +'+(20+MGS.score),'#ffcf5a')}else{m.hp-=40;MGS.early=(MGS.early||0)+1;mgMsg('Too early','#ff9aa4')}}}}});
-mc.addEventListener('pointermove',e=>{if(MGS&&MGS.id==='dodge'&&MGS.tg)MGS.tg={x:e.clientX,y:e.clientY}});
-mc.addEventListener('pointerup',()=>{if(MGS)MGS.tg=null});
-const mgMsg=(t,c)=>{MGS.msg=t;MGS.msgC=c;MGS.msgT=.9};
-const layoutMins=()=>{const n=5,w=Math.min(110,(MGS.w-40)/n-10);return Array.from({length:n},(_,i)=>({x:MGS.w/2+(i-(n-1)/2)*(w+12),y:MGS.h*.52,w}))};
-function mgEnd(){MGS.over=true;const m=MG.find(x=>x.id===MGS.id),best=store.get(MGS.id,0),sc=MGS.id==='dodge'?MGS.t:MGS.score;if(sc>best)store.set(MGS.id,sc);
-  $('mgRes').textContent=MGS.id==='dodge'?`You survived ${sc.toFixed(1)}s. Best ${Math.max(sc,best).toFixed(1)}s.`:`${sc} last hits, ${MGS.early||0} too early, ${MGS.missed||0} missed. Best ${Math.max(sc,best)}.`;$('mgOver').hidden=false}
-$('mgAgain').onclick=()=>playMini(MGS.id);$('mgBack').onclick=()=>{MGS=null;show('mini');renderMini()};
-function mgStep(dt){const S=MGS;if(!S||S.over)return;const{w,h}=S;if(S.msgT>0)S.msgT-=dt;
-  if(S.id==='dodge'){S.t+=dt;const p=S.p,sp=260;let dx=(mgKeys.d||mgKeys.arrowright?1:0)-(mgKeys.a||mgKeys.arrowleft?1:0),dy=(mgKeys.s||mgKeys.arrowdown?1:0)-(mgKeys.w||mgKeys.arrowup?1:0);
-    if(S.tg){const ex=S.tg.x-p.x,ey=S.tg.y-60-p.y,m=Math.hypot(ex,ey);if(m>2){const st=Math.min(m,sp*dt);p.x+=ex/m*st;p.y+=ey/m*st}}else{const m=Math.hypot(dx,dy);if(m){p.x+=dx/m*sp*dt;p.y+=dy/m*sp*dt}}
-    p.x=Math.max(16,Math.min(w-16,p.x));p.y=Math.max(16,Math.min(h-16,p.y));
-    S.spawn-=dt;if(S.spawn<=0){const lvl=Math.min(1,S.t/60);S.spawn=1.1-lvl*.75;
-      if(Math.random()<.65){const side=Math.random()*4|0,sx=side===0?0:side===1?w:Math.random()*w,sy=side===2?0:side===3?h:Math.random()*h,a=Math.atan2(p.y-sy,p.x-sx)+(Math.random()-.5)*.3;
-        S.shots.push({k:'line',x:sx,y:sy,a,warn:.6,v:520+lvl*380,r:14})}else S.shots.push({k:'aoe',x:p.x+(Math.random()-.5)*80,y:p.y+(Math.random()-.5)*80,r:70+lvl*40,warn:1})}
-    for(const s of S.shots){s.warn-=dt;if(s.warn>0)continue;if(s.k==='line'){s.x+=Math.cos(s.a)*s.v*dt;s.y+=Math.sin(s.a)*s.v*dt;if(Math.hypot(s.x-p.x,s.y-p.y)<s.r+12&&!s.done){s.done=1;hit()}if(s.x<-50||s.x>w+50||s.y<-50||s.y>h+50)s.gone=1}
-      else{if(!s.done){s.done=1;if(Math.hypot(s.x-p.x,s.y-p.y)<s.r)hit()}s.fade=(s.fade||.3)-dt;if(s.fade<=0)s.gone=1}}
-    S.shots=S.shots.filter(s=>!s.gone);function hit(){S.lives--;S.flash=.3;if(S.lives<=0)mgEnd()}if(S.flash>0)S.flash-=dt}
-  else{S.t-=dt;if(S.t<=0){S.t=0;mgEnd();return}
-    for(const m of S.mins){if(m.dead){m.dead+=dt;if(m.dead>1.2)Object.assign(m,newMin(m.i));continue}m.tick-=dt;if(m.tick<=0){m.tick=.45+Math.random()*.8;m.hp-=8+Math.random()*18;if(m.hp<=0){m.dead=1;S.missed=(S.missed||0)+1;mgMsg('Missed','#b9ab92')}}}}}
-function mgDraw(){const S=MGS;if(!S)return;const{w,h}=S;mx.setTransform(dpr,0,0,dpr,0,0);
-  const g=mx.createRadialGradient(w/2,h/2,10,w/2,h/2,Math.max(w,h)*.7);g.addColorStop(0,'#2a2118');g.addColorStop(1,'#0e0b09');mx.fillStyle=g;mx.fillRect(0,0,w,h);
-  mx.font='700 20px "Barlow Condensed",sans-serif';mx.textAlign='left';mx.fillStyle='#f3ead8';
-  if(S.id==='dodge'){for(const s of S.shots){if(s.k==='line'){if(s.warn>0){mx.strokeStyle=`rgba(255,90,90,${.25+.4*(1-s.warn/.6)})`;mx.lineWidth=s.r*2;mx.beginPath();mx.moveTo(s.x,s.y);mx.lineTo(s.x+Math.cos(s.a)*2000,s.y+Math.sin(s.a)*2000);mx.stroke()}
-        else{mx.fillStyle='#ff7a5c';mx.shadowColor='#ff7a5c';mx.shadowBlur=14;mx.beginPath();mx.arc(s.x,s.y,s.r,0,7);mx.fill();mx.shadowBlur=0}}
-      else{mx.strokeStyle='#ff9d4a';mx.lineWidth=3;mx.setLineDash([8,6]);mx.beginPath();mx.arc(s.x,s.y,s.r,0,7);mx.stroke();mx.setLineDash([]);mx.fillStyle=s.warn>0?`rgba(255,120,40,${.25*(1-s.warn)})`:'rgba(255,200,120,.6)';mx.beginPath();mx.arc(s.x,s.y,s.warn>0?s.r*(1-s.warn):s.r,0,7);mx.fill()}}
-    mx.fillStyle='#f3ead8';const p=S.p,H0=HEROES[store.get('fav','warden')];mx.fillStyle=H0.c1;mx.strokeStyle='#ffcf5a';mx.lineWidth=3;mx.beginPath();mx.arc(p.x,p.y,13,0,7);mx.fill();mx.stroke();
-    if(S.flash>0){mx.fillStyle=`rgba(255,60,60,${S.flash})`;mx.fillRect(0,0,w,h)}
-    mx.fillStyle='#f3ead8';mx.font='700 20px "Barlow Condensed",sans-serif';mx.fillText(`Time ${S.t.toFixed(1)}s   Lives ${'●'.repeat(Math.max(0,S.lives))}`,16,30);mx.fillStyle='#b9ab92';mx.font='500 16px "Barlow Condensed",sans-serif';mx.fillText('Drag anywhere to steer (your hero stays above your finger) or use WASD',16,54)}
-  else{const L=layoutMins();mx.fillText(`Time ${Math.ceil(S.t)}s   Last hits ${S.score}`,16,30);mx.fillStyle='#b9ab92';mx.font='500 16px "Barlow Condensed",sans-serif';mx.fillText('Your strike deals 40. Tap a minion when its bar is left of the gold line.',16,54);
-    for(const m of S.mins){const b=L[m.i];if(m.dead){mx.globalAlpha=Math.max(0,1-m.dead);}
-      mx.fillStyle='#a8323d';mx.beginPath();mx.arc(b.x,b.y,b.w*.32,0,7);mx.fill();mx.strokeStyle='#ff4d5e';mx.lineWidth=3;mx.stroke();mx.fillStyle='#ffe9a8';mx.beginPath();mx.arc(b.x-b.w*.1,b.y-b.w*.06,3,0,7);mx.arc(b.x+b.w*.1,b.y-b.w*.06,3,0,7);mx.fill();
-      const bw=b.w,by=b.y-b.w*.55;mx.fillStyle='rgba(0,0,0,.6)';mx.fillRect(b.x-bw/2,by,bw,10);mx.fillStyle=m.hp<=40?'#ffcf5a':'#ff6b78';mx.fillRect(b.x-bw/2,by,bw*Math.max(0,m.hp/m.max),10);
-      mx.fillStyle='#ffcf5a';mx.fillRect(b.x-bw/2+bw*40/m.max-1,by-4,2,18);mx.globalAlpha=1}}
-  if(S.msgT>0){mx.globalAlpha=Math.min(1,S.msgT*2);mx.font='700 30px Cinzel,serif';mx.textAlign='center';mx.fillStyle=S.msgC;mx.fillText(S.msg,w/2,h*.25);mx.globalAlpha=1}}
+const MG=[{id:'egghunt',n:'Egg Hunt',d:'Race AI rivals for the four egg shards. Carry them home. The hero who hatches the companion wins.',best:'time'},
+  {id:'raid',n:'Guardian Raid',d:'Defeat the five Seal Guardians before time runs out, then escort your Colossus until it destroys the enemy core.',best:'time'},
+  {id:'rush',n:'Jungle Rush',d:'Solo time trial: clear all 12 jungle camps with the hero of your choice.',best:'time'}];
+function renderMini(){$('mgList').innerHTML=MG.map(m=>{const b=store.get(m.id,0);return`<button class="mgc" data-mg="${m.id}"><b>${m.n}</b><span>${m.d}</span><small>Best: ${b?clock(b):'none yet'}</small></button>`}).join('')}
+$('mgList').onclick=e=>{const b=e.target.closest('[data-mg]');if(b)openDraft(b.dataset.mg)};
 
 // ---------- main loop ----------
 // an online match (G.net) keeps running while the shop is open
 let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
-  if(MGS&&!$('mgplay').hidden){mgStep(dt);mgDraw()}else{if(G.running&&(!G.paused||G.net)){update(dt*(G.speedMul||1));hud(dt)}draw()}for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
+  if(G.running&&(!G.paused||G.net)){update(dt*(G.speedMul||1));hud(dt)}draw();for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
 Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS,heroCardInner});
 show('lobby');requestAnimationFrame(loop);
 }

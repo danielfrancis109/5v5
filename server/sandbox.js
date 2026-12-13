@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const SCRIPTS = ['data', 'art', 'env', 'engine', 'systems', 'combat', 'map', 'items_ai', 'kits', 'ui', 'hud', 'meta', 'ultra', 'gfx', 'ultrafx'];
+const SCRIPTS = ['data', 'art', 'env', 'engine', 'systems', 'combat', 'map', 'items_ai', 'kits', 'ui', 'hud', 'meta', 'ultra', 'egg', 'colossus', 'gfx', 'ultrafx'];
 
 // One cached compiled copy of every script, shared by all rooms.
 let compiled = null;
