@@ -51,6 +51,7 @@ h1,h2,h3{text-wrap:balance}
       <div id="featArt"></div>
       <div class="fnav"><button id="featPrev" type="button" aria-label="Previous hero">‹</button><button id="featNext" type="button" aria-label="Next hero">›</button></div>
       <div id="featInfo"></div>
+      <button id="featUlt" type="button" hidden></button>
     </div>
     <div class="modes">
       <button class="mode battle" data-go="classic" type="button">
@@ -220,6 +221,14 @@ h1,h2,h3{text-wrap:balance}
 .sk span{position:relative;z-index:1;padding:0 4px}.sk.lock{opacity:.5}
 #b0{right:100px;bottom:0}#b1{right:88px;bottom:76px}#b2{right:12px;bottom:110px;border-color:rgba(255,207,90,.5)!important}
 #rec{width:50px;height:50px;right:176px;bottom:4px;font-size:14px;font-weight:600}
+/* ultimate button: dim until level 10, gold ring in the hero's colour once it unlocks, pulses when ready */
+#bU{width:68px;height:68px;right:92px;bottom:150px;font-size:11.5px!important;font-weight:700;line-height:1.05;--uc:#ffcf5a;border:2px solid color-mix(in srgb,var(--uc) 70%,#fff)!important;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--uc) 45%,#1b140c),#140d08 75%)!important;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 14px color-mix(in srgb,var(--uc) 40%,transparent)}
+#bU span{max-width:60px;text-shadow:0 1px 3px #000}
+#bU em{font-size:15px!important;top:auto!important;bottom:-20px;height:auto;inset:auto 0 -20px 0!important;color:var(--uc);text-shadow:0 1px 3px #000}
+#bU.lock{opacity:.62;filter:saturate(.35)}#bU.lock em{color:#e9dcc2;font-size:12px!important}
+#bU.ready{animation:uRdy 1s ease-in-out infinite alternate}
+@keyframes uRdy{from{box-shadow:0 0 0 3px color-mix(in srgb,var(--uc) 45%,transparent),0 0 18px var(--uc)}to{box-shadow:0 0 0 7px color-mix(in srgb,var(--uc) 22%,transparent),0 0 34px var(--uc)}}
+#bU.pop{animation:uPop .7s cubic-bezier(.2,1.6,.4,1),uRdy 1s .7s ease-in-out infinite alternate}@keyframes uPop{0%{scale:.6}60%{scale:1.25}100%{scale:1}}
 .hint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font:700 22px Cinzel,serif;text-shadow:0 2px 10px #000;text-align:center;pointer-events:none;width:80%}
 @media (max-width:700px){#stats b{font-size:15px}#stats div{padding:1px 4px}.score{font-size:16px}.econ,#pts{max-width:100%}}
 #shop{background:rgba(14,11,9,.96);z-index:6}
@@ -740,7 +749,7 @@ html{color-scheme:dark}
   <div id="pts" class="chip" hidden></div>
   <div id="joy"><div id="ring"><div id="knob"></div></div></div>
   <div id="btns"><button id="rec">Home</button><button id="actB" class="sk ab" hidden><span></span><em></em></button><button id="wardB" class="sk wb"><span>Ward</span><em></em></button><button id="spB" class="sk spb"><span></span><em></em></button><button id="hitM" class="hb">Minion</button><button id="hitT" class="hb">Tower</button>
-    <button id="b0" class="sk"><span></span><em></em></button><button id="b1" class="sk"><span></span><em></em></button><button id="b2" class="sk"><span></span><em></em></button>
+    <button id="b0" class="sk"><span></span><em></em></button><button id="b1" class="sk"><span></span><em></em></button><button id="b2" class="sk"><span></span><em></em></button><button id="bU" class="sk ub" aria-label="Ultimate"><span></span><em></em></button>
     <button id="atk"><span id="finN">Attack</span><span id="combo"></span></button></div>
   <div class="hint" id="msg"></div>
   <div id="tip" hidden></div><div id="feed"></div><div id="tut" hidden></div><div id="fps" hidden></div><div id="lbar" hidden><b>Drag buttons to move them</b><button data-l="s-">Size −</button><button data-l="s+">Size +</button><button data-l="o-">Fade</button><button data-l="o+">Solid</button><button data-l="reset">Reset</button><button data-l="done" class="dn">Done</button></div><div id="qwheel" hidden></div><div id="chat"></div><div id="timers"></div><div id="recap" hidden></div>
@@ -750,6 +759,27 @@ html{color-scheme:dark}
   <div class="slots" id="slots"></div><div class="tabs" id="tabs"></div><div class="items" id="items"></div>
 </div>
 
+<style>
+/* level 10 ultimates in the menus: the featured hero's ultimate badge and the hero page section */
+#featUlt{position:absolute;z-index:4;left:50%;top:1.5%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;max-width:min(94%,420px);min-height:44px;
+  padding:5px 14px 5px 5px;border-radius:999px;text-align:left;color:#f6edd8;border:1px solid color-mix(in srgb,var(--uc,#e6c56a) 70%,#e6c56a);
+  background:linear-gradient(180deg,rgba(255,236,196,.14),transparent 40%),linear-gradient(100deg,color-mix(in srgb,var(--uc,#e6c56a) 26%,#18120e),rgba(8,6,8,.94) 72%);
+  box-shadow:var(--bevel,none),0 0 18px color-mix(in srgb,var(--uc,#e6c56a) 30%,transparent),0 8px 18px rgba(0,0,0,.45);animation:fuIn .35s ease-out}
+#featUlt[hidden]{display:none}
+.feat:has(#featUlt:not([hidden])) #featArt{box-sizing:border-box;padding-top:54px}
+@keyframes fuIn{from{opacity:0;translate:0 -8px}}
+#featUlt .ub{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:900 13px var(--display,Cinzel),serif;font-style:normal;color:#1b140c;
+  background:radial-gradient(circle at 35% 30%,#fff,var(--uc,#ffcf5a) 55%,color-mix(in srgb,var(--uc,#ffcf5a) 50%,#000));box-shadow:0 0 0 1px #6a4a1c,0 0 14px var(--uc,#ffcf5a);animation:ubPulse 2.2s ease-in-out infinite}
+@keyframes ubPulse{50%{box-shadow:0 0 0 1px #6a4a1c,0 0 24px var(--uc,#ffcf5a)}}
+#featUlt span{display:flex;flex-direction:column;min-width:0;line-height:1.05}
+#featUlt small{font:700 11px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--uc,#e6c56a);filter:brightness(1.3)}
+#featUlt b{font:800 clamp(14px,1.6vw,18px)/1.1 var(--display,Cinzel),serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#featUlt:hover,#featUlt:focus-visible{box-shadow:var(--bevel,none),0 0 26px color-mix(in srgb,var(--uc,#e6c56a) 50%,transparent),0 8px 18px rgba(0,0,0,.45)}
+.ultd{position:relative;display:grid;gap:3px;padding:12px 14px 12px 64px;border-radius:14px;border:1px solid color-mix(in srgb,var(--uc,#ffcf5a) 55%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--uc,#ffcf5a) 20%,#140d12),#140d12 70%);box-shadow:0 0 22px color-mix(in srgb,var(--uc,#ffcf5a) 16%,transparent)}
+.ultd::before{content:"10";position:absolute;left:12px;top:50%;translate:0 -50%;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 14px Cinzel,serif;color:#1b140c;background:radial-gradient(circle at 35% 30%,#fff,var(--uc,#ffcf5a) 55%,color-mix(in srgb,var(--uc,#ffcf5a) 50%,#000));box-shadow:0 0 16px var(--uc,#ffcf5a)}
+.ultd b{font:700 19px var(--display,Cinzel),serif}.ultd small{color:var(--uc,#ffcf5a);font-weight:700}.ultd span{color:#e2d4b8}
+@media (prefers-reduced-motion:reduce){#featUlt,#featUlt .ub,#bU.ready{animation:none!important}}
+</style>
 <script src="js/data.js"></script>
 <script src="js/art.js"></script>
 <script src="js/env.js"></script>
@@ -781,6 +811,9 @@ html{color-scheme:dark}
 <script src="js/ui.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/meta.js"></script>
+<script src="js/ultra.js"></script>
 <script src="js/gfx.js"></script>
+<script src="js/ultrafx.js"></script>
 <script src="js/net.js"></script>
+<script src="js/menu.js"></script>
 </body></html>
