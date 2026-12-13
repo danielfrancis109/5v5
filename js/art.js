@@ -1,6 +1,9 @@
-// ===== Ascent Arena — art: hero portraits (SVG) and animated in-game sprites (canvas) =====
-// To swap in real animation later: set HEROES[key].sprite = {img, frames:{idle:[...],walk:[...],attack:[...],cast:[...]}, fw, fh}
-// drawHeroSprite() uses it automatically when present; otherwise it draws the procedural figure below.
+// ===== Ascent Arena — art: hero portraits and in-game sprites =====
+// Painted assets (drop-in, one file per hero key from js/data.js):
+//   assets/heroes/portraits/<key>.webp   3:4 card art, full-bleed
+//   assets/heroes/sprites/<key>.webp     square, transparent, character facing screen-right, feet near the bottom
+// Until a file has loaded, portraits fall back to the code-drawn figure and the battlefield keeps the procedural rig.
+// A sprite sheet still wins if HEROES[key].sprite = {img, frames:{idle,walk,attack,cast}, fw, fh}.
 const SKINS=['#f1c9a5','#d9a37c','#a8714f','#7a4a32','#e8b48f','#c98e6a'];
 const hashK=s=>[...s].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7);
 const skinOf=h=>h.look.skin||SKINS[Math.abs(hashK(h.key))%SKINS.length];
@@ -225,3 +228,28 @@ portrait=portrait2;
   if(L.hair&&!COVER.has(h.H.look.helm)&&L.hs!=='short'){cx.fillStyle=L.hair;cx.beginPath();cx.moveTo(-r*.5,-r*.9);cx.quadraticCurveTo(-r*.8,-r*.2,-r*.45,r*.05);cx.lineTo(-r*.3,-r*.6);cx.fill()}
   cx.fillStyle=L.glow?shade(h.H.c1,.7):'#f8f4ee';cx.beginPath();cx.arc(r*.12,-r*.78,r*.07,0,7);cx.arc(r*.34,-r*.78,r*.07,0,7);cx.fill();
   cx.restore()}}
+
+// ---------- painted WebP assets ----------
+// HERO_ART.sprites / .portraits hold decoded images keyed by hero. gfx.js draws a sprite only once
+// naturalWidth is set, so a 404 or a slow decode keeps the procedural figure for that hero.
+const HERO_ART={portraits:{},sprites:{},size:64,foot:0.86,
+  url(key,kind){return `assets/heroes/${kind==='sprite'?'sprites':'portraits'}/${key}.webp`}};
+function heroArtReady(kind,key){const img=HERO_ART[kind]&&HERO_ART[kind][key];return img&&img.complete&&img.naturalWidth>0?img:null}
+function preloadHeroArt(){
+  if(typeof Image!=='function')return;
+  for(const key in HEROES){for(const kind of ['sprites','portraits']){
+    let img;try{img=new Image()}catch(e){return}
+    if(!img)return;
+    img.decoding='async';
+    img.onload=()=>{if(img.naturalWidth)HERO_ART[kind][key]=img};
+    img.onerror=()=>{};
+    try{img.src=HERO_ART.url(key,kind==='sprites'?'sprite':'portrait')}catch(e){return}
+  }}
+}
+preloadHeroArt();
+const portraitSVG=portrait;
+portrait=function(h,cls){
+  const rc=(typeof ROLE!=='undefined'&&ROLE[h.role])?ROLE[h.role].c:(h.c1||'#ffcf5a');
+  const src=HERO_ART.url(h.key,'portrait');
+  return `<span class="hart${cls?' '+cls:''}" style="--rc:${rc}"><img class="hart-img" alt="" draggable="false" decoding="async" src="${src}" onload="this.classList.add('on')" onerror="this.remove()">${portraitSVG(h,'')}</span>`;
+};

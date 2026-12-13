@@ -66,7 +66,7 @@ let BP=null;
 function banPhase(d){BP={d,ban:null};$('draftx').hidden=false;renderBan()}
 function renderBan(){const d=BP.d,ks=Object.keys(HEROES).filter(k=>k!==d.dHero);
   $('draftx').innerHTML=`<div class="bwrap"><div class="bar"><h1>Ban a hero</h1><button class="back" id="bpSkip">No ban</button><button class="back" id="bpX">Back</button></div><p class="nx">Banned heroes can’t be picked by either team this match. You picked ${HEROES[d.dHero].name}.</p>
-    <div class="hgrid sm">${ks.map(k=>`<button class="hc${BP.ban===k?' sel':''}" data-ban="${k}" style="--rc:${ROLE[HEROES[k].role].c}">${portrait(HEROES[k])}<span class="hn">${HEROES[k].name}</span></button>`).join('')}</div>
+    <div class="hgrid sm">${ks.map(k=>`<button class="hc${BP.ban===k?' sel':''}" data-ban="${k}" style="--rc:${ROLE[HEROES[k].role].c}">${heroCardInner(HEROES[k])}</button>`).join('')}</div>
     <div class="dfoot"><div>${BP.ban?'Ban: <b>'+HEROES[BP.ban].name+'</b>':'Tap a hero to ban'}</div><button class="cta" id="bpGo" ${BP.ban?'':'disabled'}>Lock in ban</button></div></div>`;
   $('bpX').onclick=()=>{$('draftx').hidden=true};$('bpSkip').onclick=()=>reveal(null);$('bpGo').onclick=()=>reveal(BP.ban)}
 $('draftx').addEventListener('click',e=>{const b=e.target.closest('[data-ban]');if(b){BP.ban=b.dataset.ban;renderBan()}});

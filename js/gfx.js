@@ -87,13 +87,69 @@ drawProj=function(p){const g=cx,H=gHi(),c=gHex(p.col),t=p._tr||[],src=p.src,wp=s
   if(tower&&H){g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.globalAlpha=.8;for(let i=0;i<3;i++){const a0=Math.random()*6.283;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x+Math.cos(a0)*r*1.8,p.y+Math.sin(a0)*r*1.8);g.lineTo(p.x+Math.cos(a0+.4)*r*2.6,p.y+Math.sin(a0+.4)*r*2.6);g.stroke()}g.globalAlpha=1}
   if(p.fin&&H){g.save();g.translate(p.x,p.y);g.rotate(G.T*12);g.globalCompositeOperation='lighter';g.fillStyle=gRgba(c,.8);for(let i=0;i<4;i++){g.rotate(Math.PI/2);g.beginPath();g.moveTo(0,-r*2.4);g.lineTo(r*.35,0);g.lineTo(-r*.35,0);g.fill()}g.restore()}};
 
-// ---------- heroes: an animated rig ----------
+// ---------- heroes: painted sprite when assets/heroes/sprites/<key>.webp has loaded, else the rig ----------
 // Walk cycle with swinging arms and legs, smooth turning, lean, idle breathing, attack wind-up and lunge with a weapon trail,
 // casting pose with a rune circle, hit recoil with a white flash, blinking eyes, flowing cape and a respawn fade-in.
 const _heroSheet=drawHeroSprite;   // keeps sprite-sheet support (HEROES[key].sprite)
 const MELEE=new Set(['sword','katana','axe','hammer','spear','trident','scythe','daggers','claw','fists','shield']);
 const LONG=new Set(['spear','trident','scythe']);
-drawHeroSprite=function(g,h,T){const H=h.H;if(H.sprite&&H.sprite.img)return _heroSheet(g,h,T);
+let _reduceMotion=null;
+function motionReduce(){if(_reduceMotion==null){try{_reduceMotion=!!matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){_reduceMotion=false}}return _reduceMotion}
+// Square painted sprite, feet near the bottom, facing screen-right. Motion is transforms only (no per-frame redraw).
+function drawPaintedHero(g,h,T){
+  if(typeof HERO_ART==='undefined'||typeof heroArtReady!=='function')return false;
+  const H=h.H;if(!H)return false;
+  const img=heroArtReady('sprites',h.key||H.key);if(!img)return false;
+  const r=h.r||17,live=!!h.kind&&!h._snap,dt=GFX.dt,hiq=gHi(),reduce=motionReduce();
+  const want=(h.fx||0)<-.05?-1:(h.fx||0)>.05?1:(h._face<0?-1:1);
+  let f=want;
+  if(live){h._face=h._face==null?want:h._face+(want-h._face)*Math.min(1,dt*13);f=h._face}
+  const face=f<0?-1:1,dir=face;
+  const mvA=live?(h._mv=(h._mv||0)+((h.mv?1:0)-(h._mv||0))*Math.min(1,dt*9)):(h.mv?1:0);
+  if(live&&h.mv)h._ph=(h._ph||0)+dt*11;const ph=live?(h._ph||0):T*11;
+  const bob=reduce?0:Math.abs(Math.cos(ph))*2.4*mvA;
+  const breathe=reduce?0:Math.sin(T*2.3+(h.off||0)*.1)*(1-mvA);
+  const at=h.atkA||0,ap=1-at,ca=h.castA||0,fin=h.finA||0;
+  const wpn=H.look&&H.look.wpn,isMelee=MELEE.has(wpn);
+  const fl=h._snap?0:hitE(h,.14);
+  const lunge=at>0?Math.sin(ap*Math.PI)*(isMelee?r*.42:-r*.18):0,recoil=fl*r*.22;
+  const spawn=live?(h._spawn||0):0,airL=live?gLift(h):0;
+  const lean=reduce?0:mvA*.07-fl*.12+(at>0&&isMelee?Math.sin(ap*Math.PI)*.1:0);
+  const S=(HERO_ART.size||60)*(1-spawn*.22),foot=HERO_ART.foot||0.88;
+  const team=TC[h.team]||'#3d8bff';
+  const ga=g.globalAlpha;
+  let a=ga;
+  if(h.stealthT>0)a*=0.62+0.1*Math.sin(T*3.2);
+  if(spawn>0)a*=1-spawn*.85;
+  g.save();g.translate(h.x,h.y);
+  const footY=r*.62+airL,shS=1-Math.min(.5,airL/70);
+  gShadow(g,0,footY,r*1.55*shS,r*.52*shS,a);
+  g.save();g.translate(0,footY);
+  if(hiq){g.save();g.scale(1,.38);gGlow(g,0,0,r*3.2,team,.7*a);g.restore()}
+  const pulse=1+(ca>0?Math.sin(T*8)*.07*ca:0);
+  g.beginPath();g.ellipse(0,0,r*1.5*pulse,r*.52*pulse,0,0,7);
+  g.globalAlpha=a*.3;g.fillStyle=team;g.fill();
+  g.globalAlpha=a*.95;g.strokeStyle=team;g.lineWidth=2.6;g.stroke();
+  if(hiq){g.globalAlpha=a*.4;g.strokeStyle='#fff';g.lineWidth=1.1;g.stroke()}
+  if(ca>0){g.save();g.scale(1,.42);g.rotate(T*2.2);g.globalAlpha=a*ca;g.strokeStyle=H.c1;g.lineWidth=2.2;
+    const R=r*(1.75+(1-ca)*.45);g.beginPath();g.arc(0,0,R,0,7);g.stroke();g.beginPath();g.arc(0,0,R*.66,0,7);g.stroke();g.restore();
+    if(hiq){g.save();g.scale(1,.42);gGlow(g,0,0,r*2.4,H.c1,ca*.6*a);g.restore()}}
+  g.restore();
+  g.globalAlpha=a;
+  g.translate(dir*(lunge-recoil),-bob-airL);
+  g.scale(face,1);g.rotate(lean);
+  g.translate(0,r*.5);g.scale(1+breathe*.02,1+breathe*.045+ca*.06);g.translate(0,-r*.5);
+  const yTop=-S*foot+r*.12;
+  g.drawImage(img,-S/2,yTop,S,S);
+  if(fl>0){g.globalCompositeOperation='lighter';g.globalAlpha=a*Math.min(1,fl*.9);g.drawImage(img,-S/2,yTop,S,S)}
+  g.restore();g.globalAlpha=ga;
+  if(fin>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r*.15-airL,r*(2.2+fin),'#fff2c0',fin*.5*ga);g.restore();g.globalAlpha=ga}
+  if(ca>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r*.45-airL,r*2.3,H.c1,ca*.42*ga);g.restore();g.globalAlpha=ga}
+  if(spawn>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r,r*3,team,spawn*.75*ga);g.restore();g.globalAlpha=ga}
+  if(live&&h.stunT>0){g.save();g.globalAlpha=ga;g.fillStyle='#ffe27a';for(let i=0;i<3;i++){const an=T*5+i*2.09,x=h.x+Math.cos(an)*r*.8,y=h.y-r*2.2-airL+Math.sin(an)*r*.22;g.beginPath();for(let k=0;k<10;k++){const rr=k%2?2:5,aa=k*Math.PI/5;g.lineTo(x+Math.cos(aa)*rr,y+Math.sin(aa)*rr)}g.fill()}g.restore();g.globalAlpha=ga}
+  return true}
+drawHeroSprite=function(g,h,T){const H=h.H;if(H.sprite&&H.sprite.img&&H.sprite.frames)return _heroSheet(g,h,T);
+  if(drawPaintedHero(g,h,T))return;
   const L=LOOKX[h.key]||{},r=h.r||17,live=!!h.kind&&!h._snap,dt=GFX.dt,hiq=gHi(),wpn=H.look.wpn,hl=H.look.helm;
   // facing: ease between left and right so a turn reads as a turn
   const want=(h.fx||0)<-.05?-1:(h.fx||0)>.05?1:(h._face<0?-1:1);let f=want;
@@ -475,3 +531,15 @@ paintGround();
 {const was=[1,1,1];let lastMsg='';HOOK.frame.push(()=>{if(!G.running||!G.me)return;for(let i=0;i<3;i++){const b=document.getElementById('b'+i);if(!b)continue;const p=parseFloat(b.style.getPropertyValue('--p'))||0;
     if(was[i]>0&&p===0&&!b.classList.contains('lock')){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}was[i]=p}
   const m=document.getElementById('msg');if(m&&m.textContent!==lastMsg){lastMsg=m.textContent;if(lastMsg&&!/^Respawning/.test(lastMsg)){m.classList.remove('pop');void m.offsetWidth;m.classList.add('pop')}}})}
+
+// Minimap tokens use the painted portrait once it has loaded. The coloured dot underneath stays as the fallback.
+{const _mm=drawMinimap;drawMinimap=function(vw,ww,wh){_mm(vw,ww,wh);
+  if(typeof heroArtReady!=='function'||!G.me)return;
+  const ms=Math.min(150,vw*.2),mx0=vw-ms-10,my0=62,k=ms/W,g=cx,me=G.me;
+  for(const u of G.units){if(u.dead||u.kind!=='hero')continue;if(u.team!==me.team&&!u.vis)continue;
+    const img=heroArtReady('portraits',u.key);if(!img)continue;
+    const X=mx0+u.x*k,Y=my0+u.y*k,rad=u===me?7.5:6;
+    g.save();g.beginPath();g.arc(X,Y,rad,0,7);g.clip();
+    const iw=img.naturalWidth,ih=img.naturalHeight,side=Math.min(iw,ih*.72);
+    g.drawImage(img,(iw-side)/2,ih*.05,side,side,X-rad,Y-rad,rad*2,rad*2);g.restore();
+    g.strokeStyle=u===me?'#ffcf5a':TC[u.team];g.lineWidth=u===me?1.7:1.25;g.beginPath();g.arc(X,Y,rad,0,7);g.stroke()}}}
