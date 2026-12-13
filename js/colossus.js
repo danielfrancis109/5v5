@@ -12,7 +12,9 @@ const GUARDS=[
 const GUARD_BRAWL=[[1100,2100],[1400,1900],[1680,1680],[1900,1400],[2200,1100]];
 const GUARD_K={};for(const g of GUARDS)GUARD_K[g.k]=g;
 const COL_CD=180;
-for(const g of GUARDS)MON[g.k]={n:g.n,hp:g.hp,dmg:g.dmg,r:g.r,col:g.col,gold:80,xp:110,re:120,cnt:1};
+// feat is the painted sheet in assets/features. These are not camp sprites, so the monster
+// loader must not ask for assets/monsters/<key>.webp.
+for(const g of GUARDS)MON[g.k]={n:g.n,hp:g.hp,dmg:g.dmg,r:g.r,col:g.col,gold:80,xp:110,re:120,cnt:1,feat:g.art};
 
 function guardScale(){return G.featTier==='brawl'?.72:G.featTier==='raid'?.78:1}
 {const _sc=spawnCamp;spawnCamp=function(c){_sc(c);const g=GUARD_K[c.k];if(!g)return;const sc=guardScale();

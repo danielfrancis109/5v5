@@ -208,5 +208,29 @@ test('online snapshot carries shards, seals and the colossus', () => {
   assert.ok(!html.includes('World kit') && !html.includes('Skillshot Dodge') && !html.includes('data-go="kit"'));
 });
 
+test('every monster and feature image the client requests exists', () => {
+  const urls = [];
+  function Image() {
+    const img = { complete: false, naturalWidth: 0 };
+    Object.defineProperty(img, 'src', { set(v) { urls.push(String(v)); }, get() { return ''; } });
+    return img;
+  }
+  makeContext({ plain: true, globals: { Image } });
+  const want = urls.filter(u => u.startsWith('assets/monsters/') || u.startsWith('assets/features/'));
+  assert.ok(want.length > 10, 'the client requested no monster or feature art');
+  const camp = want.filter(u => u.startsWith('assets/monsters/'));
+  assert.deepStrictEqual(camp.filter(u => /\/g(flame|frost|storm|stone|shadow)\.webp$/.test(u)), [], 'guardians are not camp sheets');
+  const root = path.join(__dirname, '..', '..');
+  for (const u of want) {
+    const file = path.join(root, u);
+    assert.ok(fs.existsSync(file), 'missing ' + u);
+    assert.strictEqual(fs.readFileSync(file).slice(0, 4).toString(), 'RIFF', u + ' is not a webp');
+  }
+  for (const name of ['guardian-flame', 'guardian-frost', 'guardian-storm', 'guardian-stone', 'guardian-shadow', 'colossus', 'colossus@2x', 'companion-drake', 'companion-wisp', 'egg', 'pedestal', 'shard-1', 'shard-2', 'shard-3', 'shard-4'])
+    assert.ok(want.includes('assets/features/' + name + '.webp'), 'never requested ' + name);
+  for (const key of ['wolf', 'raptor', 'golem', 'brute', 'sentinel', 'drake', 'titan'])
+    assert.ok(want.includes('assets/monsters/' + key + '.webp'), 'never requested ' + key);
+});
+
 if (failed) { console.log(failed + ' failed'); process.exit(1) }
 console.log('all feature tests passed');
