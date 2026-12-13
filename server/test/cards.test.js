@@ -200,5 +200,52 @@ test('arrows, bomb and bonk are spell cards', () => {
   assert.ok(r.broke);
 });
 
+test('minion packs and role counters trade at equal elixir', () => {
+  const r = run(`(()=>{
+    const squad=CB.card('squad'), horde=CB.card('horde');
+    const styles={}; for(const c of CB.pool()) styles[c.key]=[c.style,c.styleN,c.strong,c.weak,c.count||1,c.cost];
+    const inHeroes=CB.cards().some(c=>c.key==='squad'||c.key==='horde');
+    const pairs=[['swords','archers'],['wolf','archers'],['archers','gstone'],['archers','drakelet'],['squad','gstone'],['horde','gstone'],['golem','squad'],['golem','horde'],['gstone','swords'],['arrows','squad'],['bomb','horde']];
+    const out={}; for(const [a,b] of pairs){let w=0;for(let s=1;s<=5;s++)if(CB.duel(a,b,s).win===0)w++;out[a+'>'+b]=w}
+    const ring=['swords','archers','gstone','squad','golem'];
+    const wins={}; for(const a of ring) wins[a]=0;
+    for(const a of ring) for(const b of ring){ if(a===b) continue; let w=0; for(let s=1;s<=5;s++) if(CB.duel(a,b,s).win===0) w++; if(w>=3) wins[a]++; }
+    const S=CB.create({seed:2,decks:[Array(8).fill('warden'),Array(8).fill('warden')]});
+    S.p[0].hand=['squad','horde','warden','warden']; S.p[0].queue=['warden','warden','warden','warden']; S.p[0].aether=10;
+    const u=CB.play(S,0,0,9,24);
+    const bodies=S.units.filter(x=>x.key==='squad'&&x.side===0&&!x.dead);
+    S.p[0].aether=10; const u2=CB.play(S,0,1,9,26);
+    const hordeU=S.units.filter(x=>x.key==='horde'&&x.side===0&&!x.dead);
+    return {styles,inHeroes,out,wins,squadN:squad.count,hordeN:horde.count,squadCost:squad.cost,hordeCost:horde.cost,
+      melee:horde.pack.filter(p=>!p.ranged).length, ranged:horde.pack.filter(p=>p.ranged).length,
+      played:!!u, bodies:bodies.length, aether:S.p[0].aether, playedH:!!u2, hordeBodies:hordeU.length,
+      heroStyles:CB.cards().every(c=>c.style&&c.styleN&&c.strong&&c.weak)}})()`);
+  assert.strictEqual(r.squadN, 3);
+  assert.strictEqual(r.squadCost, 2);
+  assert.strictEqual(r.hordeN, 6);
+  assert.strictEqual(r.hordeCost, 6);
+  assert.strictEqual(r.melee, 4);
+  assert.strictEqual(r.ranged, 2);
+  assert.strictEqual(r.inHeroes, false);
+  assert.strictEqual(r.played, true);
+  assert.strictEqual(r.bodies, 3);
+  assert.strictEqual(r.playedH, true);
+  assert.strictEqual(r.hordeBodies, 6);
+  assert.strictEqual(r.aether, 4);
+  assert.strictEqual(r.styles.swords[0], 'slasher');
+  assert.strictEqual(r.styles.archers[0], 'shooter');
+  assert.strictEqual(r.styles.golem[0], 'tank');
+  assert.strictEqual(r.styles.gstone[0], 'tank');
+  assert.strictEqual(r.styles.drakelet[0], 'tank');
+  assert.strictEqual(r.styles.squad[0], 'swarm');
+  assert.strictEqual(r.styles.horde[0], 'swarm');
+  assert.strictEqual(r.styles.arrows[0], 'spell');
+  assert.strictEqual(r.styles.bomb[0], 'spell');
+  assert.ok(r.styles.squad[2] && r.styles.swords[3], 'each card names a strong and a weak matchup');
+  assert.ok(r.heroStyles, 'every hero card carries a fight role');
+  for (const [k, w] of Object.entries(r.out)) assert.ok(w >= 4, k + ' won ' + w + ' of 5');
+  for (const [k, w] of Object.entries(r.wins)) assert.ok(w < 4, k + ' won every round-robin matchup (' + w + ')');
+});
+
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1) }
 console.log('\nall Hero Cards tests passed');

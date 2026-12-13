@@ -17,6 +17,14 @@ const TEAM=['#4fa8ff','#ff5a64'],TEAMD=['#1c3f6e','#6e1c24'];
 const snd=(k,g)=>{try{if(typeof Snd!=='undefined')Snd.play(k,g)}catch(e){}};
 const art=c=>!c?'':c.art?`<img alt="" src="${esc(c.art)}">`:(typeof portrait==='function'?portrait(c.H,''):'');
 const rarity=c=>c&&(c.rarity||(c.cost>=7?'legendary':c.cost>=5?'epic':c.cost>=3?'rare':'common'));
+const ROLE_SVG={
+  slasher:'<svg class="crole" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 L15 5 M9 19 L19 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  shooter:'<svg class="crole" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 C10 6 16 6 20 8 M14 8 L20 8 L17 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tank:'<svg class="crole" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L6 6 V12 C6 16 8.5 18.5 12 20 C15.5 18.5 18 16 18 12 V6 Z" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  swarm:'<svg class="crole" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="14" r="2.2" fill="currentColor"/><circle cx="12" cy="9" r="2.2" fill="currentColor"/><circle cx="17" cy="14" r="2.2" fill="currentColor"/></svg>',
+  spell:'<svg class="crole" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z" fill="currentColor"/></svg>'
+};
+const roleMark=c=>c&&c.style?`<i class="cbc-role s-${c.style}" title="${esc(c.styleN)}">${ROLE_SVG[c.style]||''}</i>`:'';
 
 // ---------- deck screen ----------
 let deck=store.get('cbdeck',null),level=store.get('cblv','normal'),tab='All',info=null;
@@ -27,9 +35,9 @@ function auto(){const pick=[],all=CB.cards().slice().sort(()=>Math.random()-.5),
   take(c=>c.role==='Tank',1);take(c=>c.ranged&&['splash','bounce','chain','rpierce'].includes(c.atk),2);take(c=>c.ranged,1);take(c=>c.role==='Fighter'||c.role==='Assassin',3);take(()=>true,8-pick.length);deck=pick;save()}
 function save(){store.set('cbdeck',deck);renderDeck()}
 const avg=()=>(deck.reduce((s,k)=>s+(CB.card(k)?CB.card(k).cost:0),0)/Math.max(1,deck.length)).toFixed(1);
-function tile(c,cls){const tag=c.spell?'Spell':c.fly?'Flies':c.tgt==='build'?'Siege':'';return`<button class="cbc r-${rarity(c)} ${cls||''}" type="button" data-k="${c.key}" style="--rc:${RC(c.role)};--c1:${c.c1}" aria-label="${esc(c.name)}, ${c.role}, costs ${c.cost} elixir">
-  <span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i>${tag?`<i class="cbc-tag">${tag}</i>`:''}
-  <span class="cbc-name"><b>${esc(c.name)}</b><small>${c.role}</small></span></button>`}
+function tile(c,cls){const tag=c.count>1?'x'+c.count:c.spell?'Spell':c.fly?'Flies':c.tgt==='build'?'Siege':'';return`<button class="cbc r-${rarity(c)} ${cls||''}" type="button" data-k="${c.key}" style="--rc:${RC(c.role)};--c1:${c.c1}" aria-label="${esc(c.name)}, ${c.styleN||c.role}, costs ${c.cost} elixir">
+  <span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i>${roleMark(c)}${tag?`<i class="cbc-tag">${tag}</i>`:''}
+  <span class="cbc-name"><b>${esc(c.name)}</b><small>${esc(c.styleN||c.role)}</small></span></button>`}
 function renderDeck(){const box=$('cbDeck');if(!box)return;
   box.innerHTML=deck.map(k=>tile(CB.card(k),'in')).join('')+Array.from({length:8-deck.length},()=>'<span class="cbc empty"></span>').join('');
   $('cbAvg').textContent=`${deck.length}/8 cards · average cost ${avg()}`;$('cbGo').disabled=deck.length<8;
@@ -38,9 +46,10 @@ function renderDeck(){const box=$('cbDeck');if(!box)return;
   $('cbGrid').innerHTML=list.map(c=>tile(c,deck.includes(c.key)?'picked':'')).join('');
   renderInfo()}
 function renderInfo(){const c=info&&CB.card(info),box=$('cbInfo');if(!box)return;if(!c){box.innerHTML='<p class="cbi-hint">Tap a card to add or remove it. Heroes, minions, jungle beasts, guardians, companions, spells and the Colossus all fight in real time. Elixir refills up to 10.</p>';return}
-  if(c.spell){const d={fire:'A fireball that bursts on troops and towers.',freeze:'Freezes troops in place and slows them.',arrows:'A rain of arrows. Moderate damage across an area.',bomb:'A lobbed bomb. Heavy damage, knockback and a short stun.',bonk:'A heavy smash that stuns a small area.'}[c.spell]||'A spell.';box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h"><i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>Spell${deck.includes(c.key)?' · in your deck':''}</small></div><p class="cbi-hint">${d} Drag it anywhere on the arena.</p></div>`;return}
-  const st=[['Health',Math.round(c.hp)],['Damage',Math.round(c.dmg)],['Speed',c.spd>=1.4?'Fast':c.spd>=1.1?'Medium':'Slow'],['Reach',c.ranged?c.rng.toFixed(1)+' tiles':'Melee'],['Hits',c.tgt==='build'?'Buildings only':c.ranged?'Ground and air':'Ground'],['Moves',c.fly?'Flies over the river':'On foot']];
-  box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h"><i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>${c.role}${deck.includes(c.key)?' · in your deck':''}</small></div>
+  const versus=`<p class="cbi-hint"><b>${esc(c.styleN||'')}</b>${c.count>1?` · deploys ${c.count}`:''}. Strong vs ${esc(c.strong||'')}. Weak vs ${esc(c.weak||'')}.</p>`;
+  if(c.spell){const d={fire:'A fireball that bursts on troops and towers.',freeze:'Freezes troops in place and slows them.',arrows:'A rain of arrows. Moderate damage across an area.',bomb:'A lobbed bomb. Heavy damage, knockback and a short stun.',bonk:'A heavy smash that stuns a small area.'}[c.spell]||'A spell.';box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h">${roleMark(c)}<i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>Spell${deck.includes(c.key)?' · in your deck':''}</small></div>${versus}<p class="cbi-hint">${d} Drag it anywhere on the arena.</p></div>`;return}
+  const st=[['Health',Math.round(c.hp)],['Damage',Math.round(c.dmg)],['Speed',c.spd>=1.4?'Fast':c.spd>=1.1?'Medium':'Slow'],['Reach',c.count>1?c.count+' bodies':c.ranged?c.rng.toFixed(1)+' tiles':'Melee'],['Hits',c.tgt==='build'?'Buildings only':c.ranged?'Ground and air':'Ground'],['Moves',c.fly?'Flies over the river':'On foot']];
+  box.innerHTML=`<div class="cbi" style="--rc:${RC(c.role)}"><div class="cbi-h">${roleMark(c)}<i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b><small>${esc(c.styleN||c.role)}${deck.includes(c.key)?' · in your deck':''}</small></div>${versus}
   <div class="cbi-st">${st.map(([a,b])=>`<span><small>${a}</small>${b}</span>`).join('')}</div>
   <ul class="cbi-sk"><li><b>Basic attack</b><span>${esc(c.atkD)}</span></li>${c.fin?`<li><b>${esc(c.fin.n)}</b><small>every ${c.fin.every} attacks</small><span>A ${esc(c.fin.d)}</span></li>`:''}
   ${c.sk.map(s=>`<li><b>${esc(s.n)}</b><small>every ${Math.round(s.cdc)}s</small><span>${esc(s.d)}</span></li>`).join('')}</ul></div>`}
@@ -130,7 +139,7 @@ function hud(){if(!S)return;const Pl=S.p[0],t=Math.max(0,Math.ceil(S.time));
   $('cbCr0').textContent=Pl.crowns;$('cbCr1').textContent=S.p[1].crowns;
   const a=Pl.aether;$('cbAeN').textContent=Math.floor(a);$('cbAeF').style.width=(a/CB.MAXA*100)+'%';
   const sig=Pl.hand.join()+'|'+Pl.queue[0];
-  if(sig!==handSig){handSig=sig;$('cbHand').innerHTML=Pl.hand.map((k,i)=>{const c=CB.card(k);return`<button class="cbh r-${rarity(c)}" type="button" data-i="${i}" style="--rc:${RC(c.role)}" aria-label="${esc(c.name)}, ${c.cost} elixir"><span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i><b>${esc(c.name)}</b></button>`}).join('');
+  if(sig!==handSig){handSig=sig;$('cbHand').innerHTML=Pl.hand.map((k,i)=>{const c=CB.card(k);return`<button class="cbh r-${rarity(c)}" type="button" data-i="${i}" style="--rc:${RC(c.role)}" aria-label="${esc(c.name)}, ${c.styleN||c.role}, ${c.cost} elixir"><span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i>${roleMark(c)}<b>${esc(c.name)}</b></button>`}).join('');
     const n=CB.card(Pl.queue[0]);$('cbNext').innerHTML=n?`<small>Next</small><span class="cbc-art">${art(n)}</span>`:''}
   for(const b of $('cbHand').children){const i=+b.dataset.i,c=CB.card(Pl.hand[i]);b.classList.toggle('poor',!!c&&c.cost>a);b.classList.toggle('sel',i===sel)}}
 

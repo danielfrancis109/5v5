@@ -57,9 +57,25 @@ function roster(){const out=[],seen=new Set();
   return out}
 // Creatures and spells sit beside the heroes. They are not in cards() — that list stays one card per hero,
 // which the hero tests walk — but card() and pool() know them, and a deck may hold them.
+// Fight roles. Slasher beats Shooter, Shooter beats Tank and slow fliers, Swarm beats Tank,
+// splash (and Arrows, Bomb, Fireball) beats Swarm, Tank absorbs Slasher.
+const STYLES={
+  slasher:{n:'Slasher',vs:'Shooters',weak:'Tanks'},
+  shooter:{n:'Shooter',vs:'Tanks and slow fliers',weak:'Slashers'},
+  tank:{n:'Tank',vs:'Slashers',weak:'Swarms and Shooters'},
+  swarm:{n:'Swarm',vs:'Tanks',weak:'Splash, Arrows and Bombs'},
+  spell:{n:'Spell',vs:'Depends on the spell',weak:'A single tough body'}
+};
+function tagStyle(c){if(!c.style){if(c.spell)c.style='spell';else if(c.count>1)c.style='swarm';
+  else if(c.tgt==='build'||c.role==='Tank'||(!c.ranged&&c.hp>=1500&&c.spd<=.95))c.style='tank';
+  else if(c.ranged)c.style='shooter';else c.style='slasher'}
+  const S=STYLES[c.style]||STYLES.slasher;c.styleN=S.n;if(!c.strong)c.strong=S.vs;if(!c.weak)c.weak=S.weak;
+  if(c.spell==='arrows'||c.spell==='bomb'||c.spell==='fire'){c.strong='Swarms';c.weak='One tough body'}
+  else if(c.atk==='splash'&&c.style==='tank'){c.strong='Slashers and Swarms';c.weak='Shooters'}
+  return c}
 function troop(o){const sk=(o.sk||[]).map(s=>Object.assign({},s,{p:s.p||{},d:s.d||(descS[s.t]||(()=>'A strike'))(s.p||{}),cdc:s.cdc||8}));
-  const fin=o.fin||{n:'Smash',every:4,kind:'crit',p:{m:1.5},d:'critical strike'};
-  const cost=o.cost;return Object.assign({role:'Fighter',c2:'#2a2018',lore:'',atk:'melee',atkD:'A heavy painted strike',hit:1.1,rng:.95,spd:1.15,r:.4,sight:5,ranged:false,fly:false,tgt:'any',kind:'troop',unit:'troop'},o,{sk,fin,rarity:o.rarity||(cost>=7?'legendary':cost>=5?'epic':cost>=3?'rare':'common')})}
+  const fin=o.count>1?null:(o.fin||{n:'Smash',every:4,kind:'crit',p:{m:1.5},d:'critical strike'});
+  const cost=o.cost;return tagStyle(Object.assign({role:'Fighter',c2:'#2a2018',lore:'',atk:'melee',atkD:'A heavy painted strike',hit:1.1,rng:.95,spd:1.15,r:.4,sight:5,ranged:false,fly:false,tgt:'any',kind:'troop',unit:'troop'},o,{sk,fin,rarity:o.rarity||(cost>=7?'legendary':cost>=5?'epic':cost>=3?'rare':'common')}))}
 function makeTroops(){const M='assets/monsters/',F='assets/features/',S='assets/heroes/sprites/',P='assets/heroes/portraits/',sk=(n,t,p,d)=>[{n,t,cd:8,r:220,p:p||{},cdc:8,d:d||''}];
   return [
     troop({key:'swords',name:'Swords',cost:1,hp:480,dmg:62,spd:1.35,r:.36,art:S+'reaver.webp',c1:'#e8d2b0',atkD:'Three quick cuts',sk:sk('Lunge','dash',{m:1.1},'Dashes onto a foe'),fin:{n:'Cross cut',every:4,kind:'crit',p:{m:1.6},d:'critical strike'}}),
@@ -75,11 +91,22 @@ function makeTroops(){const M='assets/monsters/',F='assets/features/',S='assets/
     troop({key:'gflame',name:'Flame Guardian',cost:5,hp:1600,dmg:100,spd:1.05,r:.5,art:F+'guardian-flame.webp',c1:'#ff6a3a',kind:'guardian',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Eruption','nova',{m:1.2,r:130},'Fire around it'),fin:{n:'Cinder',every:4,kind:'heavy',p:{m:1.4,r:90},d:'exploding shot'}}),
     troop({key:'gfrost',name:'Frost Guardian',cost:5,hp:1750,dmg:84,rng:5,spd:.95,r:.48,ranged:true,art:F+'guardian-frost.webp',c1:'#9fd8ff',kind:'guardian',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Blizzard','bolt',{m:1.2,slow:.5,dur:2},'A freezing bolt'),fin:{n:'Ice ring',every:4,kind:'frost',p:{m:1.2,r:110,slow:.5},d:'chilling strike'}}),
     troop({key:'gstorm',name:'Storm Guardian',cost:5,hp:1500,dmg:92,rng:5.1,spd:1.05,r:.46,ranged:true,art:F+'guardian-storm.webp',c1:'#ffe27a',kind:'guardian',role:'Mage',atk:'chain',atkD:'Lightning chains to 3 more foes',sk:sk('Arc','bolt',{m:1.3},'A lightning bolt'),fin:{n:'Fork',every:4,kind:'chain',p:{m:1.1,n:3},d:'bolt that chains'}}),
-    troop({key:'gstone',name:'Stone Guardian',cost:5,hp:2000,dmg:108,hit:1.4,spd:.8,r:.55,art:F+'guardian-stone.webp',c1:'#c4b49a',kind:'guardian',role:'Tank',atk:'cleave3',atkD:'Sweeping strikes hit foes beside the target',sk:sk('Quake','nova',{m:1.15,r:120,stun:.4},'A stone shock'),fin:{n:'Crush',every:3,kind:'smite',p:{m:1.5,stun:.5},d:'crushing blow that stuns'}}),
+    troop({key:'gstone',name:'Stone Guardian',cost:5,hp:2200,dmg:100,hit:1.45,spd:.78,r:.55,art:F+'guardian-stone.webp',c1:'#c4b49a',kind:'guardian',role:'Tank',style:'tank',atk:'melee',atkD:'A slow stone blow. It soaks slashers and loses time against a crowd',sk:sk('Quake','nova',{m:1.15,r:120,stun:.4},'A stone shock'),fin:{n:'Crush',every:4,kind:'smite',p:{m:1.4,stun:.4},d:'crushing blow that stuns'}}),
     troop({key:'gshadow',name:'Shadow Guardian',cost:5,hp:1450,dmg:120,spd:1.4,r:.44,art:F+'guardian-shadow.webp',c1:'#c9a2ff',kind:'guardian',role:'Assassin',atkD:'A fast shadowed cut',sk:sk('Blink cut','dash',{m:1.4},'Blinks onto a foe'),fin:{n:'Reap',every:4,kind:'exec',p:{m:1.4},d:'finishing cut on the wounded'}}),
     troop({key:'wisp',name:'Wisp',cost:2,hp:380,dmg:36,rng:4.4,spd:1.25,r:.32,ranged:true,fly:true,art:F+'companion-wisp.webp',c1:'#d7c6ff',kind:'beast',role:'Support',atk:'heal',atkD:'Attacks heal the weakest ally',sk:sk('Mend','heal',{m:2},'Heals nearby allies'),fin:{n:'Glow',every:4,kind:'mend',p:{m:1,heal:1.4},d:'strike that heals allies'}}),
-    troop({key:'drakelet',name:'Drake Companion',cost:4,hp:900,dmg:88,spd:1.2,r:.42,art:F+'companion-drake.webp',c1:'#e0a03a',kind:'beast',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Belch','bolt',{m:1.2,boom:40},'A small fireball'),fin:{n:'Snap',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
+    troop({key:'drakelet',name:'Drake Companion',cost:4,hp:900,dmg:88,spd:.92,r:.42,fly:true,style:'tank',art:F+'companion-drake.webp',c1:'#e0a03a',kind:'beast',atk:'splash',atkD:'A slow flyer. Shots from the ground tear it up',sk:sk('Belch','bolt',{m:1.2,boom:40},'A small fireball'),fin:{n:'Snap',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
     troop({key:'colossus',name:'Colossus',cost:8,hp:7200,dmg:260,hit:1.55,spd:.68,r:.9,sight:6.5,art:F+'colossus.webp',c1:'#ffcf5a',kind:'troop',unit:'troop',role:'Tank',atk:'splash',atkD:'A fist that splashes the lane',rarity:'legendary',sk:[{n:'Cataclysm',t:'nova',cd:12,r:200,p:{m:1.4,r:160,stun:.6},cdc:12,d:'Slams everything around it, stunning'}],fin:{n:'World split',every:3,kind:'shock',p:{m:1.7,r:140,stun:.6},d:'blast at the target'}}),
+    troop({key:'squad',name:'Minion Squad',cost:2,count:3,style:'swarm',hp:165,dmg:28,hit:.85,spd:1.45,r:.26,art:M+'wolf.webp',c1:'#d7c27a',kind:'troop',atkD:'Three quick lane minions',sk:[],fin:null,pack:[
+      {art:S+'reaver.webp',hp:165,dmg:28,spd:1.45,r:.26,ranged:false},
+      {art:S+'reaver.webp',hp:165,dmg:28,spd:1.45,r:.26,ranged:false},
+      {art:S+'reaver.webp',hp:165,dmg:28,spd:1.45,r:.26,ranged:false}]}),
+    troop({key:'horde',name:'Minion Horde',cost:6,count:6,style:'swarm',hp:200,dmg:32,hit:.9,spd:1.35,r:.28,art:M+'brute.webp',c1:'#e0a03a',kind:'troop',atkD:'Four slashers and two shooters',sk:[],fin:null,strong:'Tanks',weak:'Splash, Arrows and Bombs',pack:[
+      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'ranger.webp',hp:150,dmg:30,spd:1.15,r:.26,ranged:true,rng:4.4,hit:1,atk:'kite'},
+      {art:S+'ranger.webp',hp:150,dmg:30,spd:1.15,r:.26,ranged:true,rng:4.4,hit:1,atk:'kite'}]}),
     troop({key:'fireball',name:'Fireball',cost:4,spell:'fire',hp:1,dmg:1,art:P+'pyra.webp',c1:'#ff6a2a',role:'Mage',kind:'spell',atkD:'A ball of fire',sk:[],fin:{n:'Blast',every:99,kind:'heavy',p:{m:1},d:'exploding shot'}}),
     troop({key:'freeze',name:'Freeze',cost:3,spell:'freeze',hp:1,dmg:1,art:P+'isolde.webp',c1:'#9fd8ff',role:'Mage',kind:'spell',atkD:'Locks a group in ice',sk:[],fin:{n:'Chill',every:99,kind:'frost',p:{m:1},d:'chilling strike'}}),
     troop({key:'arrows',name:'Arrows',cost:3,spell:'arrows',hp:1,dmg:1,art:P+'ranger.webp',c1:'#f4e4c4',role:'Marksman',kind:'spell',atkD:'A rain of arrows',sk:[],fin:{n:'Volley',every:99,kind:'volley',p:{m:1},d:'several shots at once'}}),
@@ -90,8 +117,8 @@ function makeCard(h){const R=ROLES[h.role]||ROLES.Fighter,T=TWEAK[h.key]||{},bas
   const rng=R.ranged?Math.max(4.4,Math.min(6.6,R.rng*(h.rng||base)/base)):Math.max(.85,Math.min(1.7,R.rng*(h.rng||base)/base));
   const sk=(h.sk||[]).slice(0,3).map(normSk).map(s=>Object.assign(s,{d:(descS[s.t]||(()=>'A signature strike'))(s.p),cdc:SKILL_CD(s)}));
   const fin=normFin(h.fin);if(fin)fin.d=descF[fin.kind]||'signature strike';
-  return{key:h.key,name:h.name,role:h.role,c1:h.c1||'#ffcf5a',c2:h.c2||'#3a2a10',lore:h.lore||'',atk:h.atk||'melee',atkD:ATKC[h.atk]||'Heavy single strikes',
-    cost:T.cost||R.cost,hp:T.hp||R.hp,dmg:R.dmg,hit:R.hit,rng:+rng.toFixed(2),spd:T.spd||R.spd,r:R.r,sight:R.sight,ranged:!!R.ranged,fly:!!T.fly,tgt:T.tgt||'any',sk,fin,H:h}}
+  return tagStyle({key:h.key,name:h.name,role:h.role,c1:h.c1||'#ffcf5a',c2:h.c2||'#3a2a10',lore:h.lore||'',atk:h.atk||'melee',atkD:ATKC[h.atk]||'Heavy single strikes',
+    cost:T.cost||R.cost,hp:T.hp||R.hp,dmg:R.dmg,hit:R.hit,rng:+rng.toFixed(2),spd:T.spd||R.spd,r:R.r,sight:R.sight,ranged:!!R.ranged,fly:!!T.fly,tgt:T.tgt||'any',sk,fin,H:h})}
 function cards(){if(!CARDS){CARDL=roster().map(makeCard);EXTRA=makeTroops();CARDS=Object.fromEntries(CARDL.concat(EXTRA).map(c=>[c.key,c]))}return CARDL}
 function pool(){cards();return EXTRA.concat(CARDL)}
 const card=k=>(cards(),CARDS[k]);
@@ -145,13 +172,17 @@ function castSpell(S,sd,c,x,y){const src={side:sd,x,y,id:0,c},col=c.c1;
   else if(c.spell==='bonk'){hit(1.25,260,t=>stun(t,.9),true);fx(S,'bonk',x,y,{r:1.25,t:.4,col:'#ffcf5a',pow:5});S.ev.push({k:'shake',a:.55})}
   else{const r=1.9;for(const t of S.units){if(t.dead||t.side===sd||isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){stun(t,2.2);slow(t,.55,2.2)}}
     fx(S,'frost',x,y,{r,col,t:.7})}}
+function deployAt(S,sd,c,x,y,o){o=o||{};if(!(c.count>1))return spawn(S,sd,c,x,y,o);
+  const out=[];for(let i=0;i<c.count;i++){const p=(c.pack&&c.pack[i])||{},one=Object.assign({},c,p,{sk:p.sk||[],fin:p.fin||null,count:1});
+    const ox=(i-(c.count-1)/2)*.36;out.push(spawn(S,sd,one,x+ox*.35,y+(i%2)*.1,Object.assign({kind:'troop',noSkills:true,dep:.25},o)))}
+  return out[0]}
 function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&&card(k);if(!c||P.aether<c.cost)return null;
   if(c.spell){if(!(x>=.4&&x<=W-.4&&y>=.4&&y<=H-.4))return null;
     P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
     castSpell(S,sd,c,x,y);S.ev.push({k:'play',side:sd,key:k,x,y,spell:c.spell});fx(S,'deploy',x,y,{r:1.4,col:c.c1,t:.45});return{spell:c.spell,x,y}}
   if(!canDeploy(S,sd,x,y))return null;
   P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
-  const u=spawn(S,sd,c,x,y,{kind:c.unit||'hero'});S.ev.push({k:'play',side:sd,key:k,x,y});fx(S,'deploy',x,y,{r:1.2,col:c.c1,t:.6});return u}
+  const u=deployAt(S,sd,c,x,y,{kind:c.unit||'hero'});S.ev.push({k:'play',side:sd,key:k,x,y,n:c.count||1});fx(S,'deploy',x,y,{r:c.count>1?1.6:1.2,col:c.c1,t:.6});return u}
 function spawn(S,sd,c,x,y,o){o=o||{};const u={id:S.nid++,kind:o.kind||'hero',key:c.key,c,side:sd,x,y,r:c.r*(o.scale||1),hp:c.hp*(o.hpm||1),max:c.hp*(o.hpm||1),
   dmg:c.dmg*(o.dmgm||1),hit:c.hit,rng:c.rng,spd:c.spd,sight:c.sight,ranged:c.ranged,fly:c.fly,tgt:o.tgt||c.tgt,cd:.3,dep:o.dep==null?DEPLOY:o.dep,
   sk:o.noSkills?[]:c.sk.map((s,i)=>({s,cd:[.4,2.2,4][i]})),fin:o.noSkills?null:c.fin,hits:0,stk:0,lastT:0,target:null,face:fwd(sd),
@@ -159,7 +190,16 @@ function spawn(S,sd,c,x,y,o){o=o||{};const u={id:S.nid++,kind:o.kind||'hero',key
   life:o.life||0,atkA:0,castA:0,mv:0,lastCast:''};S.units.push(u);return u}
 
 // ---------- damage ----------
-function hurt(S,src,t,amt,o){if(!t||t.dead||!(amt>0))return 0;o=o||{};
+function edge(src,t){if(!src||!src.c||!t||!t.c||isB(t)||isB(src))return 1;if(src.kind==='hero'&&t.kind==='hero')return 1;const a=src.c.style,d=t.c.style;let m=1;
+  if(a==='slasher'&&d==='shooter')m*=1.8;
+  if(a==='slasher'&&d==='tank')m*=.4;
+  if(a==='shooter'&&d==='tank')m*=1.75;
+  if(a==='shooter'&&t.fly&&(t.spd||1)<=1.15)m*=1.4;
+  if(a==='swarm'&&d==='tank')m*=1.15;
+  if(a==='tank'&&d==='slasher')m*=1.5;
+  if(d==='swarm'&&(src.c.atk==='splash'||src.c.spell==='arrows'||src.c.spell==='bomb'||src.c.spell==='fire'))m*=2.6;
+  return m}
+function hurt(S,src,t,amt,o){if(!t||t.dead||!(amt>0))return 0;o=o||{};amt*=edge(src,t);
   if(isB(t)&&o.skill)amt*=.45;
   if(t.kind==='keep'&&!t.active){t.active=true;S.ev.push({k:'wake',side:t.side})}
   if(t.sh>0){const a=Math.min(t.sh,amt);t.sh-=a;amt-=a}
@@ -343,6 +383,10 @@ function unitStep(S,u,dt){
   const t=acquire(S,u);u.target=t;
   if(u.silT<=0)for(const k of u.sk){k.cd-=dt;if(k.cd<=0){if(cast(S,u,k.s)){k.cd=k.s.cdc;break}else k.cd=.25}}
   if(u.dead||S.over||!u.target)return;const T=u.target;
+  if(u.c&&u.c.atk==='kite'&&!T.ranged&&!isB(T)&&gap(u,T)<Math.min(u.rng-.2,2.8)){
+    const dx=u.x-T.x,dy=u.y-T.y,m=Math.hypot(dx,dy)||1;moveTo(u,u.x+dx/m*3,u.y+dy/m*3,dt);
+    if(u.cd<=0&&gap(u,T)<=u.rng){attack(S,u,T);if(u.frenzyT>0)u.frenzy=Math.min(8,u.frenzy+1)}
+    return}
   if(gap(u,T)<=u.rng){if(u.cd<=0){attack(S,u,T);if(u.frenzyT>0)u.frenzy=Math.min(8,u.frenzy+1)}}
   else moveTo(u,T.x,T.y,dt)}
 function separate(S){const L=S.units;for(let i=0;i<L.length;i++){const a=L[i];if(a.dead)continue;for(let j=i+1;j<L.length;j++){const b=L[j];if(b.dead||a.fly!==b.fly&&!isB(a)&&!isB(b))continue;
@@ -393,6 +437,27 @@ function drain(S){const e=S.ev;S.ev=[];return e}
 // a ready-made deck of 8 (the same mix the AI builds), for a first-time player
 function deckFor(level,seed){return aiDeck({rand:mulberry(seed||(Math.random()*1e9|0))},level||'normal')}
 // a Clash-style first deck: cheap troops, a beast, a guardian, a hero, a spell, and the Colossus
-function showcase(){return['swords','wolf','archers','fireball','golem','gflame','warden','colossus']}
-return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,isB,mine,fwd,hurt,spawn,cast,_test:{acquire,waypoint,canHit,foes}}})();
+function showcase(){return['squad','horde','swords','archers','golem','arrows','gstone','warden']}
+// equal-elixir scrap with towers removed: 0 if A has more health left, 1 if B does
+function duel(keyA,keyB,seed){const A=card(keyA),B=card(keyB),lcm=(x,y)=>{let a=x,b=y;while(b){const t=b;b=a%b;a=t}return x*y/a};
+  const e=lcm(A.cost,B.cost),nA=e/A.cost,nB=e/B.cost;
+  if(A.spell||B.spell){const spell=A.spell?A:B,swarm=A.spell?B:A,sdSpell=A.spell?0:1;
+    const S=create({seed:seed||1,decks:[Array(8).fill('warden'),Array(8).fill('warden')]});S.units=[];
+    const n=e/swarm.cost;for(let i=0;i<n;i++)deployAt(S,1-sdSpell,swarm,9,20,{dep:0,noSkills:true,kind:'troop'});
+    const start=S.units.reduce((s,u)=>s+u.max,0);
+    for(let i=0;i<e/spell.cost;i++)castSpell(S,sdSpell,spell,9,20);
+    for(let i=0;i<30;i++)step(S,1/30);
+    const left=S.units.filter(u=>!u.dead).reduce((s,u)=>s+u.hp,0)/Math.max(1,start);
+    const spellWins=left<.45;return{a:sdSpell===0?1-left:left,b:sdSpell===1?1-left:left,fa:sdSpell===0?1-left:left,fb:sdSpell===1?1-left:left,win:spellWins?(A.spell?0:1):(A.spell?1:0),elixir:e,nA,nB,left}}
+  const S=create({seed:seed||1,decks:[Array(8).fill('warden'),Array(8).fill('warden')]});S.units=[];
+  const gapY=(A.style==='shooter'||B.style==='shooter')?4.4:2.2;
+  const drop=(sd,c,n,y)=>{const sp=c.style==='shooter'?2.3:1.15;for(let i=0;i<n;i++){const x=9+(i-(n-1)/2)*sp;deployAt(S,sd,c,x,y,{dep:0,noSkills:true,kind:'troop'})}};
+  drop(0,A,nA,24);drop(1,B,nB,24-gapY);
+  const start=sd=>S.units.filter(u=>!isB(u)&&u.side===sd).reduce((s,u)=>s+(u.max||u.hp),0);
+  const sA=start(0),sB=start(1);
+  for(let i=0;i<30*36;i++){step(S,1/30);const live=sd=>S.units.some(u=>!u.dead&&!isB(u)&&u.side===sd);if(!live(0)||!live(1))break}
+  const hp=sd=>S.units.filter(u=>!u.dead&&!isB(u)&&u.side===sd).reduce((s,u)=>s+u.hp,0);const a=hp(0),b=hp(1);
+  const fa=sA?a/sA:0,fb=sB?b/sB:0;
+  return{a,b,fa,fb,win:Math.abs(fa-fb)<.04?-1:fa>fb?0:1,elixir:e,nA,nB}}
+return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,_test:{acquire,waypoint,canHit,foes}}})();
 if(typeof window!=='undefined')window.CB=CB;
