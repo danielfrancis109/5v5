@@ -376,7 +376,8 @@ const MON_ART={sprites:{},url(key){return `assets/monsters/${key}.webp`}};
 function monArtReady(key){const img=MON_ART.sprites[key];return img&&img.complete&&img.naturalWidth>0?img:null}
 function preloadMonsterArt(){
   if(typeof Image!=='function'||typeof MON==='undefined')return;
-  for(const key in MON){let img;try{img=new Image()}catch(e){return}if(!img)return;
+  for(const key in MON){if(MON[key].feat)continue; // guardians are drawn from assets/features/<feat>.webp
+    let img;try{img=new Image()}catch(e){return}if(!img)return;
     img.decoding='async';img.onload=()=>{if(img.naturalWidth)MON_ART.sprites[key]=img};img.onerror=()=>{};
     try{img.src=MON_ART.url(key)}catch(e){return}}}
 preloadMonsterArt();
