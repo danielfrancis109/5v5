@@ -1,6 +1,9 @@
-// ===== Ascent Arena — art: hero portraits (SVG) and animated in-game sprites (canvas) =====
-// To swap in real animation later: set HEROES[key].sprite = {img, frames:{idle:[...],walk:[...],attack:[...],cast:[...]}, fw, fh}
-// drawHeroSprite() uses it automatically when present; otherwise it draws the procedural figure below.
+// ===== Ascent Arena — art: hero portraits and in-game sprites =====
+// Painted assets (drop-in, one file per hero key from js/data.js):
+//   assets/heroes/portraits/<key>.webp   3:4 card art, full-bleed
+//   assets/heroes/sprites/<key>.webp     square, transparent, character facing screen-right, feet near the bottom
+// Until a file has loaded, portraits fall back to the code-drawn figure and the battlefield keeps the procedural rig.
+// A sprite sheet still wins if HEROES[key].sprite = {img, frames:{idle,walk,attack,cast}, fw, fh}.
 const SKINS=['#f1c9a5','#d9a37c','#a8714f','#7a4a32','#e8b48f','#c98e6a'];
 const hashK=s=>[...s].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7);
 const skinOf=h=>h.look.skin||SKINS[Math.abs(hashK(h.key))%SKINS.length];
@@ -126,14 +129,14 @@ function drawHeroSprite(cx,h,T){
 // ---- lobby backdrop ----
 function lobbyArt(){let s='';for(let i=0;i<60;i++){const x=(i*137)%1600,y=(i*71)%420,r=(i%3)+.6;s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${.2+(i%5)/10}"/>`}
   return`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140b2a"/><stop offset=".55" stop-color="#4a1f3d"/><stop offset=".8" stop-color="#c2553a"/><stop offset="1" stop-color="#ffb04a"/></linearGradient>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1428"/><stop offset=".55" stop-color="#33264a"/><stop offset=".8" stop-color="#c2553a"/><stop offset="1" stop-color="#ffb04a"/></linearGradient>
 <radialGradient id="sun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".4" stop-color="#ffb04a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb04a" stop-opacity="0"/></radialGradient>
-<linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1a14"/><stop offset="1" stop-color="#0b0807"/></linearGradient></defs>
+<linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a26"/><stop offset="1" stop-color="#06080d"/></linearGradient></defs>
 <rect width="1600" height="900" fill="url(#sky)"/>${s}
 <circle cx="1050" cy="640" r="260" fill="url(#sun)"/>
-<path d="M0 640 L120 520 L220 600 L360 440 L470 560 L600 470 L760 600 L900 500 L1040 590 L1180 450 L1320 560 L1460 480 L1600 570 L1600 900 L0 900Z" fill="#2b1630"/>
-<path d="M980 560 L980 430 L1000 430 L1000 400 L1015 380 L1030 400 L1030 430 L1060 430 L1060 360 L1080 330 L1100 360 L1100 430 L1130 430 L1130 400 L1145 380 L1160 400 L1160 560Z" fill="#1c0f22"/>
-<path d="M0 720 L200 640 L400 700 L640 620 L860 700 L1100 650 L1340 720 L1600 660 L1600 900 L0 900Z" fill="#1d1018"/>
+<path d="M0 640 L120 520 L220 600 L360 440 L470 560 L600 470 L760 600 L900 500 L1040 590 L1180 450 L1320 560 L1460 480 L1600 570 L1600 900 L0 900Z" fill="#1a2036"/>
+<path d="M980 560 L980 430 L1000 430 L1000 400 L1015 380 L1030 400 L1030 430 L1060 430 L1060 360 L1080 330 L1100 360 L1100 430 L1130 430 L1130 400 L1145 380 L1160 400 L1160 560Z" fill="#10142a"/>
+<path d="M0 720 L200 640 L400 700 L640 620 L860 700 L1100 650 L1340 720 L1600 660 L1600 900 L0 900Z" fill="#0e1220"/>
 <ellipse cx="800" cy="900" rx="900" ry="190" fill="url(#gr)"/>
 <ellipse cx="800" cy="820" rx="520" ry="60" fill="none" stroke="#ffcf5a" stroke-opacity=".25" stroke-width="3"/>
 </svg>`}
@@ -225,3 +228,31 @@ portrait=portrait2;
   if(L.hair&&!COVER.has(h.H.look.helm)&&L.hs!=='short'){cx.fillStyle=L.hair;cx.beginPath();cx.moveTo(-r*.5,-r*.9);cx.quadraticCurveTo(-r*.8,-r*.2,-r*.45,r*.05);cx.lineTo(-r*.3,-r*.6);cx.fill()}
   cx.fillStyle=L.glow?shade(h.H.c1,.7):'#f8f4ee';cx.beginPath();cx.arc(r*.12,-r*.78,r*.07,0,7);cx.arc(r*.34,-r*.78,r*.07,0,7);cx.fill();
   cx.restore()}}
+
+// ---------- painted WebP assets ----------
+// HERO_ART.sprites / .portraits hold decoded images keyed by hero. gfx.js draws a sprite only once
+// naturalWidth is set, so a 404 or a slow decode keeps the procedural figure for that hero.
+// size: on-screen height of the square in world pixels. foot: fraction down the square where the
+// soles are (these sheets keep the feet 16px above the bottom of a 384 canvas, so 368/384).
+// The painter places that line on the team ring: foot = 368/384 - 10/size.
+const HERO_ART={portraits:{},sprites:{},size:70,foot:0.816,
+  url(key,kind){return `assets/heroes/${kind==='sprite'?'sprites':'portraits'}/${key}.webp`}};
+function heroArtReady(kind,key){const img=HERO_ART[kind]&&HERO_ART[kind][key];return img&&img.complete&&img.naturalWidth>0?img:null}
+function preloadHeroArt(){
+  if(typeof Image!=='function')return;
+  for(const key in HEROES){for(const kind of ['sprites','portraits']){
+    let img;try{img=new Image()}catch(e){return}
+    if(!img)return;
+    img.decoding='async';
+    img.onload=()=>{if(img.naturalWidth)HERO_ART[kind][key]=img};
+    img.onerror=()=>{};
+    try{img.src=HERO_ART.url(key,kind==='sprites'?'sprite':'portrait')}catch(e){return}
+  }}
+}
+preloadHeroArt();
+const portraitSVG=portrait;
+portrait=function(h,cls){
+  const rc=(typeof ROLE!=='undefined'&&ROLE[h.role])?ROLE[h.role].c:(h.c1||'#ffcf5a');
+  const src=HERO_ART.url(h.key,'portrait');
+  return `<span class="hart${cls?' '+cls:''}" style="--rc:${rc}"><img class="hart-img" alt="" draggable="false" decoding="async" src="${src}" onload="this.classList.add('on')" onerror="this.remove()">${portraitSVG(h,'')}</span>`;
+};

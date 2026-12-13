@@ -4,6 +4,7 @@
 // 3. the real server over WebSockets: rooms from a code, picks, start, several players, leaving and coming back
 'use strict';
 const assert = require('assert');
+const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 const http = require('http');
@@ -120,7 +121,7 @@ function startServer(port) {
   p.log = () => log;
   return p;
 }
-function get(port, p) { return new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: p }, r => { let b = ''; r.on('data', d => { b += d }); r.on('end', () => res({ status: r.statusCode, body: b })) }).on('error', rej)) }
+function get(port, p) { return new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: p }, r => { const chunks = []; r.on('data', d => { chunks.push(d) }); r.on('end', () => res({ status: r.statusCode, headers: r.headers, body: Buffer.concat(chunks).toString('utf8') })) }).on('error', rej)) }
 
 // a test player: keeps the latest room info, builds the world from the updates, and records events
 class Client {
@@ -162,6 +163,23 @@ async function server() {
       assert.strictEqual((await get(port, '/js/net.js')).status, 200);
       for (const p of ['/server/room.js', '/server/package.json', '/README.md', '/.git/config', '/js/../server/server.js', '/%2e%2e/etc/passwd', '/tools/'])
         assert.strictEqual((await get(port, p)).status, 404, p);
+      const probe = path.join(__dirname, '../../assets/heroes/portraits/_probe.webp');
+      const monster = path.join(__dirname, '../../assets/monsters/_probe.webp');
+      const tiny = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64');
+      fs.mkdirSync(path.dirname(probe), { recursive: true });
+      fs.mkdirSync(path.dirname(monster), { recursive: true });
+      fs.writeFileSync(probe, tiny);
+      fs.writeFileSync(monster, tiny);
+      try {
+        const art = await get(port, '/assets/heroes/portraits/_probe.webp');
+        assert.strictEqual(art.status, 200);
+        assert.strictEqual(art.headers['content-type'], 'image/webp');
+        assert.match(art.headers['cache-control'], /max-age=604800/);
+        const mob = await get(port, '/assets/monsters/_probe.webp');
+        assert.strictEqual(mob.status, 200);
+        assert.strictEqual(mob.headers['content-type'], 'image/webp');
+        assert.match(mob.headers['cache-control'], /max-age=604800/);
+      } finally { fs.unlinkSync(probe); fs.unlinkSync(monster); }
     });
 
     const A = new Client(port, 'A'), B = new Client(port, 'B'), C = new Client(port, 'C');

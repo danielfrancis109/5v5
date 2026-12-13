@@ -156,14 +156,15 @@ HOOK.world.push(()=>{if(!G.ults)return;for(const z of G.ults){if(!onCam(z.x,z.y,
   return _dh(h)}}
 
 // ---------- cut-in: a banner across the screen when an ultimate fires nearby ----------
-const IMG={};function heroImg(k){if(IMG[k])return IMG[k];const i=new Image();let s=portrait(HEROES[k]);if(!/xmlns=/.test(s))s=s.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);return IMG[k]=i}
+// the cut-in uses the painted portrait once it has loaded, else the code-drawn one
+const IMG={};function heroImg(k){const P=typeof heroArtReady==='function'&&heroArtReady('portraits',k);if(P)return P;if(IMG[k])return IMG[k];const i=new Image();const draw=typeof portraitSVG==='function'?portraitSVG:portrait;let s=draw(HEROES[k],'');if(!/xmlns=/.test(s))s=s.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);return IMG[k]=i}
 HOOK.screen.push((vw,vh)=>{const c=cutNow;if(!c||!G.me)return;const U=ULT[c.key];if(!U)return;const t=c.t,inA=Math.min(1,t/.18),out=t>1.2?Math.max(0,1-(t-1.2)/.3):1,a=inA*out,g=cx;
   const ally=c.h.team===G.me.team,y=vh*.3,H=Math.min(110,vh*.2),slide=(1-ease(inA))*vw*.6*(ally?-1:1),x0=slide;g.save();g.globalAlpha=a;
   const gr=g.createLinearGradient(0,0,vw,0);gr.addColorStop(0,'rgba(10,6,4,0)');gr.addColorStop(.2,'rgba(10,6,4,.82)');gr.addColorStop(.8,'rgba(10,6,4,.82)');gr.addColorStop(1,'rgba(10,6,4,0)');
   g.translate(x0,0);g.fillStyle=gr;g.beginPath();g.moveTo(0,y+12);g.lineTo(vw,y);g.lineTo(vw,y+H-12);g.lineTo(0,y+H);g.fill();
   g.fillStyle=gRgba(U.col,.95);g.fillRect(vw*.12,y+5,vw*.76,3);g.fillRect(vw*.12,y+H-8,vw*.76,3);
   const sw=((t*1.4)%1)*vw;const sh=g.createLinearGradient(sw-120,0,sw+120,0);sh.addColorStop(0,'rgba(255,255,255,0)');sh.addColorStop(.5,'rgba(255,255,255,.18)');sh.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sh;g.fillRect(0,y,vw,H);
-  const im=heroImg(c.key),ih=H*1.35,iw=ih*200/240,ix=ally?vw*.18:vw*.82-iw;if(im.complete&&im.naturalWidth){g.save();g.beginPath();g.rect(ix,y-ih+H,iw,ih);g.clip();g.drawImage(im,ix,y-ih+H+4,iw,ih);g.restore()}
+  const im=heroImg(c.key),painted=typeof heroArtReady==='function'&&im===heroArtReady('portraits',c.key),ih=H*1.35,iw=painted?H*1.25:ih*200/240,ix=ally?vw*.18:vw*.82-iw;if(im.complete&&im.naturalWidth){g.save();if(painted){const nw=im.naturalWidth,nh=im.naturalHeight,sh=nw*H/iw;g.beginPath();g.rect(ix,y+8,iw,H-16);g.clip();g.drawImage(im,0,nh*.03,nw,Math.min(nh,sh),ix,y+8,iw,H-16);for(const [e0,e1] of [[ix,ix+iw*.28],[ix+iw,ix+iw*.72]]){const f=g.createLinearGradient(e0,0,e1,0);f.addColorStop(0,'rgba(10,6,4,.95)');f.addColorStop(1,'rgba(10,6,4,0)');g.fillStyle=f;g.fillRect(Math.min(e0,e1),y,Math.abs(e1-e0),H)}}else{g.beginPath();g.rect(ix,y-ih+H,iw,ih);g.clip();g.drawImage(im,ix,y-ih+H+4,iw,ih)}g.restore()}
   const tx=ally?ix+iw+18:ix-18;g.textAlign=ally?'left':'right';g.textBaseline='middle';g.font=`700 ${Math.round(H*.2)}px "Barlow Condensed",sans-serif`;g.fillStyle=ally?'#8fc1ff':'#ff9aa4';
   g.fillText((c.h===G.me?'YOU':c.h.H.name.toUpperCase())+' · ULTIMATE',tx,y+H*.3);g.font=`900 ${Math.round(H*.38)}px Cinzel,serif`;g.lineWidth=5;g.strokeStyle='rgba(10,6,4,.9)';g.strokeText(U.n,tx,y+H*.66);g.fillStyle=U.col;g.fillText(U.n,tx,y+H*.66);g.restore()});
 

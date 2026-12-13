@@ -84,7 +84,7 @@ function renderOnline() {
   const seated = me.team === 0 || me.team === 1;
   const pick = seated && R.state === 'lobby' ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
     <div class="chips"><span class="lab">Spell</span>${C.spells.map(k => chip(me.spell === k, `data-on="spell" data-v="${k}"`, esc(SPELLS[k].n))).join('')}</div>
-    <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${portrait(h)}<span class="hn">${esc(h.name)}</span><span class="hr">${h.role}</span></button>` }).join('')}</div>` : '';
+    <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
   const blocked = !ready.length ? 'Join a team to start' : !R.startIn && ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
   const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdText()}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';

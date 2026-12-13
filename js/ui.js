@@ -23,7 +23,12 @@ for(const b of document.querySelectorAll('[data-go]'))b.addEventListener('click'
 
 // ---------- hero gallery ----------
 let gRole='All';
-function heroCard(h,sel){return`<button class="hc${sel?' sel':''}${window.isUnlocked&&!isUnlocked(h.key)?' locked':''}" data-h="${h.key}" style="--rc:${ROLE[h.role].c}">${portrait(h)}${window.heroBadge?heroBadge(h):''}<span class="hn">${esc(h.name)}</span><span class="hr">${h.role}</span></button>`}
+const ROLE_TAG={Tank:['Durable frontline','shield'],Fighter:['Brawl and sustain','sword'],Assassin:['Mobility / burst','dagger'],Mage:['Burst / control','flame'],Marksman:['Ranged damage','bow'],Support:['Heal and save','plus']};
+function roleGlyph(kind){const p={shield:'<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/>',sword:'<path d="M14.5 4.5 20 10l-8 8-2-2L5 21l-2-2 5-5-2-2z"/>',dagger:'<path d="M14 4l6 6-6 1-5 5-2-2 5-5zM5 19l4-4"/>',flame:'<path d="M12 3s5 4.5 5 9a5 5 0 0 1-10 0c0-1.5.8-3 1.6-4.2.2 1.8 1.5 2.6 2.2 2.2C10 7 12 3 12 3z"/>',bow:'<path d="M6 18c5-1.5 7-5 7-12M6 18c5 1.6 9 1.6 13 0M13 6v12"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+  return `<svg class="hc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p[kind]||p.shield}</svg>`}
+function heroCardInner(h){const tag=ROLE_TAG[h.role]||ROLE_TAG.Fighter;
+  return `<span class="hc-top"><span class="hn">${esc(h.name)}</span><span class="hr">${h.role}</span></span>${portrait(h)}${window.heroBadge?heroBadge(h):''}<span class="hc-foot">${roleGlyph(tag[1])}<span><b>${h.role}</b><small>${tag[0]}</small></span></span>`}
+function heroCard(h,sel){return`<button class="hc${sel?' sel':''}${window.isUnlocked&&!isUnlocked(h.key)?' locked':''}" data-h="${h.key}" style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>`}
 function roleTabs(cur,attr){return['All',...RL].map(r=>`<button aria-pressed="${r===cur}" data-${attr}="${r}">${r}</button>`).join('')}
 function renderGallery(){$('gTabs').innerHTML=roleTabs(gRole,'gr');$('gGrid').innerHTML=keys.map(k=>HEROES[k]).filter(h=>gRole==='All'||h.role===gRole).map(h=>heroCard(h)).join('')}
 $('gTabs').onclick=e=>{const b=e.target.closest('[data-gr]');if(b){gRole=b.dataset.gr;renderGallery()}};
@@ -184,6 +189,6 @@ function mgDraw(){const S=MGS;if(!S)return;const{w,h}=S;mx.setTransform(dpr,0,0,
 // an online match (G.net) keeps running while the shop is open
 let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(MGS&&!$('mgplay').hidden){mgStep(dt);mgDraw()}else{if(G.running&&(!G.paused||G.net)){update(dt*(G.speedMul||1));hud(dt)}draw()}for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
-Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS});
+Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS,heroCardInner});
 show('lobby');requestAnimationFrame(loop);
 }
