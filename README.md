@@ -35,6 +35,7 @@ Tap **Quick match** to join an open lobby with other players, or create a lobby 
 | Move | Drag on the left half of the screen | WASD or arrow keys |
 | Attack | Hold Attack (standing still auto-attacks) | Space |
 | Skills | Tap to auto-target, drag to aim, hold to read what it does | 1, 2, 3 |
+| Ultimate (from level 10) | Gold ultimate button: tap, or drag to aim | R or 4 |
 | Battle spell 1 | Inner spell button (next to Home) | F |
 | Battle spell 2 | Outer spell button | C |
 | Ward | Ward button | V |
@@ -52,7 +53,8 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - its own basic-attack style;
   - a finisher that fires every 3rd to 5th hit;
   - a passive;
-  - 3 skills with ranks: taunts, knock-ups, transformations, attack-speed frenzies, untargetable strikes, summons, clones, traps, walls, arenas, channelled barrages, map-wide ultimates, silences and guardian saves.
+  - 3 skills with ranks: taunts, knock-ups, transformations, attack-speed frenzies, untargetable strikes, summons, clones, traps, walls, arenas, channelled barrages, map-wide ultimates, silences and guardian saves;
+  - an ultimate that unlocks at level 10: 25 of them, each with its own effects and a cut-in banner, such as Warden's Ninth Gate dome, Lancer's Dragon's Descent, Mystic's Starfall, Pyra's Phoenix Rebirth and Lumen's Dawnbringer, which brings a fallen ally back. AI heroes use theirs, and they work online.
 - **Map:**
   - 4 lanes with 2 towers each plus a core per team;
   - a jungle with 12 camps, the Red and Blue buffs, and the Drake and Titan bosses;
@@ -72,6 +74,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - answer quick-chat pings.
 - **Progression:** account level, coins, hero mastery, match history, and optional hero unlocks (all heroes are free by default).
 - **Interface:**
+  - a main menu on painted citadel art, with the featured hero, a badge naming their level 10 ultimate, and swipe to change hero on a phone;
   - kill feed, scoreboard and death recap;
   - objective timers, off-screen enemy arrows and segmented health bars;
   - a button layout editor;
@@ -98,8 +101,11 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ui.js` | Menus, hero gallery, draft, shop, battle HUD, mini games, main loop |
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
+| `js/ultra.js` | Level 10 ultimates: the 25 ultimates' rules, their zones, AI use, and the unlock |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
+| `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
+| `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
 | `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |

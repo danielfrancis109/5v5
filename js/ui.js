@@ -45,7 +45,7 @@ function growthTable(h){const a=heroStats(h,1),m=heroStats(h,8),b=heroStats(h,15
   return`<table class="gt"><tr><th></th><th>Lv 1</th><th>Lv 8</th><th>Lv 15</th></tr>${[['Move','spd'],['Atk/s','as'],['Power','dmg'],['Shield','sh'],['Health','hp']].map(([l,k])=>`<tr><td>${l}</td><td>${f(k,a[k])}</td><td>${f(k,m[k])}</td><td>${f(k,b[k])}</td></tr>`).join('')}</table>`}
 function detailHTML(h){return`<div class="dArt">${portrait(h,'big')}${window.previewHTML?previewHTML(h):''}</div><div class="dBody"><span class="rolechip" style="--rc:${ROLE[h.role].c}">${h.role}</span><h2>${esc(h.name)}</h2><p class="lore">${esc(h.lore)}</p>
   <h3>Basic attack</h3><p>${ATKD[h.atk]} Range ${h.rng||ROLE[h.role].rng}.</p><h3>Finisher: ${esc(h.fin.n)}</h3><p>Every ${h.fin.every}${['','st','nd','rd','th','th'][h.fin.every]} attack becomes a ${esc(h.fin.d)}.</p>${passiveHTML(h)}<div class="bwrapx" data-k="${h.key}">${buildHTML(h)}</div><h3>Growth from level 1 to 15</h3>${growthTable(h)}${statBars(h)}
-  <h3>Skills</h3><ul class="skl">${h.sk.map(s=>`<li><b>${esc(s.n)}</b><small>Lv ${s.lv} · ${s.cd}s</small><span>${esc(s.d)}</span></li>`).join('')}</ul></div>`}
+  <h3>Skills</h3><ul class="skl">${h.sk.map(s=>`<li><b>${esc(s.n)}</b><small>Lv ${s.lv} · ${s.cd}s</small><span>${esc(s.d)}</span></li>`).join('')}</ul>${h.ult?`<h3>Ultimate · unlocks at level 10</h3><div class="ultd" style="--uc:${h.ult.col}"><b>${esc(h.ult.n)}</b><small>${h.ult.cd}s cooldown · R or the gold button</small><span>${esc(h.ult.d)}</span></div>`:''}</div>`}
 function openDetail(k){feat=k;store.set('fav',k);$('detail').innerHTML=detailHTML(HEROES[k])+`<button class="x" id="dClose">Close</button>`;$('detail').hidden=false;$('dClose').onclick=()=>$('detail').hidden=true}
 
 // ---------- world kit ----------
