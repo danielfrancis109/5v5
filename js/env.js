@@ -189,14 +189,18 @@ function paintTrails(g){const pairs=[[[560,1020],[690,1310]],[[690,1310],[1000,1
   g.lineCap='round';g.lineJoin='round';
   for(const[a,b] of pairs){const segs=[[a,b],[[W-a[0],H-a[1]],[W-b[0],H-b[1]]]];
     for(const[p,q] of segs){if((p[0]-p[1])*(q[0]-q[1])<0)continue;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.strokeStyle=pat(g,'dirt');g.lineWidth=42;g.stroke();g.strokeStyle='rgba(28,20,12,.32)';g.lineWidth=14;g.stroke()}}}
-function paintFords(g){const seen=[];
+// Lane crossings. The animated river is drawn every frame on top of the baked map, so the
+// stone is painted again after that water. FORDS is the same list, used to keep streaks off the deck.
+const FORDS=[];
+function onBridge(x,y){for(const f of FORDS){const dx=x-f.x,dy=y-f.y,c=Math.cos(f.ang),s=Math.sin(f.ang),lx=dx*c+dy*s,ly=-dx*s+dy*c;if(lx>-130&&lx<140&&ly>-100&&ly<90)return true}return false}
+function paintFords(g,live){const seen=[];FORDS.length=0;
   const slabs=[[-112,-70,74,62],[-34,-78,80,66],[48,-68,72,60],[-96,0,78,64],[-14,6,82,60],[66,-2,68,62]];
   for(const k of LANE_KEYS){const p=LANES[k];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];let best=null,bd=1e9;
     for(let s=0;s<=1;s+=.02){const x=a[0]+(b[0]-a[0])*s,y=a[1]+(b[1]-a[1])*s,d=riverD(x,y);if(d<bd){bd=d;best=[x,y]}}
     if(!best||bd>80)continue;const[x,y]=best;if(x<420||y<420||x>W-420||y>H-420)continue;if(seen.some(([sx,sy])=>Math.hypot(sx-x,sy-y)<180))continue;seen.push([x,y]);
-    const dx=b[0]-a[0],dy=b[1]-a[1],ang=Math.atan2(dy,dx);
+    const dx=b[0]-a[0],dy=b[1]-a[1],ang=Math.atan2(dy,dx);FORDS.push({x,y,ang});
     g.save();g.translate(x,y);g.rotate(ang);
-    g.fillStyle='rgba(6,14,16,.5)';g.beginPath();g.ellipse(0,2,128,86,0,0,7);g.fill();
+    if(!live){g.fillStyle='rgba(6,14,16,.5)';g.beginPath();g.ellipse(0,2,128,86,0,0,7);g.fill()}
     slabs.forEach(([sx,sy,w,h],n)=>{g.fillStyle='#2a2620';g.beginPath();g.roundRect(sx+2,sy+3,w,h,7);g.fill();
       const gr=g.createLinearGradient(sx,sy,sx+w,sy+h);const v=118+(n%3)*16;gr.addColorStop(0,`rgb(${v+36},${v+26},${v+10})`);gr.addColorStop(1,`rgb(${v-28},${v-36},${v-44})`);
       g.fillStyle=gr;g.beginPath();g.roundRect(sx,sy,w,h,7);g.fill();

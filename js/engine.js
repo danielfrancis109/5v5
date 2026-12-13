@@ -26,6 +26,8 @@ function hurt(src,t,a,atk){if(!t||t.dead)return;if(t.kind==='crate'){if(src.kind
     if(atk&&src.pas.has('ember')&&t.kind!=='tower')a+=t.maxHp*PAS.ember.v(src.pasT.ember);src.fhT=0;src.atkT=G.T}
   if(t.kind==='monster'&&src.kind==='hero'&&t.camp)for(const o of t.camp.mons)if(!o.dead)o.aggro=src;
   a=Math.max(1,Math.round(a));if(t.kind==='hero'||t.kind==='monster'||src===G.me)burst(t.x,t.y-6,(t.sh||0)>0?'#bfe6ff':'#ffd9a0',3,120);if(t===G.me&&a>G.me.maxHp*.08)shake(4);const s=Math.min(t.sh||0,a);if(t.sh)t.sh-=s;t.hp-=a-s;t.hitT=G.T;
+  // a tower's arrow and bomb charges open only while enemy heroes or minions are actually hurting it
+  if(t.kind==='tower'&&a-s>0&&src&&(src.kind==='hero'||src.kind==='minion')&&src.team!==t.team)t.under=G.T;
   if(t.kind==='hero'){t.fhT=0;if(t.recallT>0){t.recallT=0;UI.flashFor(t,'Recall interrupted')}}
   if(t===G.me||src===G.me||t.kind==='hero')G.fx.push({k:'num',x:t.x+(Math.random()*16-8),y:t.y-t.r-10,t:t._big?1.1:.8,T:t._big?1.1:.8,txt:a,sz:t._big?24:src===G.me?17:15,col:s>=a?'#9fd8ff':t===G.me?'#ff9aa4':t._big?'#ffcf5a':'#fff'});
   if(atk&&src.kind==='hero'&&src.st.ls)healU(src,a*src.st.ls,true);
@@ -176,10 +178,10 @@ function setupWorld(mode,myKey,myLane){Object.assign(G,{units:[],projs:[],fx:[],
   const me=mkHero(myKey,0,false,myLane);G.me=me;G.units.push(me);
   if(mode==='classic'){const used=new Set([myKey]),pick=()=>{const k=Object.keys(HEROES).filter(x=>!used.has(x));const c=k[Math.random()*k.length|0];used.add(c);return c};
     const roles=['top','upm','lom','bot','jungle'];for(const r of roles)if(r!==myLane)G.units.push(mkHero(pick(),0,true,r));for(const r of roles)G.units.push(mkHero(pick(),1,true,r));
-    for(let t=0;t<2;t++){const core={kind:'tower',team:t,core:true,x:CORE[t][0],y:CORE[t][1],r:44,hp:7000,maxHp:7000,dmg:140,rng:270,atkCd:0,as:.9,col:TC[t],inners:[]};
+    for(let t=0;t<2;t++){const core={kind:'tower',team:t,core:true,x:CORE[t][0],y:CORE[t][1],r:44,hp:7000,maxHp:7000,dmg:140,rng:270,atkCd:0,as:.9,col:TC[t],inners:[],arrows:3,bombs:2,under:-1};
       for(const k of(G.lanesOn||LANE_KEYS)){const p=LANES[k],[ix,iy]=ptAt(p,t?.8:.2),[ox,oy]=ptAt(p,t?.6:.4);
-        const outer={kind:'tower',team:t,lane:k,x:ox,y:oy,r:34,hp:3200,maxHp:3200,dmg:95,rng:250,atkCd:0,as:.9,col:TC[t],guard:null};
-        const inner={kind:'tower',team:t,lane:k,x:ix,y:iy,r:34,hp:3800,maxHp:3800,dmg:115,rng:250,atkCd:0,as:.9,col:TC[t],guard:outer};core.inners.push(inner);G.units.push(outer,inner)}G.units.push(core)}
+        const outer={kind:'tower',team:t,lane:k,x:ox,y:oy,r:34,hp:3200,maxHp:3200,dmg:95,rng:250,atkCd:0,as:.9,col:TC[t],guard:null,arrows:3,bombs:2,under:-1};
+        const inner={kind:'tower',team:t,lane:k,x:ix,y:iy,r:34,hp:3800,maxHp:3800,dmg:115,rng:250,atkCd:0,as:.9,col:TC[t],guard:outer,arrows:3,bombs:2,under:-1};core.inners.push(inner);G.units.push(outer,inner)}G.units.push(core)}
     G.crateT=CRATE_EVERY;for(const[x,y]of RUNE_AT)G.runes.push({x,y,alive:false,timer:60,type:null})}
   for(const[k,x,y]of CAMPS){if(mode==='rush'&&MON[k].boss)continue;const c={k,x,y,mons:[],alive:false,timer:MON[k].boss?120:0};G.camps.push(c);if(!MON[k].boss)spawnCamp(c)}}
 
@@ -222,7 +224,7 @@ function aiCast(h,t){const d=t?dist(h,t):1e9,hero=t&&t.kind==='hero',boss=t&&t.k
     if(SELF.has(s.t)){if((hero||boss)&&d<260){cast(h,i);return}continue}
     if(s.t==='blink'){if(hero&&d>h.st.rng+40&&d<s.r+60&&t.hp<t.maxHp*.5){cast(h,i);return}continue}
     if(t&&d<s.r+t.r&&(i<2||hero||boss)){if(cast(h,i))return}}}
-function aiUpdate(h,dt){if(h.recallT>0)return;
+function aiUpdate(h,dt){aiOrd(h);if(h.recallT>0)return;
   const it=nextBuild(h);if(it){if(!canBuy(h,it))buy(h,it.id)}else{const u=bestUp(h);if(u>=0)upgrade(h,u)}
   if(h.hp<h.maxHp*.3)h.retreat=true;if(h.retreat&&h.hp>h.maxHp*.92)h.retreat=false;
   const F=FOUNT[h.team];
@@ -248,7 +250,31 @@ function minionUpdate(m,dt){const t=nearestEnemy(m,170,o=>!(o.kind==='tower'&&gu
 function monsterUpdate(m,dt){const a=m.aggro;
   if(a&&!a.dead&&Math.hypot(m.x-m.hx,m.y-m.hy)<400&&Math.hypot(a.x-m.hx,a.y-m.hy)<500){if(!tryAttack(m,a))goTo(m,a.x,a.y,dt);return}
   m.aggro=null;if(Math.hypot(m.x-m.hx,m.y-m.hy)>8)goTo(m,m.hx,m.hy,dt*1.5);else m.hp=Math.min(m.maxHp,m.hp+m.maxHp*.15*dt)}
-function towerUpdate(u){let t=null,bd=1e9;for(const o of G.units)if(!o.dead&&o.team!==u.team&&o.team!==2&&o.kind!=='tower'){const d=dist(u,o);if(d<u.rng+o.r){const p=d+(o.kind==='hero'?600:0);if(p<bd){bd=p;t=o}}}if(t)tryAttack(u,t)}
+function towerUpdate(u){if(u.arrows==null){u.arrows=3;u.bombs=2;u.under=-1}let t=null,bd=1e9;for(const o of G.units)if(!o.dead&&o.team!==u.team&&o.team!==2&&o.kind!=='tower'){const d=dist(u,o);if(d<u.rng+o.r){const p=d+(o.kind==='hero'?600:0);if(p<bd){bd=p;t=o}}}if(t)tryAttack(u,t)}
+
+// ---------- tower ordnance ----------
+// Every tower starts with 3 Arrow Volley charges and 2 Bomb charges. They never come back.
+// A tower can spend one charge every ORD_GAP seconds, and only during the ORD_WINDOW after an enemy hero or minion damaged it.
+const ORD_WINDOW=5,ORD_GAP=1.35;
+const towerHot=u=>!!(u&&u.kind==='tower'&&!u.dead&&u.under>=0&&G.T-u.under<ORD_WINDOW);
+function ordFoes(tw){return G.units.filter(o=>!o.dead&&o.team!==tw.team&&o.team!==2&&(o.kind==='hero'||o.kind==='minion')&&dist(o,tw)<(tw.rng||250)+40)}
+function ordAim(tw){const foes=ordFoes(tw);if(!foes.length)return{x:tw.x,y:tw.y};let x=0,y=0;for(const o of foes){x+=o.x;y+=o.y}return{x:x/foes.length,y:y/foes.length}}
+function knockAway(o,x,y,d){if(!o||o.dead||o.kind==='tower'||o.kind==='crate'||o.kind==='ward'||(o.M&&o.M.boss))return;const m=Math.hypot(o.x-x,o.y-y)||1;o.x+=(o.x-x)/m*d;o.y+=(o.y-y)/m*d;if(typeof clampU==='function')clampU(o)}
+// by is the hero spending the charge (a player or a bot). kind is 'arrows' or 'bomb'.
+function towerOrd(by,tw,kind){if(!by||by.kind!=='hero'||by.dead||!tw||tw.kind!=='tower'||tw.dead||by.team!==tw.team)return false;
+  if(kind!=='arrows'&&kind!=='bomb')return false;if(!towerHot(tw))return false;if((tw.ordAt||0)>G.T)return false;
+  const key=kind==='arrows'?'arrows':'bombs';if(!(tw[key]>0))return false;tw[key]--;tw.ordAt=G.T+ORD_GAP;
+  const aim=ordAim(tw),team=tw.team,src={kind:'tower',team,x:tw.x,y:tw.y,col:TC[team]||'#ffcf5a',st:{amp:0}};
+  if(kind==='arrows'){G.fx.push({k:'volley',x:aim.x,y:aim.y,ox:tw.x,oy:tw.y-(tw.r||30)-50,r:110,n:9,t:.55,T:.55,col:'#f4e4c4'});
+    G.timers.push({t:.48,f:()=>{aoe(src,aim.x,aim.y,110,78);G.fx.push({k:'ordboom',x:aim.x,y:aim.y,r:110,t:.35,T:.35,col:'#ffe7ad',pow:3})}})}
+  else{G.fx.push({k:'lob',x:aim.x,y:aim.y,ox:tw.x,oy:tw.y-(tw.r||30)-36,t:.62,T:.62,col:'#ffb04a'});
+    G.timers.push({t:.6,f:()=>{aoe(src,aim.x,aim.y,160,190,o=>{knockAway(o,aim.x,aim.y,78);stunU(o,.7)});G.fx.push({k:'ordboom',x:aim.x,y:aim.y,r:160,t:.5,T:.5,col:'#ff8a3a',pow:7})}})}
+  return true}
+// bots spend a charge when a hero is diving the tower, or a thick minion wave is on it
+function aiOrd(h){if((h.ordT||0)>G.T)return;let pick=null,kind=null,score=-1;
+  for(const tw of G.units){if(!towerHot(tw)||tw.team!==h.team||(tw.ordAt||0)>G.T)continue;const foes=ordFoes(tw),heroesN=foes.filter(o=>o.kind==='hero').length,mins=foes.length-heroesN;
+    if(!heroesN&&mins<4)continue;const want=heroesN&&tw.bombs>0?'bomb':tw.arrows>0?'arrows':tw.bombs>0?'bomb':null;if(!want)continue;const s=heroesN*5+mins;if(s>score){score=s;pick=tw;kind=want}}
+  if(pick&&towerOrd(h,pick,kind))h.ordT=G.T+3}
 
 // ---------- main update ----------
 function update(dt){if(G.hitstop>0){G.hitstop-=dt;return}G.T+=dt;const T=G.T,me=G.me;
@@ -348,7 +374,28 @@ function shakeOff(){return[(Math.random()-.5)*G.shk,(Math.random()-.5)*G.shk]}
 function drawProj(p){const dx=p.x-(p.px??p.x),dy=p.y-(p.py??p.y),m=Math.hypot(dx,dy);if(m>.1){const tl=Math.min(60,p.r*7);cx.strokeStyle=p.col;cx.globalAlpha=.45;cx.lineWidth=p.r*1.3;cx.lineCap='round';cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x-dx/m*tl,p.y-dy/m*tl);cx.stroke();cx.globalAlpha=1}
     cx.fillStyle=p.col;cx.shadowColor=p.col;cx.shadowBlur=p.fin?22:12;circ(p.x,p.y,p.r);cx.fill();cx.fillStyle='#fff';circ(p.x,p.y,p.r*.45);cx.fill();cx.shadowBlur=0}
 function drawParts(L,R,Tp,B){cx.globalCompositeOperation='lighter';for(const q of G.parts){if(q.x<L||q.x>R||q.y<Tp||q.y>B)continue;cx.globalAlpha=Math.min(1,q.t/q.T*2);cx.fillStyle=q.col;circ(q.x,q.y,q.s);cx.fill()}cx.globalAlpha=1;cx.globalCompositeOperation='source-over';}
+// shared by the battle view and Hero Cards. a is remaining life (1 at the start). sc is pixels per unit.
+function paintOrdLocal(g,f,a,sc){const p=1-Math.max(0,Math.min(1,a)),s=sc||1;
+  if(f.k==='volley'){const n=f.n||8,ox=((f.ox??f.x)-f.x)*s,oy=((f.oy??f.y)-f.y)*s;g.lineCap='round';
+    for(let i=0;i<n;i++){const ang=i/n*6.283+.35,rad=(f.r||100)*s*(.32+(i%3)*.16),ex=Math.cos(ang)*rad,ey=Math.sin(ang)*rad*.7;
+      const cpx=(ox+ex)*.5,cpy=Math.min(oy,ey)-s*(64+(i%4)*14),u=Math.min(1,p*1.12),u2=Math.max(0,u-.14);
+      const bez=(v)=>[(1-v)*(1-v)*ox+2*(1-v)*v*cpx+v*v*ex,(1-v)*(1-v)*oy+2*(1-v)*v*cpy+v*v*ey];
+      const A=bez(u2),B=bez(u);g.strokeStyle='#f4e4c4';g.globalAlpha=.9;g.lineWidth=Math.max(1.6,s*.09);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke();
+      g.fillStyle='#fff6df';g.beginPath();g.moveTo(B[0],B[1]);g.lineTo(B[0]-s*7,B[1]-s*2);g.lineTo(B[0]-s*2,B[1]-s*8);g.fill()}}
+  else if(f.k==='lob'){const ox=((f.ox??f.x)-f.x)*s,oy=((f.oy??f.y)-f.y)*s,cpy=Math.min(oy,0)-s*110,u=p;
+    g.strokeStyle='rgba(255,170,70,.55)';g.lineWidth=Math.max(2,s*.12);g.beginPath();
+    for(let i=0;i<=10;i++){const v=u*i/10,px=(1-v)*(1-v)*ox,py=(1-v)*(1-v)*oy+2*(1-v)*v*cpy;i?g.lineTo(px,py):g.moveTo(px,py)}g.stroke();
+    const x=(1-u)*(1-u)*ox,y=(1-u)*(1-u)*oy+2*(1-u)*u*cpy;g.fillStyle='#241c14';g.beginPath();g.arc(x,y,Math.max(6,s*8),0,7);g.fill();
+    g.fillStyle='#ffcf5a';g.beginPath();g.arc(x-s*2,y-Math.max(5,s*7),Math.max(2.2,s*2.4),0,7);g.fill();
+    g.strokeStyle='#ffb04a';g.globalAlpha=.8;g.lineWidth=2;g.beginPath();g.arc(x,y,Math.max(9,s*12),0,7);g.stroke()}
+  else if(f.k==='ordboom'){const r=(f.r||90)*s*(.25+.75*p);g.strokeStyle=f.col||'#ff8a3a';g.lineWidth=Math.max(3,s*4)*(1-p*.35);g.beginPath();g.arc(0,0,r,0,7);g.stroke();
+    g.fillStyle=(f.col||'#ff8a3a');g.globalAlpha=.28;g.beginPath();g.arc(0,0,r*.55,0,7);g.fill();g.globalAlpha=.9;g.fillStyle='#fff6df';
+    for(let i=0;i<12;i++){const an=i*.9+p*2;g.beginPath();g.arc(Math.cos(an)*r*p,Math.sin(an)*r*p*.85,Math.max(2,s*3.2)*(1-p*.6),0,7);g.fill()}}
+  else if(f.k==='bonk'){const r=(f.r||80)*s*(.15+.9*p);g.fillStyle='rgba(255,207,90,.32)';g.beginPath();g.arc(0,0,r,0,7);g.fill();
+    g.strokeStyle='#fff2c0';g.lineWidth=Math.max(4,s*5);g.beginPath();g.arc(0,0,r,0,7);g.stroke();
+    g.strokeStyle='#c9a36a';g.lineWidth=Math.max(2,s*2.4);g.beginPath();g.moveTo(-r*.2,r*.1);g.lineTo(r*.15,-r*.05);g.lineTo(r*.55,r*.35);g.moveTo(-r*.05,-r*.15);g.lineTo(r*.35,r*.45);g.stroke()}}
 function drawFx(f,a){cx.globalAlpha=Math.min(1,a*1.4);
+    if(f.k==='volley'||f.k==='lob'||f.k==='bonk'||f.k==='ordboom'){if((f.k==='ordboom'||f.k==='bonk')&&f.pow&&!f._sh){f._sh=1;shake(f.pow)}cx.save();cx.translate(f.x,f.y);paintOrdLocal(cx,f,a,1);cx.restore();return}
     if(f.k==='num')txt(f.txt,f.x,f.y-(1-a)*34,f.sz||16,f.col);
     else if(f.k==='bigslash'){const p=1-a,s0=f.a-1.3+p*1.2;cx.lineCap='round';cx.shadowColor=f.col;cx.shadowBlur=16;cx.strokeStyle=f.col;cx.lineWidth=14;cx.beginPath();cx.arc(f.x,f.y,f.r,s0,s0+1.7);cx.stroke();cx.shadowBlur=0;cx.strokeStyle='#fff';cx.lineWidth=4;cx.beginPath();cx.arc(f.x,f.y,f.r,s0+.25,s0+1.5);cx.stroke()}
     else if(f.k==='spin'){const p=1-a;cx.strokeStyle=f.col;cx.lineWidth=10;cx.shadowColor=f.col;cx.shadowBlur=14;cx.beginPath();cx.arc(f.h.x,f.h.y,f.r*(.6+p*.4),p*9,p*9+4.5);cx.stroke();cx.shadowBlur=0}
@@ -366,11 +413,13 @@ function draw(){const vw=innerWidth,vh=innerHeight,me=G.me;cx.setTransform(dpr,0
   const L=camX-80,R=camX+ww+80,Tp=camY-130,B=camY+wh+80;for(const f of HOOK.ground)f(L,R,Tp,B);
   if(ENV.theme!=='snow'){cx.save();cx.lineCap='round';
     for(let i=0;i<32;i++){const t=((i*.030+G.T*.018)%1),p=t*W,wob=Math.sin(t*12)*40,off=(Math.sin(i*1.7)-.5)*150,x=p+wob+off*.707,y=p-wob-off*.707;
-      if(x<camX-40||x>camX+ww+40||y<camY-40||y>camY+wh+40)continue;const len=12+(i%4)*5;
+      if(x<camX-40||x>camX+ww+40||y<camY-40||y>camY+wh+40||onBridge(x,y))continue;const len=12+(i%4)*5;
       cx.globalAlpha=.16+(i%5)*.04;cx.strokeStyle='rgba(214,248,242,.9)';cx.lineWidth=1.3+(i%3)*.45;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+len,y+len*.86);cx.stroke()}
     for(let i=0;i<20;i++){const t=((i*.048+G.T*.01)%1),p=t*W,wob=Math.sin(t*12)*40,side=i%2?1:-1,off=106,x=p+wob+side*off*.707,y=p-wob-side*off*.707;
-      if(x<camX-30||x>camX+ww+30||y<camY-30||y>camY+wh+30)continue;cx.globalAlpha=.22+.22*Math.sin(G.T*2.1+i);cx.strokeStyle='rgba(236,252,248,.95)';cx.lineWidth=1.2;cx.beginPath();cx.arc(x,y,3.2+(i%3),.15,2.3);cx.stroke()}
-    cx.restore()}else{cx.strokeStyle='rgba(255,255,255,.2)';cx.lineWidth=1.5;for(let i=0;i<12;i++){const t=((i*.07+G.T*.004)%1),p=t*W,x=p+Math.sin(t*12)*40,y=p-Math.sin(t*12)*40;if(x<camX-40||x>camX+ww+40||y<camY-40||y>camY+wh+40)continue;cx.beginPath();cx.moveTo(x-10,y-6);cx.lineTo(x+12,y+8);cx.stroke()}}
+      if(x<camX-30||x>camX+ww+30||y<camY-30||y>camY+wh+30||onBridge(x,y))continue;cx.globalAlpha=.22+.22*Math.sin(G.T*2.1+i);cx.strokeStyle='rgba(236,252,248,.95)';cx.lineWidth=1.2;cx.beginPath();cx.arc(x,y,3.2+(i%3),.15,2.3);cx.stroke()}
+    cx.restore()}else{cx.strokeStyle='rgba(255,255,255,.2)';cx.lineWidth=1.5;for(let i=0;i<12;i++){const t=((i*.07+G.T*.004)%1),p=t*W,x=p+Math.sin(t*12)*40,y=p-Math.sin(t*12)*40;if(x<camX-40||x>camX+ww+40||y<camY-40||y>camY+wh+40||onBridge(x,y))continue;cx.beginPath();cx.moveTo(x-10,y-6);cx.lineTo(x+12,y+8);cx.stroke()}}
+  // the stream is drawn over the baked map; put the stone back on top of it. Units are drawn after this.
+  paintFords(cx,true);
   for(const t of[0,1]){const[x,y]=FOUNT[t],g=cx.createRadialGradient(x,y,4,x,y,70);g.addColorStop(0,'#fff');g.addColorStop(.4,TC[t]+'cc');g.addColorStop(1,TC[t]+'00');cx.fillStyle=g;circ(x,y,70);cx.fill()}
   for(const r of G.runes)if(r.alive){const c=RUNES[r.type].col,p=1+Math.sin(G.T*3)*.08,y=r.y-12-Math.sin(G.T*2.2)*5;
     cx.save();cx.translate(r.x,r.y+8);cx.scale(1,.42);cx.strokeStyle=c;cx.globalAlpha=.5;cx.lineWidth=2;cx.beginPath();cx.arc(0,0,26,0,7);cx.stroke();cx.beginPath();cx.arc(0,0,40,0,7);cx.stroke();cx.restore();
