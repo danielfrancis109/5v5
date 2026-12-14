@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id);
 const store=window.uiStore||{get(k,d){try{const v=localStorage.getItem('aa_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('aa_'+k,JSON.stringify(v))}catch(e){}}};
 const esc=window.uiEsc||(s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
 const showScreen=id=>window.uiShow?window.uiShow(id):null;
-if(window.SCREENS)for(const s of['cards','cbplay'])if(!window.SCREENS.includes(s))window.SCREENS.push(s);
+if(window.SCREENS)for(const s of['cards','cbplay','cbmap'])if(!window.SCREENS.includes(s))window.SCREENS.push(s);
 const ROLES=['Tank','Fighter','Assassin','Mage','Marksman','Support'];
 const RC=r=>(typeof ROLE!=='undefined'&&ROLE[r]?ROLE[r].c:'#ffcf5a');
 const TEAM=['#4fa8ff','#ff5a64'],TEAMD=['#1c3f6e','#6e1c24'];
@@ -66,7 +66,7 @@ function wire(){
   $('cbGrid').onclick=toggle;$('cbDeck').onclick=toggle;
   $('cbAuto').onclick=()=>{auto();info=null;renderDeck()};
   $('cbGo').onclick=()=>{if(deck.length===8)start()};
-  $('cbOpen').onclick=openDeck;
+  $('cbOpen').onclick=openMap;
   $('cbHand').addEventListener('pointerdown',handDown);
   $('cbHand').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&e.detail===0)sel=sel===+b.dataset.i?-1:+b.dataset.i});
   $('cbExit').onclick=()=>quit();$('cbAgain').onclick=()=>start();$('cbDeckB').onclick=()=>{stop();openDeck()};
@@ -93,7 +93,10 @@ function events(){for(const e of CB.drain(S)){
   else if(e.k==='play'){snd(e.side===0?'gold':'shot',.05)}
   else if(e.k==='wake'){banner={t:e.side===0?'Your keep wakes up':'Their keep wakes up',s:'',T:1.4}}
   else if(e.k==='ot'){banner={t:'Overtime',s:'Next crown wins · elixir x2',T:2.2}}}}
-function over(){const P=S.p,w=S.win,rec=store.get('cbrec',{w:0,l:0,d:0});if(w===0)rec.w++;else if(w===1)rec.l++;else rec.d++;store.set('cbrec',rec);
+function over(){const P=S.p,w=S.win;
+  if(S.stage&&camp){const res={win:w===0,crowns:P[0].crowns,time:S.time},award=w===0?CB.campAward(camp,S.stage,res):{stars:camp.stars[S.stage]||0,gold:0,unlocks:[],chest:0};
+    if(w===0)saveCamp();showReward(S.stage,res,award);return}
+  const rec=store.get('cbrec',{w:0,l:0,d:0});if(w===0)rec.w++;else if(w===1)rec.l++;else rec.d++;store.set('cbrec',rec);
   snd(w===0?'kill':'death');$('cbOT').textContent=w===0?'Victory':w===1?'Defeat':'Draw';
   $('cbOP').textContent=`Crowns ${P[0].crowns} to ${P[1].crowns}. You played ${S.stats[0].played} cards and dealt ${Math.round(S.stats[0].dmg).toLocaleString()} damage.`;$('cbOver').hidden=false}
 
@@ -211,25 +214,27 @@ function ghostCard(){const c=CB.card(S.p[0].hand[sel]);if(!c)return;const[x,y]=T
   if(c.ranged){g.strokeStyle='rgba(255,255,255,.25)';g.setLineDash([4,5]);circ(px,py,c.rng*s);g.stroke();g.setLineDash([])}}
 function shadow(u){const[x,y]=P(u.x,u.y),s=view.s;g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(x,y+u.r*s*.25,u.r*s*1.1,u.r*s*.5,0,0,Math.PI*2);g.fill()}
 function bar(x,y,w,f,col){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(x-w/2-1,y-1,w+2,5);g.fillStyle=col;g.fillRect(x-w/2,y,w*Math.max(0,f),3)}
-function building(u,t){const[x,y]=P(u.x,u.y),s=view.s,r=u.r*s,sd=u.side,col=TEAM[sd];
-  if(u.dead){g.fillStyle='rgba(60,50,40,.9)';circ(x,y,r*.9);g.fill();g.fillStyle='rgba(30,24,20,.9)';for(let i=0;i<5;i++){circ(x+Math.cos(i*1.3)*r*.5,y+Math.sin(i*1.9)*r*.4,r*.22);g.fill()}return}
-  const keep=u.kind==='keep',hgt=r*(keep?1.25:1.5);
-  // base
-  g.fillStyle='#5a5246';circ(x,y,r);g.fill();g.strokeStyle='#2b2620';g.lineWidth=2;g.stroke();
-  // tower body
-  const bw=r*(keep?1.5:1.1),top=y-hgt;g.fillStyle=keep?'#8a8070':'#9a8f7c';g.fillRect(x-bw/2,top,bw,hgt);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x,top,bw/2,hgt);
-  for(let i=0;i<4;i++){g.fillStyle='rgba(40,32,24,.35)';g.fillRect(x-bw/2,top+hgt*(i+1)/5,bw,1)}
-  // crenels and roof in team colours
-  g.fillStyle='#b5aa94';const n=keep?5:3;for(let i=0;i<n;i++)g.fillRect(x-bw/2+i*bw/(n-1)-bw*.09,top-r*.22,bw*.18,r*.24);
-  g.fillStyle=col;g.fillRect(x-bw/2,top-r*.02,bw,r*.16);
-  // banner
-  g.strokeStyle='#3a2a18';g.lineWidth=2;g.beginPath();g.moveTo(x,top-r*.2);g.lineTo(x,top-r*(keep?1.1:.95));g.stroke();
-  const wv=Math.sin(t*4+u.id)*r*.08;g.fillStyle=col;g.beginPath();g.moveTo(x,top-r*(keep?1.1:.95));g.lineTo(x+r*.55,top-r*(keep?.95:.8)+wv);g.lineTo(x,top-r*(keep?.78:.63));g.fill();
-  if(keep){g.fillStyle='#ffcf5a';circ(x,top+hgt*.4,r*.2);g.fill();if(!u.active){g.fillStyle='rgba(255,255,255,.75)';g.font=`700 ${Math.max(10,r*.5)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.fillText('z z',x+r*.7,top-r*.3)}}
-  // aim line while shooting
+function building(u,t){const[x,y]=P(u.x,u.y),s=view.s,r=u.r*s,sd=u.side,col=TEAM[sd],keep=u.kind==='keep';
+  if(u.dead){g.save();g.fillStyle='rgba(90,70,48,.55)';g.beginPath();g.ellipse(x,y+r*.15,r*1.15,r*.42,0,0,7);g.fill();
+    g.fillStyle='#6a5344';for(let i=0;i<6;i++){g.save();g.translate(x+Math.cos(i*1.1)*r*.55,y+Math.sin(i*1.7)*r*.28);g.rotate(i);g.fillRect(-r*.16,-r*.08,r*.32,r*.16);g.restore()}
+    g.strokeStyle='#3a2a20';g.lineWidth=2;g.beginPath();g.moveTo(x-r*.2,y-r*.1);g.lineTo(x+r*.35,y-r*.55);g.stroke();g.fillStyle=col;g.globalAlpha=.7;g.beginPath();g.moveTo(x+r*.35,y-r*.55);g.lineTo(x+r*.7,y-r*.35);g.lineTo(x+r*.4,y-r*.28);g.fill();g.restore();return}
+  const f=u.hp/u.max,hgt=r*(keep?2.15:1.85),bw=r*(keep?1.35:.92),top=y-hgt*.92;
+  g.fillStyle='rgba(40,28,16,.35)';g.beginPath();g.ellipse(x,y+r*.2,r*1.15,r*.38,0,0,7);g.fill();
+  const stone=g.createLinearGradient(x-bw/2,top,x+bw/2,y);stone.addColorStop(0,'#f0ddc0');stone.addColorStop(.45,'#c4a078');stone.addColorStop(1,'#8a6248');
+  g.fillStyle=stone;g.beginPath();g.moveTo(x-bw/2,y);g.lineTo(x-bw*.42,top);g.lineTo(x+bw*.42,top);g.lineTo(x+bw/2,y);g.closePath();g.fill();
+  g.strokeStyle='#5c4030';g.lineWidth=1.5;g.stroke();
+  g.fillStyle='rgba(255,236,196,.28)';g.fillRect(x-bw*.38,top+4,bw*.16,hgt*.7);
+  const win=keep?3:2;for(let i=0;i<win;i++){g.fillStyle='#2a1c14';g.fillRect(x-bw*.22+i*bw*.22,top+hgt*.38,bw*.1,hgt*.16);g.fillStyle='#ffcf5a88';g.fillRect(x-bw*.2+i*bw*.22,top+hgt*.4,bw*.05,hgt*.08)}
+  if(!keep){for(const side of[-1,1]){g.fillStyle='#b88968';g.fillRect(x+side*bw*.55,top+hgt*.35,bw*.22,hgt*.55);g.fillStyle=col;g.beginPath();g.moveTo(x+side*bw*.66,top+hgt*.35);g.lineTo(x+side*bw*.48,top+hgt*.12);g.lineTo(x+side*bw*.84,top+hgt*.12);g.fill()}}
+  g.fillStyle=keep?'#e6c56a':col;g.beginPath();g.moveTo(x-bw*.5,top+6);g.lineTo(x,top-(keep?r*.55:r*.42));g.lineTo(x+bw*.5,top+6);g.closePath();g.fill();
+  g.strokeStyle='#3a2414';g.lineWidth=2;g.beginPath();g.moveTo(x,top);g.lineTo(x,top-r*(keep?1.05:.82));g.stroke();
+  const wv=Math.sin(t*3+u.id)*r*.1;g.fillStyle=col;g.beginPath();g.moveTo(x,top-r*(keep?.95:.72));g.lineTo(x+r*.62,top-r*(keep?.72:.55)+wv);g.lineTo(x,top-r*(keep?.5:.38));g.fill();
+  if(keep){g.fillStyle='#ffcf5a';g.strokeStyle='#8a5a12';g.lineWidth=1.5;g.beginPath();g.moveTo(x-r*.28,top-r*.15);for(let i=0;i<3;i++){g.lineTo(x-r*.18+i*r*.18,top-r*.42);g.lineTo(x-r*.08+i*r*.18,top-r*.15)}g.closePath();g.fill();g.stroke();if(!u.active){g.fillStyle='#fff';g.font=`700 ${Math.max(10,r*.42)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.fillText('z z',x+r*.85,top-r*.2)}}
+  if(f<.66){g.strokeStyle='rgba(40,20,10,.75)';g.lineWidth=1.4;g.beginPath();g.moveTo(x-bw*.2,top+hgt*.2);g.lineTo(x-bw*.05,y-r*.2);g.moveTo(x+bw*.15,top+hgt*.45);g.lineTo(x+bw*.28,y-r*.1);g.stroke()}
+  if(f<.33){g.fillStyle='rgba(40,40,40,.35)';g.beginPath();g.ellipse(x+r*.2,top-r*.2,r*.35,r*.18,0,0,7);g.fill();g.fillStyle='#ff6a2a';g.beginPath();g.moveTo(x-bw*.1,top+8);g.quadraticCurveTo(x,top-r*.35-Math.sin(t*8)*r*.08,x+bw*.12,top+8);g.fill()}
   if(u.target&&!u.target.dead&&u.cd>u.hit-.12){const[a,b]=P(u.target.x,u.target.y);g.strokeStyle=col;g.globalAlpha=.35;g.lineWidth=1.5;g.beginPath();g.moveTo(x,top);g.lineTo(a,b);g.stroke();g.globalAlpha=1}
-  const f=u.hp/u.max;bar(x,top-r*(keep?1.35:1.2),r*2.1,f,col);
-  if(f<1){g.font=`700 ${Math.max(10,s*.48)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.fillStyle='#fff';g.fillText(Math.ceil(u.hp),x,top-r*(keep?1.45:1.3)-2)}}
+  bar(x,top-r*(keep?1.45:1.15),r*2.2,f,col);
+  if(f<1){g.font=`700 ${Math.max(10,s*.48)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.fillStyle='#fff';g.fillText(Math.ceil(u.hp),x,top-r*(keep?1.55:1.25)-2)}}
 // which way a hero faces on screen: toward its target, else toward the enemy side (sprites face right)
 function facing(u,x){const t=u.target&&!u.target.dead?u.target:null;if(t){const tx=P(t.x,t.y)[0];if(Math.abs(tx-x)>2)return tx>x?1:-1}
   return view.land?(u.side===0?1:-1):(u.face||1)}
@@ -272,10 +277,46 @@ function effects(t){const s=view.s;let labels=0;
       case'cast':case'fin':{if(!f.n||labels>3)break;const by=y-s*(f.k==='fin'?2.4:2.8)-k*s*.5-labels*s*.55;labels++;g.font=`800 ${Math.max(11,s*.45)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.8)';g.strokeText(f.n,x,by);g.fillStyle=f.k==='fin'?'#ffe7ad':f.col;g.fillText(f.n,x,by);break}}
     g.globalAlpha=1}}
 
+// ---------- campaign map, collection, decks, rewards ----------
+let camp=null,campTab='map';
+function loadCamp(){camp=CB.campLoad(store.get('cbcamp',null))}
+function saveCamp(){if(camp)store.set('cbcamp',CB.campSave(camp))}
+function openMap(){loadCamp();campTab='map';showScreen('cbmap');renderCamp()}
+function starsTxt(n){return '★★★'.slice(0,n)+'☆☆☆'.slice(0,3-n)}
+function renderCamp(){if(!camp||!$('cbStages'))return;const gold=camp.gold|0,ch=camp.chests|0,stars=Object.values(camp.stars).reduce((s,n)=>s+(n||0),0);
+  $('cbCampMeta').textContent=`${gold} gold · ${ch} chest${ch===1?'':'s'} · ${stars} stars · deck ${camp.deckI+1} of ${camp.decks.length} · avg ${CB.campAvg(CB.activeDeck(camp))}`;
+  $('cbStages').hidden=campTab!=='map';$('cbCol').hidden=campTab!=='col';$('cbDecks').hidden=campTab!=='deck';
+  if(campTab==='map'){$('cbStages').innerHTML=CB.STAGES.map(st=>{const open=CB.stageOpen(camp,st.id),got=camp.stars[st.id]||0;
+    return `<button type="button" class="cbstage${st.boss?' boss':''}${open?'':' lock'}" data-stage="${st.id}" ${open?'':'disabled'}><small>Stage ${st.id}${st.boss?' · Boss':''}${open?'':' · Locked'}</small><b>${esc(st.n)}</b><span>${esc(st.place)}</span><span class="stars">${open?starsTxt(got):'☆☆☆'}</span><small>${st.ai} · cards lv ${st.lv}</small></button>`}).join('')}
+  if(campTab==='col'){const all=CB.pool();$('cbCol').innerHTML=all.map(c=>{const own=camp.unlocked.includes(c.key),lv=camp.levels[c.key]||0,cp=camp.copies[c.key]||0;
+    const lock=own?'':`<small>${esc(CB.howToUnlock(c.key))}</small>`;
+    return `<button type="button" class="cbc r-${rarity(c)}${own?'':' lock'}" data-up="${own?c.key:''}" style="--rc:${RC(c.role)}"><span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i>${own&&lv?`<i class="cbc-lv">Lv ${lv}</i>`:''}<span class="cbc-name"><b>${esc(c.name)}</b><small>${own?`Lv ${lv} · ${cp} copies · ${CB.upgradeCost(lv)}g`:esc(CB.howToUnlock(c.key))}</small></span>${lock}</button>`}).join('')}
+  if(campTab==='deck'){const d=CB.activeDeck(camp);$('cbDecks').innerHTML=`<p class="cbmeta">Deck ${camp.deckI+1}: average elixir ${CB.campAvg(d)}. Eight cards. Tap a card in this deck to cycle it for another unlocked card.</p>
+    <div class="cbdeck">${d.map(k=>tile(CB.card(k),'in')).join('')}</div>
+    <div class="cbact"><button class="back" type="button" id="cbDeckPrev">Previous</button><button class="back" type="button" id="cbDeckNew">Save another deck</button><button class="cta" type="button" id="cbFree">Free battle</button></div>`}
+}
+function showReward(id,res,award){const st=CB.stageBy(id),box=$('cbReward');if(!box)return;campTab='map';renderCamp();box.hidden=false;showScreen('cbmap');
+  const names=(award.unlocks||[]).map(k=>CB.card(k).name).join(', ');
+  box.innerHTML=`<h2>${res.win?'Victory':'Defeat'}</h2><p>${esc(st?st.n:'Stage')} · ${starsTxt(award.stars||0)}</p><p>+${award.gold||0} gold${award.chest?' · a chest is waiting':''}</p>${names?`<p>Unlocked: ${esc(names)}</p>`:''}<div class="cbact"><button class="cta" type="button" id="cbChest" ${camp.chests?'':'disabled'}>Open chest</button><button class="back" type="button" id="cbBackMap">Stages</button></div>`;
+  const chest=$('cbChest');if(chest)chest.onclick=()=>{const got=CB.campChest(camp,S?S.t*100|1:1);if(!got)return;saveCamp();box.insertAdjacentHTML('beforeend',`<p>Chest: +${got.gold} gold and ${got.fresh?'a new card, ':''}${esc(CB.card(got.card).name)}${got.fresh?'':` (copy ${got.copies})`}.</p>`);renderCamp()};
+  const back=$('cbBackMap');if(back)back.onclick=()=>{box.hidden=true;campTab='map';renderCamp()}}
+function startStage(id){loadCamp();if(!CB.stageOpen(camp,id))return;const st=CB.stageBy(id);
+  S=CB.stageMatch(id,camp,(Date.now()%1e6)||id);sel=-1;drag=null;pops=[];sparks=[];banner={t:st.n,s:st.place+(st.boss?' · Boss':''),T:2.4};
+  showScreen('cbplay');if($('cbOver'))$('cbOver').hidden=true;handSig='';layout();cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
+function wireCamp(){const root=$('cbmap');if(!root||root.dataset.wired)return;root.dataset.wired='1';
+  root.addEventListener('click',e=>{const tab=e.target.closest('[data-ct]');if(tab){campTab=tab.dataset.ct;$('cbReward').hidden=true;renderCamp();return}
+    const st=e.target.closest('[data-stage]');if(st&&!st.disabled)startStage(+st.dataset.stage);
+    const swap=e.target.closest('#cbDecks .cbc');if(swap){const d=CB.activeDeck(camp),i=d.indexOf(swap.dataset.k),pool=camp.unlocked.filter(k=>!d.includes(k));if(i>=0&&pool.length){d[i]=pool[0];CB.campSetDeck(camp,camp.deckI,d);saveCamp();renderCamp()}}
+    const up=e.target.closest('[data-up]');if(up&&up.dataset.up){if(CB.campUpgrade(camp,up.dataset.up)){saveCamp();renderCamp()}}
+    if(e.target.id==='cbDeckNew'){if(CB.campAddDeck(camp)){saveCamp();renderCamp()}}
+    if(e.target.id==='cbDeckPrev'){camp.deckI=(camp.deckI+camp.decks.length-1)%camp.decks.length;saveCamp();renderCamp()}
+    if(e.target.id==='cbFree'){deck=CB.activeDeck(camp).slice();save();start()}
+    if(e.target.closest('#cbReset')){camp=CB.campBlank();saveCamp();$('cbReward').hidden=true;renderCamp()}})}
+
 // ---------- the Mini games tile ----------
 function featArt(){const box=$('cbFeatArt');if(!box)return;const pick=(CB.showcase?CB.showcase():[]).map(k=>CB.card(k)).filter(Boolean).slice(0,3);box.innerHTML=pick.map(c=>`<span class="cbf-c r-${rarity(c)}" style="--rc:${RC(c.role)}">${art(c)}<i class="cbc-cost">${c.cost}</i></span>`).join('')}
-if($('cbOpen')){wire();featArt();const mb=document.querySelector('[data-go="mini"]');if(mb)mb.addEventListener('click',featArt)}
-window.cardsOpen=openDeck;
+if($('cbOpen')){wire();wireCamp();featArt();const mb=document.querySelector('[data-go="mini"]');if(mb)mb.addEventListener('click',featArt)}
+window.cardsOpen=openMap;
 // for server/test/cards.test.js: drive the screens without a browser
-window.cardsUI={open:openDeck,start,stop,frame:dt=>S&&frame(dt),state:()=>S,deck:()=>deck.slice(),select:i=>{sel=i},deployAt,view:()=>view,P:(x,y)=>P(x,y)};
+window.cardsUI={open:openDeck,start,stop,frame:dt=>S&&frame(dt),state:()=>S,deck:()=>deck.slice(),select:i=>{sel=i},deployAt,view:()=>view,P:(x,y)=>P(x,y),map:openMap,reward:showReward};
 })();
