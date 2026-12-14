@@ -174,7 +174,7 @@ const teamPath=(k,t)=>t?[...LANES[k]].reverse():LANES[k];
 function wave(){for(let tm=0;tm<2;tm++)for(const k of(G.lanesOn||LANE_KEYS)){const path=teamPath(k,tm),boost=G.titanT[tm]>0?1.6:1;
   for(let i=0;i<4;i++){const r=i===3,hp=((r?90:125)+G.T*.7)*boost,[sx,sy]=path[0];
     G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?28:24)+G.T*.06)*boost,rng:r?150:30,spd:52,atkCd:0,as:1,stunT:0,slowT:0,slow:0})}}}
-function setupWorld(mode,myKey,myLane){Object.assign(G,{units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],T:0,waveT:3,kills:[0,0],drakeT:[0,0],titanT:[0,0],mode,paused:false});
+function setupWorld(mode,myKey,myLane){Object.assign(G,{units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],T:0,waveT:3,kills:[0,0],drakeT:[0,0],titanT:[0,0],mode,paused:false,hitstop:0});if(typeof input!=='undefined'&&input.joy){input.joy.x=0;input.joy.y=0;input.atk=false}
   const me=mkHero(myKey,0,false,myLane);G.me=me;G.units.push(me);
   if(mode==='classic'){const used=new Set([myKey]),pick=()=>{const k=Object.keys(HEROES).filter(x=>!used.has(x));const c=k[Math.random()*k.length|0];used.add(c);return c};
     const roles=['top','upm','lom','bot','jungle'];for(const r of roles)if(r!==myLane)G.units.push(mkHero(pick(),0,true,r));for(const r of roles)G.units.push(mkHero(pick(),1,true,r));
@@ -224,7 +224,7 @@ function aiCast(h,t){const d=t?dist(h,t):1e9,hero=t&&t.kind==='hero',boss=t&&t.k
     if(SELF.has(s.t)){if((hero||boss)&&d<260){cast(h,i);return}continue}
     if(s.t==='blink'){if(hero&&d>h.st.rng+40&&d<s.r+60&&t.hp<t.maxHp*.5){cast(h,i);return}continue}
     if(t&&d<s.r+t.r&&(i<2||hero||boss)){if(cast(h,i))return}}}
-function aiUpdate(h,dt){aiOrd(h);if(h.recallT>0)return;
+function aiUpdate(h,dt){if(!h.ai)return;aiOrd(h);if(h.recallT>0)return;
   const it=nextBuild(h);if(it){if(!canBuy(h,it))buy(h,it.id)}else{const u=bestUp(h);if(u>=0)upgrade(h,u)}
   if(h.hp<h.maxHp*.3)h.retreat=true;if(h.retreat&&h.hp>h.maxHp*.92)h.retreat=false;
   const F=FOUNT[h.team];
@@ -304,7 +304,7 @@ function update(dt){if(G.hitstop>0){G.hitstop-=dt;return}G.T+=dt;const T=G.T,me=
     gainXp(u,(G.mode==='rush'?0:1.2)*dt);u.gold+=2.4*dt;
     if(u.recallT>0){u.recallT-=dt;if(u.recallT<=0){u.x=F[0];u.y=F[1];u.fhT=18;UI.flashFor(u,'Home')}continue}
     if(u.dashT>0){u.dashT-=dt;u.x+=u.dvx*dt;u.y+=u.dvy*dt;clampU(u);continue}
-    u===me?playerUpdate(u,dt):aiUpdate(u,dt)}
+    (u===me&&!u.ai)?playerUpdate(u,dt):aiUpdate(u,dt)}
   // collisions
   const U=G.units;for(let i=0;i<U.length;i++){const a=U[i];if(a.dead||a.kind==='tower'||a.kind==='crate'||a.kind==='ward')continue;
     for(const r of ROCKS){const dx=a.x-r.x,dy=a.y-r.y;if(Math.abs(dx)>r.r+a.r||Math.abs(dy)>r.r+a.r)continue;const d=Math.hypot(dx,dy)||.01,m=r.r+a.r;if(d<m){a.x+=dx/d*(m-d);a.y+=dy/d*(m-d)}}

@@ -9,6 +9,13 @@ const MAX_PLAYERS = 10;
 const END_HOLD_MS = 8000;         // after a win the room stays on the result before returning to the lobby
 // an open (quick match) lobby starts by itself: QUICK_WAIT after the first player arrives, sooner when every seat is taken
 const QUICK_WAIT = +process.env.QUICK_WAIT_MS || 45000;
+// tests replace crypto.randomInt so a free hero is the same hero every run
+let _testSeed = +process.env.TEST_SEED || 0;
+function testIndex(n) {
+  if (!_testSeed) return crypto.randomInt(n);
+  _testSeed = Math.imul(_testSeed, 1664525) + 1013904223 | 0;
+  return Math.min(n - 1, Math.floor(((_testSeed >>> 0) / 4294967296) * n));
+}
 const FULL_WAIT = Math.min(5000, QUICK_WAIT);
 const LATE_JOIN_MS = Math.min(15000, QUICK_WAIT);   // someone who joins near the end still gets this long to pick
 
@@ -147,6 +154,15 @@ class Room {
       case 'in': if (this.state === 'match') this.SV.input(p.pid, m); return;
       case 'act': if (this.state === 'match') { this.SV.act(p.pid, m); this.publish(); } return;
       case 'ping': return this.send(ws, { t: 'pong', c: m.c });
+      case 'tick': {
+        // Tests step the match themselves. A live room still ticks on its own; this only exists when TEST_CLOCK is set.
+        if (process.env.TEST_CLOCK !== '1') return;
+        if (this.state === 'lobby') { if (this.startAt) { this.startAt = Date.now(); return this.autoStart() } return }
+        if (this.state !== 'match' || !this.SV) return;
+        const n = Math.max(1, Math.min(40, m.n | 0 || 1));
+        for (let i = 0; i < n; i++) this.step();
+        return;
+      }
     }
   }
 
@@ -171,7 +187,7 @@ class Room {
     const C = catalog(), taken = new Set(seated.map(q => q.hero).filter(Boolean));
     for (const q of seated) if (!q.hero) {
       const free = C.heroes.filter(k => !taken.has(k));
-      q.hero = free[crypto.randomInt(free.length)]; taken.add(q.hero);
+      q.hero = free[testIndex(free.length)]; taken.add(q.hero);
     }
     this.startMatch(seated);
   }
@@ -188,6 +204,7 @@ class Room {
     this.SV.delta();            // first change set: everything, kept for players who join
     for (const q of this.players.values()) if (q.ws) { this.send(q.ws, { t: 'start', seats, opts: this.opts, you: q.seat ? q.seat.n : 0 }); q.needFull = true }
     this.broadcastRoom();
+    if (process.env.TEST_CLOCK === '1') { this.step(); return }   // one opening snapshot, then the tests step the match themselves
     let next = Date.now();
     const loop = () => {
       if (this.state !== 'match') return;
@@ -198,8 +215,10 @@ class Room {
       if (now - next > 1000) next = now;   // the server stalled: carry on rather than race to catch up
       let steps = 0;
       const t0 = Date.now();
-      // one short slice, then yield, so a join or a spell is never stuck behind a catch-up burst
-      while (next <= now && steps < 4 && (steps === 0 || Date.now() - t0 < 12)) { this.step(); next += TICK * 1000; steps++ }
+      // one short slice, then yield, so a join or a spell is never stuck behind a catch-up burst.
+      // Under TEST_CLOCK a slow host is allowed a longer slice so the sim does not fall behind the tests.
+      const slice = process.env.TEST_CLOCK === '1' ? 40 : 12, cap = process.env.TEST_CLOCK === '1' ? 8 : 4;
+      while (next <= now && steps < cap && (steps === 0 || Date.now() - t0 < slice)) { this.step(); next += TICK * 1000; steps++ }
       this.timer = setTimeout(loop, Math.max(1, next - Date.now()));
     };
     loop();

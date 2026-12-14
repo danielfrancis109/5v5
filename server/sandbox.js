@@ -47,6 +47,19 @@ function makeStub() {
   return proxy;
 }
 
+// A seeded stand-in for Math.random. Tests set TEST_SEED (or pass opts.seed) so a match
+// plays out the same way every run. Production leaves Math.random alone.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  if (!a) a = 1;
+  return function random() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
 // plain: true loads only the game, as a browser would, without the server's hooks (used by the tests)
 function makeContext(opts) {
   const plain = !!(opts && opts.plain);
@@ -84,7 +97,16 @@ function makeContext(opts) {
     __timers: timers,
     __clock: 0,
     __server: !plain,
+    __reseed() {},
   });
+  const seedOpt = opts && Object.prototype.hasOwnProperty.call(opts, 'seed') ? +opts.seed : (process.env.TEST_SEED != null && process.env.TEST_SEED !== '' ? +process.env.TEST_SEED : null);
+  if (seedOpt != null && !Number.isNaN(seedOpt)) {
+    const math = Object.create(Math);
+    let random = mulberry32(seedOpt);
+    math.random = () => random();
+    g.Math = math;
+    g.__reseed = n => { random = mulberry32(+n || 1); };
+  }
   if (opts && opts.globals) Object.assign(g, opts.globals);   // the tests add a browser's WebSocket, URL and so on
   g.window = g; g.self = g;
   const scripts = compile();
