@@ -181,8 +181,9 @@ function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&
     P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
     castSpell(S,sd,c,x,y);S.ev.push({k:'play',side:sd,key:k,x,y,spell:c.spell});fx(S,'deploy',x,y,{r:1.4,col:c.c1,t:.45});return{spell:c.spell,x,y}}
   if(!canDeploy(S,sd,x,y))return null;
-  P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
-  const u=deployAt(S,sd,c,x,y,{kind:c.unit||'hero'});S.ev.push({k:'play',side:sd,key:k,x,y,n:c.count||1});fx(S,'deploy',x,y,{r:c.count>1?1.6:1.2,col:c.c1,t:.6});return u}
+  P.aether-=c.cost;if(P.aether<-1e-6)S.illegal=(S.illegal||0)+1;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
+  const lv=(S.cardLv&&S.cardLv[sd]&&S.cardLv[sd][k])||(S.sideLv&&S.sideLv[sd])||1,m=1+Math.max(0,lv-1)*.1;
+  const u=deployAt(S,sd,c,x,y,{kind:c.unit||'hero',hpm:m,dmgm:m});S.ev.push({k:'play',side:sd,key:k,x,y,n:c.count||1,cost:c.cost});fx(S,'deploy',x,y,{r:c.count>1?1.6:1.2,col:c.c1,t:.6});return u}
 function spawn(S,sd,c,x,y,o){o=o||{};const u={id:S.nid++,kind:o.kind||'hero',key:c.key,c,side:sd,x,y,r:c.r*(o.scale||1),hp:c.hp*(o.hpm||1),max:c.hp*(o.hpm||1),
   dmg:c.dmg*(o.dmgm||1),hit:c.hit,rng:c.rng,spd:c.spd,sight:c.sight,ranged:c.ranged,fly:c.fly,tgt:o.tgt||c.tgt,cd:.3,dep:o.dep==null?DEPLOY:o.dep,
   sk:o.noSkills?[]:c.sk.map((s,i)=>({s,cd:[.4,2.2,4][i]})),fin:o.noSkills?null:c.fin,hits:0,stk:0,lastT:0,target:null,face:fwd(sd),
@@ -409,7 +410,10 @@ function aiStep(S,sd,dt){const A=S.ai[sd];if(!A||S.over)return;A.t-=dt;if(A.t>0)
     const hitMe=threats.some(u=>u.target&&isB(u.target)&&u.target.side===sd);
     if(def<power*(A.smart?1.15:.8)||hitMe&&def<power*1.6){const fly=threats.some(u=>u.fly),many=threats.length>=3,heavy=threats.some(u=>u.max>=1500);
       let pick=null,bs=-1e9;for(const x of hand){const c=x.c;let s=A.smart?0:S.rand()*3;
-        if(A.smart){if(fly&&!c.ranged)s-=6;if(many&&isSplash(c))s+=3;if(heavy&&(c.role==='Assassin'||c.sk.some(q=>q.t==='execute')))s+=3;if(c.tgt==='build')s-=8;s-=c.cost*.6;if(c.ranged)s+=1}
+        if(A.smart){if(fly&&!c.ranged)s-=6;if(many&&isSplash(c))s+=3;if(heavy&&(c.role==='Assassin'||c.sk.some(q=>q.t==='execute')))s+=3;if(c.tgt==='build')s-=8;s-=c.cost*.6;if(c.ranged)s+=1;
+          const st=threats.map(u=>u.c&&u.c.style).filter(Boolean);
+          if(st.includes('shooter')&&c.style==='slasher')s+=2.4;if(st.includes('tank')&&(c.style==='shooter'||c.style==='swarm'))s+=2.4;
+          if(st.includes('swarm')&&(c.atk==='splash'||c.spell))s+=2.6;if(st.includes('slasher')&&c.style==='tank')s+=2.2}
         else if(c.tgt==='build')s-=4;if(s>bs){bs=s;pick=x}}
       if(pick&&bs>-5){const c=pick.c;let x,y;
         if(!A.smart){x=cx+(S.rand()-.5)*4;y=cy-f*(2+S.rand()*3)}
@@ -459,5 +463,57 @@ function duel(keyA,keyB,seed){const A=card(keyA),B=card(keyB),lcm=(x,y)=>{let a=
   const hp=sd=>S.units.filter(u=>!u.dead&&!isB(u)&&u.side===sd).reduce((s,u)=>s+u.hp,0);const a=hp(0),b=hp(1);
   const fa=sA?a/sA:0,fb=sB?b/sB:0;
   return{a,b,fa,fb,win:Math.abs(fa-fb)<.04?-1:fa>fb?0:1,elixir:e,nA,nB}}
-return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,_test:{acquire,waypoint,canHit,foes}}})();
+
+// ---------- campaign: stages, unlocks, chests, card levels, saved decks ----------
+const STARTER=['swords','squad','archers','wolf','golem','arrows','warden','brute'];
+const STAGES=[
+  {id:1,n:'River Gate',place:'A quiet ford',ai:'easy',lv:1,tower:1,boss:0,power:1,theme:'sand',deck:['swords','archers','wolf','squad','warden','golem','arrows','brute'],unlock:['ram','freeze']},
+  {id:2,n:'Wolf Wood',place:'Dens beside the lane',ai:'easy',lv:1,tower:1.08,boss:0,power:1.08,theme:'wood',deck:['wolf','raptor','swords','squad','archers','brute','arrows','golem'],unlock:['raptor','sentinel']},
+  {id:3,n:'Bridge Fire',place:'The span is burning',ai:'normal',lv:2,tower:1.12,boss:0,power:2.24,theme:'fire',deck:['gflame','archers','golem','swords','bomb','wolf','warden','squad'],unlock:['bomb','gflame']},
+  {id:4,n:'Stone Boss',place:'A guardian holds the keep',ai:'normal',lv:2,tower:1.2,boss:1,power:3.24,theme:'stone',deck:['gstone','golem','ram','archers','brute','arrows','swords','wolf'],unlock:['gstone','horde']},
+  {id:5,n:'Swarm Banks',place:'The lane fills with bodies',ai:'normal',lv:3,tower:1.15,boss:0,power:3.45,theme:'sand',deck:['squad','horde','swords','wolf','brute','archers','arrows','golem'],unlock:['bonk','wyrm']},
+  {id:6,n:'Arrow Storm',place:'The sky is a volley',ai:'hard',lv:3,tower:1.22,boss:0,power:3.66,theme:'storm',deck:['archers','arrows','bomb','sentinel','wyrm','golem','swords','freeze'],unlock:['wisp','gfrost']},
+  {id:7,n:'Guardian Road',place:'Five seals, one road',ai:'hard',lv:4,tower:1.25,boss:0,power:5,theme:'seal',deck:['gflame','gfrost','gstorm','gstone','gshadow','golem','bomb','archers'],unlock:['gstorm','drakelet']},
+  {id:8,n:'Twin Keeps',place:'Both crowns wake angry',ai:'hard',lv:4,tower:1.4,boss:1,power:7.56,theme:'stone',deck:['gstone','titan','golem','horde','bomb','wyrm','archers','brute'],unlock:['gshadow','fireball']},
+  {id:9,n:'Night Flyers',place:'Wings over the river',ai:'hard',lv:6,tower:1.28,boss:0,power:7.68,theme:'night',deck:['wyrm','wisp','drakelet','archers','arrows','golem','horde','bomb'],unlock:['titan','lancer']},
+  {id:10,n:'Hero Gate',place:'Named fighters take the lanes',ai:'hard',lv:6,tower:1.36,boss:0,power:8.16,theme:'gold',deck:['lancer','reaver','warden','golem','archers','bomb','horde','fireball'],unlock:['reaver','pyra']},
+  {id:11,n:'Colossus March',place:'The ground answers',ai:'hard',lv:7,tower:1.42,boss:0,power:9.94,theme:'gold',deck:['colossus','gstone','titan','horde','wyrm','bomb','fireball','golem'],unlock:['colossus']},
+  {id:12,n:'The Colossus',place:'One last keep',ai:'hard',lv:8,tower:1.55,boss:1,power:16.74,theme:'gold',deck:['colossus','titan','gstone','horde','wyrm','bomb','fireball','gshadow'],unlock:['kestrel']}
+];
+function campBlank(){const levels={};for(const k of STARTER)levels[k]=1;return{gold:120,stars:{},cleared:[],unlocked:STARTER.slice(),levels,copies:{},chests:0,decks:[STARTER.slice()],deckI:0,v:1}}
+function campLoad(raw){const b=campBlank();if(!raw||typeof raw!=='object')return b;
+  const p=Object.assign(b,raw);p.unlocked=[...new Set((p.unlocked||STARTER).filter(k=>card(k)))];if(p.unlocked.length<8)for(const k of STARTER)if(!p.unlocked.includes(k))p.unlocked.push(k);
+  p.levels=Object.assign({},b.levels,p.levels||{});p.copies=p.copies||{};p.stars=p.stars||{};p.decks=Array.isArray(p.decks)&&p.decks.length?p.decks:[STARTER.slice()];
+  p.decks=p.decks.slice(0,3).map(d=>fixOwned(p,d));p.deckI=Math.max(0,Math.min(p.decks.length-1,p.deckI|0));return p}
+function campSave(p){return JSON.parse(JSON.stringify({gold:p.gold,stars:p.stars,cleared:p.cleared,unlocked:p.unlocked,levels:p.levels,copies:p.copies,chests:p.chests,decks:p.decks,deckI:p.deckI,v:1}))}
+function fixOwned(p,d){const out=[];for(const k of d||[])if(p.unlocked.includes(k)&&card(k)&&!out.includes(k))out.push(k);for(const k of p.unlocked)if(out.length<8)out.push(k);return out.slice(0,8)}
+function stageBy(id){return STAGES.find(s=>s.id===id)||null}
+function stageOpen(p,id){if(id<=1)return true;return (p.stars[id-1]||0)>=1}
+function stagePower(id){const s=stageBy(id);return s?s.power:0}
+function activeDeck(p){return (p.decks[p.deckI]||STARTER).slice()}
+function campAvg(keys){const a=(keys||[]).map(card).filter(Boolean);return a.length?+(a.reduce((s,c)=>s+c.cost,0)/a.length).toFixed(2):0}
+function campSetDeck(p,i,keys){if(!p.decks[i])return false;const d=fixOwned(p,keys);if(d.length<8)return false;p.decks[i]=d;return true}
+function campAddDeck(p){if(p.decks.length>=3)return false;p.decks.push(activeDeck(p).slice());p.deckI=p.decks.length-1;return true}
+function howToUnlock(k){if(STARTER.includes(k))return 'In the starter deck';for(const s of STAGES)if(s.unlock.includes(k))return 'Clear stage '+s.id+' · '+s.n;return 'A later stage'}
+function campAward(p,id,res){const st=stageBy(id);if(!st||!res||!res.win)return{stars:p.stars[id]||0,gold:0,unlocks:[],chest:0};
+  let stars=1;if((res.crowns||0)>=2)stars++;if((res.time||0)>60)stars++;stars=Math.min(3,stars);
+  const prev=p.stars[id]||0;p.stars[id]=Math.max(prev,stars);if(!p.cleared.includes(id))p.cleared.push(id);
+  const gold=40+id*15+(stars-prev>0?stars*10:0);p.gold+=gold;const unlocks=[];
+  if(prev<1)for(const k of st.unlock)if(card(k)&&!p.unlocked.includes(k)){p.unlocked.push(k);p.levels[k]=1;p.copies[k]=p.copies[k]||0;unlocks.push(k)}
+  let chest=0;if(stars>prev){p.chests++;chest=1}return{stars:p.stars[id],gold,unlocks,chest}}
+function campChest(p,seed){if(!(p.chests>0))return null;p.chests--;const rng=mulberry((seed||1)*997);
+  const gold=30+Math.floor(rng()*50);p.gold+=gold;
+  const locked=STAGES.flatMap(s=>s.unlock).filter(k=>card(k)&&!p.unlocked.includes(k));
+  const give=rng()<.35&&locked.length?locked[rng()*locked.length|0]:p.unlocked[rng()*p.unlocked.length|0];
+  let fresh=false;if(!p.unlocked.includes(give)){p.unlocked.push(give);p.levels[give]=1;fresh=true}else p.copies[give]=(p.copies[give]||0)+1;
+  return{gold,card:give,fresh,copies:p.copies[give]||0}}
+function upgradeCost(lv){return 40*Math.max(1,lv||1)}
+function campUpgrade(p,key){const lv=p.levels[key]||0;if(!p.unlocked.includes(key)||lv<1||lv>=5)return false;if((p.copies[key]||0)<1)return false;const cost=upgradeCost(lv);if(p.gold<cost)return false;p.gold-=cost;p.copies[key]--;p.levels[key]=lv+1;return true}
+function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const S=create({seed:seed||id,decks:[activeDeck(p),st.deck],ai:[null,st.ai]});
+  S.stage=id;S.sideLv=[1,st.lv];S.cardLv=[{},{}];for(const k of p.unlocked)S.cardLv[0][k]=p.levels[k]||1;
+  const mul=st.tower||1;for(const u of S.units)if(isB(u)&&u.side===1){u.max=Math.round(u.max*mul);u.hp=u.max}return S}
+
+return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,
+  STARTER,STAGES,campBlank,campLoad,campSave,stageOpen,stagePower,stageBy,activeDeck,campAvg,campSetDeck,campAddDeck,howToUnlock,campAward,campChest,upgradeCost,campUpgrade,stageMatch,
+  _test:{acquire,waypoint,canHit,foes}}})();
 if(typeof window!=='undefined')window.CB=CB;

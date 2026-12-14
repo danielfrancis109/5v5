@@ -168,6 +168,14 @@ h1,h2,h3{text-wrap:balance}
 .cbc-role .crole{width:14px;height:14px;display:block}
 .cbc-role.s-slasher{color:#ff8a5a}.cbc-role.s-shooter{color:#7ec8ff}.cbc-role.s-tank{color:#9fd0ff}.cbc-role.s-swarm{color:#e2c56a}.cbc-role.s-spell{color:#e7b6ff}
 .cbc:has(.cbc-tag) .cbc-role,.cbh:has(.cbc-tag) .cbc-role{top:28px}
+.cbpath{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;max-width:1100px}
+.cbstage{text-align:left;border-radius:14px;border:1px solid rgba(230,197,106,.45);background:linear-gradient(160deg,#3a2a18,#16120e);padding:10px 12px;min-height:108px;display:flex;flex-direction:column;gap:4px}
+.cbstage b{font:700 16px Cinzel,serif;color:#ffe7ad}.cbstage small{color:var(--mute)}.cbstage .stars{color:#ffcf5a;letter-spacing:.12em}
+.cbstage.lock{opacity:.45;filter:grayscale(.65)}.cbstage.boss{box-shadow:0 0 0 1px #e6c56a,0 0 18px rgba(255,180,60,.25)}
+.cbc-lv{position:absolute;left:30px;top:6px;z-index:3;font:800 11px 'Barlow Condensed',sans-serif;background:rgba(8,6,4,.8);color:#ffe7ad;border-radius:8px;padding:0 4px}
+.cbreward{margin-top:12px;max-width:640px;border-radius:16px;border:1px solid #e6c56a;background:rgba(20,14,8,.92);padding:14px 16px}
+.cbreward h2{font:700 26px Cinzel,serif;color:#ffcf5a;margin:0 0 6px}
+@media(max-height:460px){.cbpath{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cbstage{min-height:0;padding:6px 8px}.cbstage b{font-size:13px}}
 .cbc-name{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:14px 6px 5px;background:linear-gradient(180deg,transparent,rgba(8,6,4,.92) 45%);line-height:1.05}
 .cbc-name b{display:block;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cbc-name small{color:var(--rc);font-weight:700;font-size:12px}
 #cbInfo{position:sticky;top:64px;border-radius:14px;border:1px solid var(--line);background:rgba(16,14,12,.9);padding:12px}
@@ -217,8 +225,17 @@ h1,h2,h3{text-wrap:balance}
 <div id="profile" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Profile</h1></div><div id="profBody"></div></div>
 <div id="mini" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1>Mini games</h1></div>
-  <button class="cbfeat" id="cbOpen" type="button"><span class="cbf-txt"><small>New</small><b>Hero Cards</b><span>A real-time deck of eight: minions, beasts, guardians, spells and heroes. Elixir refills to 10. Drag a card into a lane and fight the towers.</span></span><span class="cbf-art" id="cbFeatArt" aria-hidden="true"></span></button>
+  <button class="cbfeat" id="cbOpen" type="button"><span class="cbf-txt"><small>Campaign</small><b>Hero Cards</b><span>Twelve stages, chests, and a deck you build. Elixir refills to 10. Win towers, unlock cards, and spend gold to level them.</span></span><span class="cbf-art" id="cbFeatArt" aria-hidden="true"></span></button>
   <div class="mgl" id="mgList"></div>
+</div>
+<div id="cbmap" class="screen" hidden>
+  <div class="bar"><button class="back" data-go="mini">Back</button><h1>Hero Cards</h1></div>
+  <div class="cbtop"><div><h2 class="cbh2" id="cbCampTitle">Campaign</h2><p class="cbmeta" id="cbCampMeta"></p></div>
+    <div class="cbact"><button class="back" type="button" data-ct="map">Stages</button><button class="back" type="button" data-ct="col">Collection</button><button class="back" type="button" data-ct="deck">Decks</button><button class="back" type="button" id="cbReset">Reset</button></div></div>
+  <div id="cbStages" class="cbpath"></div>
+  <div id="cbCol" class="cbgrid" hidden></div>
+  <div id="cbDecks" hidden></div>
+  <div id="cbReward" class="cbreward" hidden></div>
 </div>
 <div id="cards" class="screen" hidden>
   <div class="bar"><button class="back" data-go="mini">Back</button><h1>Hero Cards</h1></div>
