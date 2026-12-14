@@ -66,7 +66,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
-  - 4 mini games: Hero Cards (a real-time card battle with all 50 heroes), Egg Hunt, Guardian Raid and Jungle Rush.
+  - 5 mini games: Hero Cards (a real-time card battle with all 50 heroes), War Table (an auto-battler: draft heroes from a shared shop, place them, and outlast up to seven AI commanders), Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;
@@ -112,6 +112,8 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
 | `js/cards.js` | Hero Cards mini game rules: cards from every hero, the arena, towers, Aether and the AI opponent |
 | `js/cardsui.js` | Hero Cards screens: deck builder, the battle arena and touch controls |
+| `js/wartable.js` | War Table mini game rules: shop, shared pool, gold, levels, stars, bonuses, fights and the AI commanders |
+| `js/wartableui.js` | War Table screens: setup, the table, the shop and touch controls |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
 | `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
@@ -119,6 +121,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `server/deploy/` | VPS files: systemd service, Caddy HTTPS config, update script |
 | `tools/balance_sim.js` | The duel simulation used to tune hero damage and health |
 | `tools/cards_balance.js` | Measures, refits and simulates Hero Cards balance (see `docs/HERO_CARDS_BALANCE.md`) |
+| `tools/wartable_balance.js` | Measures, refits and simulates War Table balance (see `docs/WAR_TABLE.md`) |
 
 ## Common changes
 

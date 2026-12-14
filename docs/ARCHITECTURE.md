@@ -27,6 +27,8 @@
 21. `menu.js` (the main menu's ultimate badge and swipe)
 22. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
 23. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+24. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
+25. `wartableui.js` (War Table: setup screen, table drawing and touch input)
 
 All are classic scripts sharing one global scope.
 
@@ -113,3 +115,13 @@ A real-time card battle mini game, opened from the Hero Cards tile on the Mini g
 - `cardsui.js` adds the `cards` and `cbplay` screens to `SCREENS`, saves the deck (`aa_cbdeck`), AI level (`aa_cblv`) and record (`aa_cbrec`), and draws the arena on its own canvas: upright on a tall screen, turned sideways with your side on the left on a wide one. It uses each hero's painted sprite when it has loaded, and a drawn token until then.
 - Balance: card power targets, the `CAL` and `TUNE` tables and the tower stats are explained in `docs/HERO_CARDS_BALANCE.md`; `tools/cards_balance.js` measures, refits and simulates them.
 - Tests: `server/test/cards.test.js` and `server/test/balance.test.js`.
+
+## War Table
+
+An auto-battler mini game, opened from the War Table tile on the Mini games screen. Rules, numbers and balance results are in `docs/WAR_TABLE.md`.
+
+- `wartable.js` builds the global `WT` and touches no DOM. Every hero in `HEROES` takes part: `COST` gives its shop cost (an unknown hero gets one from its key), `EL` its element, its role sets base stats (`ROLEB`), and its own attack style, finisher and a skill come from its kit. `TUNE` holds fitted per-hero multipliers.
+- `WT.newGame`, `WT.startGame`, `WT.beginPlan`, `WT.buy` / `sell` / `reroll` / `buyXp` / `lock` / `move`, `WT.beginFight` and `WT.endRound` run a game; `WT.battle`, `WT.step` and `WT.drain` run one fight; `WT.simulate` plays a whole AI-only lobby.
+- `wartableui.js` adds the `wt` and `wtplay` screens to `SCREENS`, saves the lobby size (`aa_wtn`), AI level (`aa_wtlv`) and record (`aa_wtrec`), and draws the table on its own canvas with each hero's painted sprite. It steps only your own fight on screen; `WT.endRound` finishes the others.
+- Balance: `tools/wartable_balance.js` measures heroes, cost and star curves, bonuses and AI lobbies, and refits `TUNE` with `--fit`.
+- Tests: `server/test/wartable.test.js`.
