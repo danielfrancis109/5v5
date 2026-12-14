@@ -466,20 +466,23 @@ function duel(keyA,keyB,seed){const A=card(keyA),B=card(keyB),lcm=(x,y)=>{let a=
 
 // ---------- campaign: stages, unlocks, chests, card levels, saved decks ----------
 const STARTER=['swords','squad','archers','wolf','golem','arrows','warden','brute'];
-const STAGES=[
-  {id:1,n:'River Gate',place:'A quiet ford',ai:'easy',lv:1,tower:1,boss:0,power:1,theme:'sand',deck:['swords','archers','wolf','squad','warden','golem','arrows','brute'],unlock:['ram','freeze']},
-  {id:2,n:'Wolf Wood',place:'Dens beside the lane',ai:'easy',lv:1,tower:1.08,boss:0,power:1.08,theme:'wood',deck:['wolf','raptor','swords','squad','archers','brute','arrows','golem'],unlock:['raptor','sentinel']},
-  {id:3,n:'Bridge Fire',place:'The span is burning',ai:'normal',lv:2,tower:1.12,boss:0,power:2.24,theme:'fire',deck:['gflame','archers','golem','swords','bomb','wolf','warden','squad'],unlock:['bomb','gflame']},
-  {id:4,n:'Stone Boss',place:'A guardian holds the keep',ai:'normal',lv:2,tower:1.2,boss:1,power:3.24,theme:'stone',deck:['gstone','golem','ram','archers','brute','arrows','swords','wolf'],unlock:['gstone','horde']},
-  {id:5,n:'Swarm Banks',place:'The lane fills with bodies',ai:'normal',lv:3,tower:1.15,boss:0,power:3.45,theme:'sand',deck:['squad','horde','swords','wolf','brute','archers','arrows','golem'],unlock:['bonk','wyrm']},
-  {id:6,n:'Arrow Storm',place:'The sky is a volley',ai:'hard',lv:3,tower:1.22,boss:0,power:3.66,theme:'storm',deck:['archers','arrows','bomb','sentinel','wyrm','golem','swords','freeze'],unlock:['wisp','gfrost']},
-  {id:7,n:'Guardian Road',place:'Five seals, one road',ai:'hard',lv:4,tower:1.25,boss:0,power:5,theme:'seal',deck:['gflame','gfrost','gstorm','gstone','gshadow','golem','bomb','archers'],unlock:['gstorm','drakelet']},
-  {id:8,n:'Twin Keeps',place:'Both crowns wake angry',ai:'hard',lv:4,tower:1.4,boss:1,power:7.56,theme:'stone',deck:['gstone','titan','golem','horde','bomb','wyrm','archers','brute'],unlock:['gshadow','fireball']},
-  {id:9,n:'Night Flyers',place:'Wings over the river',ai:'hard',lv:6,tower:1.28,boss:0,power:7.68,theme:'night',deck:['wyrm','wisp','drakelet','archers','arrows','golem','horde','bomb'],unlock:['titan','lancer']},
-  {id:10,n:'Hero Gate',place:'Named fighters take the lanes',ai:'hard',lv:6,tower:1.36,boss:0,power:8.16,theme:'gold',deck:['lancer','reaver','warden','golem','archers','bomb','horde','fireball'],unlock:['reaver','pyra']},
-  {id:11,n:'Colossus March',place:'The ground answers',ai:'hard',lv:7,tower:1.42,boss:0,power:9.94,theme:'gold',deck:['colossus','gstone','titan','horde','wyrm','bomb','fireball','golem'],unlock:['colossus']},
-  {id:12,n:'The Colossus',place:'One last keep',ai:'hard',lv:8,tower:1.55,boss:1,power:16.74,theme:'gold',deck:['colossus','titan','gstone','horde','wyrm','bomb','fireball','gshadow'],unlock:['kestrel']}
+const CHAPTERS=['River Kingdom','Seal Wilds','Colossus Crown'];
+const CHEST_ODDS='15% the next locked card, 55% a copy of a card you own, 30% that copy plus extra gold';
+const UNLOCK_ORDER='freeze,ram,raptor,sentinel,bomb,gflame,gstone,horde,bonk,wyrm,wisp,gfrost,gstorm,drakelet,gshadow,fireball,titan,bastion,grumhorn,tidewall,lancer,brakka,vael,kaida,jiro,reaver,nyx,kestrel,vesper,mystic,pyra,isolde,volt,zephra,ranger,rook,sable,talon,lumen,bramble,chime,korrgan,dhoruk,emberhide,mortis,torva,ashkar,ironhoof,liang,sevra,kagero,kitsu,ixa,corvin,morwen,selune,tempra,sumi,rani,atalan,pip,yara,oru,wren,aurel,coppel,colossus'.split(',');
+const STAGE_META=[
+  ['River Gate','A quiet ford'],['Mill Ford','The wheel still turns'],['Wolf Track','Dens beside the lane'],['Pine Bend','The road narrows'],['Banner Field','Flags over the grass'],
+  ['Stone Steps','The climb begins'],['Archer Ridge','Shots from the hill'],['Market Rush','Coin and steel'],['Gatehouse','The first wall'],['Stone Guardian','A seal wakes'],
+  ['Seal Path','Old stones, new cold'],['Frost Camp','The river skins over'],['Storm Stones','Lightning on the seals'],['Shadow Cut','Something moves off the road'],['Drake Nest','Wings in the pines'],
+  ['Spell Yard','The air cracks'],['Twin Bridges','Both spans are watched'],['Titan Foot','The ground is not empty'],['Hero\'s Rest','Named blades wait'],['Seal Lord','The wild\'s champion'],
+  ['Gold Road','The mountain answers'],['Crown Wall','Banners of the keep'],['Ember March','The stone is hot'],['Night Market','Torches, not sun'],['Falcon Tower','The high shot'],
+  ['Red Keep','Their crown is close'],['White Spire','One tower still stands'],['Last Bridge','Nothing behind you'],['Giant\'s Step','The lane shakes'],['The Colossus','One last keep']
 ];
+const DECK_POOL=['swords','archers','squad','wolf','golem','arrows','warden','brute','freeze','ram','raptor','sentinel','bomb','gflame','gstone','horde','bonk','wyrm','wisp','gfrost','gstorm','drakelet','gshadow','fireball','titan','lancer','reaver','pyra','colossus'];
+function stageDeck(id){const n=Math.min(DECK_POOL.length,8+Math.floor((id-1)/3));const slice=DECK_POOL.slice(Math.max(0,n-8),n);while(slice.length<8)slice.push(DECK_POOL[slice.length%DECK_POOL.length]);return slice.slice(0,8)}
+function makeStages(){const out=[];let at=0;for(let id=1;id<=30;id++){const take=id<=7?3:2,unlock=UNLOCK_ORDER.slice(at,at+take);at+=take;
+  const meta=STAGE_META[id-1];out.push({id,n:meta[0],place:meta[1],chapter:CHAPTERS[Math.floor((id-1)/10)],ai:id<10?'easy':id<20?'normal':'hard',lv:1+Math.floor((id-1)/4),tower:+(1+(id-1)*0.02).toFixed(3),boss:id%10===0?1:0,power:id,theme:id<=10?'sand':id<=20?'seal':'gold',deck:stageDeck(id),unlock})}
+  return out}
+const STAGES=makeStages();
 function campBlank(){const levels={};for(const k of STARTER)levels[k]=1;return{gold:120,stars:{},cleared:[],unlocked:STARTER.slice(),levels,copies:{},chests:0,decks:[STARTER.slice()],deckI:0,v:1}}
 function campLoad(raw){const b=campBlank();if(!raw||typeof raw!=='object')return b;
   const p=Object.assign(b,raw);p.unlocked=[...new Set((p.unlocked||STARTER).filter(k=>card(k)))];if(p.unlocked.length<8)for(const k of STARTER)if(!p.unlocked.includes(k))p.unlocked.push(k);
@@ -494,7 +497,8 @@ function activeDeck(p){return (p.decks[p.deckI]||STARTER).slice()}
 function campAvg(keys){const a=(keys||[]).map(card).filter(Boolean);return a.length?+(a.reduce((s,c)=>s+c.cost,0)/a.length).toFixed(2):0}
 function campSetDeck(p,i,keys){if(!p.decks[i])return false;const d=fixOwned(p,keys);if(d.length<8)return false;p.decks[i]=d;return true}
 function campAddDeck(p){if(p.decks.length>=3)return false;p.decks.push(activeDeck(p).slice());p.deckI=p.decks.length-1;return true}
-function howToUnlock(k){if(STARTER.includes(k))return 'In the starter deck';for(const s of STAGES)if(s.unlock.includes(k))return 'Clear stage '+s.id+' · '+s.n;return 'A later stage'}
+function howToUnlock(k){if(STARTER.includes(k))return 'Starter deck';for(const s of STAGES)if(s.unlock.includes(k))return 'Clear stage '+s.id+' · '+s.n+', or a 15% chest pull';return 'Not in this campaign'}
+function nextLocked(p){for(const s of STAGES)for(const k of s.unlock)if(card(k)&&!p.unlocked.includes(k))return k;return null}
 function campAward(p,id,res){const st=stageBy(id);if(!st||!res||!res.win)return{stars:p.stars[id]||0,gold:0,unlocks:[],chest:0};
   let stars=1;if((res.crowns||0)>=2)stars++;if((res.time||0)>60)stars++;stars=Math.min(3,stars);
   const prev=p.stars[id]||0;p.stars[id]=Math.max(prev,stars);if(!p.cleared.includes(id))p.cleared.push(id);
@@ -502,11 +506,12 @@ function campAward(p,id,res){const st=stageBy(id);if(!st||!res||!res.win)return{
   if(prev<1)for(const k of st.unlock)if(card(k)&&!p.unlocked.includes(k)){p.unlocked.push(k);p.levels[k]=1;p.copies[k]=p.copies[k]||0;unlocks.push(k)}
   let chest=0;if(stars>prev){p.chests++;chest=1}return{stars:p.stars[id],gold,unlocks,chest}}
 function campChest(p,seed){if(!(p.chests>0))return null;p.chests--;const rng=mulberry((seed||1)*997);
-  const gold=30+Math.floor(rng()*50);p.gold+=gold;
-  const locked=STAGES.flatMap(s=>s.unlock).filter(k=>card(k)&&!p.unlocked.includes(k));
-  const give=rng()<.35&&locked.length?locked[rng()*locked.length|0]:p.unlocked[rng()*p.unlocked.length|0];
-  let fresh=false;if(!p.unlocked.includes(give)){p.unlocked.push(give);p.levels[give]=1;fresh=true}else p.copies[give]=(p.copies[give]||0)+1;
-  return{gold,card:give,fresh,copies:p.copies[give]||0}}
+  const roll=rng(),next=nextLocked(p);let gold=30+Math.floor(rng()*40),give,fresh=false;
+  if(roll<0.15&&next){give=next;gold+=10}
+  else{give=p.unlocked[rng()*p.unlocked.length|0];if(roll>=0.70)gold+=25}
+  p.gold+=gold;
+  if(!p.unlocked.includes(give)){p.unlocked.push(give);p.levels[give]=1;fresh=true}else p.copies[give]=(p.copies[give]||0)+1;
+  return{gold,card:give,fresh,copies:p.copies[give]||0,odds:CHEST_ODDS}}
 function upgradeCost(lv){return 40*Math.max(1,lv||1)}
 function campUpgrade(p,key){const lv=p.levels[key]||0;if(!p.unlocked.includes(key)||lv<1||lv>=5)return false;if((p.copies[key]||0)<1)return false;const cost=upgradeCost(lv);if(p.gold<cost)return false;p.gold-=cost;p.copies[key]--;p.levels[key]=lv+1;return true}
 function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const S=create({seed:seed||id,decks:[activeDeck(p),st.deck],ai:[null,st.ai]});
@@ -514,6 +519,6 @@ function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const
   const mul=st.tower||1;for(const u of S.units)if(isB(u)&&u.side===1){u.max=Math.round(u.max*mul);u.hp=u.max}return S}
 
 return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,
-  STARTER,STAGES,campBlank,campLoad,campSave,stageOpen,stagePower,stageBy,activeDeck,campAvg,campSetDeck,campAddDeck,howToUnlock,campAward,campChest,upgradeCost,campUpgrade,stageMatch,
+  STARTER,STAGES,CHAPTERS,CHEST_ODDS,campBlank,campLoad,campSave,stageOpen,stagePower,stageBy,activeDeck,campAvg,campSetDeck,campAddDeck,howToUnlock,campAward,campChest,upgradeCost,campUpgrade,stageMatch,
   _test:{acquire,waypoint,canHit,foes}}})();
 if(typeof window!=='undefined')window.CB=CB;

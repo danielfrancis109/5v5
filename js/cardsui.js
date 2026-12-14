@@ -214,7 +214,18 @@ function ghostCard(){const c=CB.card(S.p[0].hand[sel]);if(!c)return;const[x,y]=T
   if(c.ranged){g.strokeStyle='rgba(255,255,255,.25)';g.setLineDash([4,5]);circ(px,py,c.rng*s);g.stroke();g.setLineDash([])}}
 function shadow(u){const[x,y]=P(u.x,u.y),s=view.s;g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(x,y+u.r*s*.25,u.r*s*1.1,u.r*s*.5,0,0,Math.PI*2);g.fill()}
 function bar(x,y,w,f,col){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(x-w/2-1,y-1,w+2,5);g.fillStyle=col;g.fillRect(x-w/2,y,w*Math.max(0,f),3)}
+const towerCache={};
+function towerPic(u,hurt){const team=u.side===0?'blue':'red',kind=u.kind==='keep'?'king':'princess';
+  const src='assets/features/tower-'+kind+'-'+team+(hurt?'-hurt':'')+'.webp';
+  let im=towerCache[src];if(!im){im=new Image();im.src=src;towerCache[src]=im}
+  return im.complete&&im.naturalWidth?im:null}
 function building(u,t){const[x,y]=P(u.x,u.y),s=view.s,r=u.r*s,sd=u.side,col=TEAM[sd],keep=u.kind==='keep';
+  const painted=towerPic(u,!!u.dead||u.hp/u.max<0.45);
+  if(painted){const w=r*(keep?3.7:2.75);g.save();if(u.dead)g.globalAlpha=.7;g.drawImage(painted,x-w/2,y-w*.98,w,w);g.restore();
+    if(!u.dead){const f=u.hp/u.max,top=y-w*.86;if(f<.66&&f>=.45){g.strokeStyle='rgba(40,16,8,.8)';g.lineWidth=1.6;g.beginPath();g.moveTo(x-w*.12,top+w*.25);g.lineTo(x-w*.02,y-r*.2);g.moveTo(x+w*.08,top+w*.4);g.lineTo(x+w*.16,y-r*.15);g.stroke()}
+      bar(x,top-4,r*2.2,f,col)}
+    else{g.fillStyle='rgba(90,70,48,.45)';g.beginPath();g.ellipse(x,y+r*.1,r*1.2,r*.35,0,0,7);g.fill()}
+    return}
   if(u.dead){g.save();g.fillStyle='rgba(90,70,48,.55)';g.beginPath();g.ellipse(x,y+r*.15,r*1.15,r*.42,0,0,7);g.fill();
     g.fillStyle='#6a5344';for(let i=0;i<6;i++){g.save();g.translate(x+Math.cos(i*1.1)*r*.55,y+Math.sin(i*1.7)*r*.28);g.rotate(i);g.fillRect(-r*.16,-r*.08,r*.32,r*.16);g.restore()}
     g.strokeStyle='#3a2a20';g.lineWidth=2;g.beginPath();g.moveTo(x-r*.2,y-r*.1);g.lineTo(x+r*.35,y-r*.55);g.stroke();g.fillStyle=col;g.globalAlpha=.7;g.beginPath();g.moveTo(x+r*.35,y-r*.55);g.lineTo(x+r*.7,y-r*.35);g.lineTo(x+r*.4,y-r*.28);g.fill();g.restore();return}
@@ -286,27 +297,56 @@ function starsTxt(n){return '★★★'.slice(0,n)+'☆☆☆'.slice(0,3-n)}
 function renderCamp(){if(!camp||!$('cbStages'))return;const gold=camp.gold|0,ch=camp.chests|0,stars=Object.values(camp.stars).reduce((s,n)=>s+(n||0),0);
   $('cbCampMeta').textContent=`${gold} gold · ${ch} chest${ch===1?'':'s'} · ${stars} stars · deck ${camp.deckI+1} of ${camp.decks.length} · avg ${CB.campAvg(CB.activeDeck(camp))}`;
   $('cbStages').hidden=campTab!=='map';$('cbCol').hidden=campTab!=='col';$('cbDecks').hidden=campTab!=='deck';
-  if(campTab==='map'){$('cbStages').innerHTML=CB.STAGES.map(st=>{const open=CB.stageOpen(camp,st.id),got=camp.stars[st.id]||0;
-    return `<button type="button" class="cbstage${st.boss?' boss':''}${open?'':' lock'}" data-stage="${st.id}" ${open?'':'disabled'}><small>Stage ${st.id}${st.boss?' · Boss':''}${open?'':' · Locked'}</small><b>${esc(st.n)}</b><span>${esc(st.place)}</span><span class="stars">${open?starsTxt(got):'☆☆☆'}</span><small>${st.ai} · cards lv ${st.lv}</small></button>`}).join('')}
-  if(campTab==='col'){const all=CB.pool();$('cbCol').innerHTML=all.map(c=>{const own=camp.unlocked.includes(c.key),lv=camp.levels[c.key]||0,cp=camp.copies[c.key]||0;
-    const lock=own?'':`<small>${esc(CB.howToUnlock(c.key))}</small>`;
-    return `<button type="button" class="cbc r-${rarity(c)}${own?'':' lock'}" data-up="${own?c.key:''}" style="--rc:${RC(c.role)}"><span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i>${own&&lv?`<i class="cbc-lv">Lv ${lv}</i>`:''}<span class="cbc-name"><b>${esc(c.name)}</b><small>${own?`Lv ${lv} · ${cp} copies · ${CB.upgradeCost(lv)}g`:esc(CB.howToUnlock(c.key))}</small></span>${lock}</button>`}).join('')}
-  if(campTab==='deck'){const d=CB.activeDeck(camp);$('cbDecks').innerHTML=`<p class="cbmeta">Deck ${camp.deckI+1}: average elixir ${CB.campAvg(d)}. Eight cards. Tap a card in this deck to cycle it for another unlocked card.</p>
-    <div class="cbdeck">${d.map(k=>tile(CB.card(k),'in')).join('')}</div>
-    <div class="cbact"><button class="back" type="button" id="cbDeckPrev">Previous</button><button class="back" type="button" id="cbDeckNew">Save another deck</button><button class="cta" type="button" id="cbFree">Free battle</button></div>`}
+  if(campTab==='map'){const pts=CB.STAGES.map((st,i)=>{const x=6+(i/29)*88,y=76+Math.sin(i*0.95)*8;return{st,x:+x.toFixed(2),y:+y.toFixed(2)}});
+    const firstLock=pts.find(p=>!CB.stageOpen(camp,p.st.id));
+    const road=pts.map(p=>`${p.x},${p.y}`).join(' ');
+    const icon={sand:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15c2.2-3.2 3.8-3.2 6 0s3.8 3.2 6 0 3.8-3.2 6 0" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 18.5h18" stroke="currentColor" stroke-width="1.7"/></svg>',
+      seal:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l4.2 7H7.8z" fill="currentColor"/><path d="M12 6.5l6.2 10.5H5.8z" fill="currentColor" opacity=".72"/></svg>',
+      gold:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l2.2-6.2L8 13.2 12 4l4 9.2 2.8-2.4L21 17z" fill="currentColor"/></svg>'};
+    const nodes=pts.map(p=>{const open=CB.stageOpen(camp,p.st.id),got=camp.stars[p.st.id]||0,boss=p.st.boss;
+      const face=p.st.id===30?'assets/features/colossus.webp':p.st.id===20?'assets/features/guardian-storm.webp':p.st.id===10?'assets/features/guardian-stone.webp':'';
+      const mark=boss&&face?`<img alt="" src="${face}">`:(icon[p.st.theme]||icon.sand);
+      return `<button type="button" class="cbnode${boss?' boss':''}${open?'':' lock'}" data-stage="${p.st.id}" style="left:${p.x}%;top:${p.y}%" ${open?'':'disabled'} title="${esc(p.st.chapter+' · '+p.st.n)}"><span class="face">${mark}${open?'':'<em class="fog"></em>'}</span><b>${esc(p.st.n)}</b><span class="stars">${starsTxt(open?got:0)}</span></button>`}).join('');
+    $('cbStages').innerHTML=`<div class="cbworld"><img alt="" src="assets/features/card-world.webp"><svg class="cbroad" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline class="shade" points="${road}"/><polyline points="${road}"/></svg>${firstLock?`<div class="cbfog" style="left:${Math.max(0,firstLock.x-4)}%"></div>`:''}${nodes}</div>`;
+    const sc=$('cbStages');requestAnimationFrame(()=>{const world=sc.querySelector('.cbworld');if(!world||campTab!=='map')return;sc.scrollTop=Math.max(0,world.offsetHeight*0.78-sc.clientHeight*0.62)})}
+  if(campTab==='col'){const all=CB.pool();$('cbCol').innerHTML=all.map(c=>{const own=camp.unlocked.includes(c.key),lv=camp.levels[c.key]||0,cp=camp.copies[c.key]||0,how=CB.howToUnlock(c.key);
+    return `<button type="button" class="cbc cbc-col r-${rarity(c)}${own?'':' lock'}" data-up="${own?c.key:''}" style="--rc:${RC(c.role)}"><span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i>${own&&lv?`<i class="cbc-lv">Lv ${lv}</i>`:''}<span class="cbc-name"><b>${esc(c.name)}</b><small>${own?`Level ${lv} · ${cp} copies · ${CB.upgradeCost(lv)} gold`:esc(how)}</small></span></button>`}).join('')}
+  if(campTab==='deck'){const d=CB.activeDeck(camp),roleF=camp._role||'All',costF=camp._cost||0;
+    const fit=c=>c&&(roleF==='All'||c.role===roleF||c.styleN===roleF)&&(!costF||c.cost===costF);
+    const pool=camp.unlocked.map(k=>CB.card(k)).filter(c=>fit(c)&&!d.includes(c.key));
+    const locked=CB.pool().filter(c=>fit(c)&&!camp.unlocked.includes(c.key));
+    const lockedTiles=locked.map(c=>`<div class="cbc cbc-col lock r-${rarity(c)}" style="--rc:${RC(c.role)}"><span class="cbc-art">${art(c)}</span><i class="cbc-cost">${c.cost}</i><span class="cbc-name"><b>${esc(c.name)}</b><small>${esc(CB.howToUnlock(c.key))}</small></span></div>`).join('');
+    $('cbDecks').innerHTML=`<div class="cbdeckbuild"><div><p class="cbmeta">Deck ${camp.deckI+1} of ${camp.decks.length} · average elixir <b>${CB.campAvg(d)}</b></p><p class="cbmeta">Tap a slot, then a card. Or drag a card onto a slot.</p>
+      <div class="cbdeck" id="cbBuild">${d.map((k,i)=>`<div class="cbslot${i===(camp._slot||0)?' sel':''}" data-slot="${i}">${tile(CB.card(k),'')}</div>`).join('')}</div>
+      <div class="cbact"><button class="back" type="button" id="cbDeckPrev">Previous</button><button class="back" type="button" id="cbDeckNew">Save another deck</button><button class="cta" type="button" id="cbFree">Free battle</button></div></div>
+      <div class="cbpool"><div class="chips" id="cbFilt">${['All','Tank','Fighter','Assassin','Mage','Marksman','Support'].map(r=>`<button type="button" data-fr="${r}" aria-pressed="${r===roleF}">${r}</button>`).join('')}${[0,1,2,3,4,5,6,7,8].map(n=>`<button type="button" data-fc="${n}" aria-pressed="${n===costF}">${n?n+' elixir':'Any cost'}</button>`).join('')}</div>
+      <p class="cbmeta">Unlocked · tap or drag into the deck</p><div class="cbgrid">${pool.map(c=>tile(c,'')).join('')||'<p class="cbmeta">Every matching unlocked card is already in this deck.</p>'}</div>
+      <p class="cbmeta">Locked · each card says how to get it</p><div class="cbgrid cbcollect">${lockedTiles||'<p class="cbmeta">Nothing locked matches this filter.</p>'}</div></div></div>`}
 }
-function showReward(id,res,award){const st=CB.stageBy(id),box=$('cbReward');if(!box)return;campTab='map';renderCamp();box.hidden=false;showScreen('cbmap');
-  const names=(award.unlocks||[]).map(k=>CB.card(k).name).join(', ');
-  box.innerHTML=`<h2>${res.win?'Victory':'Defeat'}</h2><p>${esc(st?st.n:'Stage')} · ${starsTxt(award.stars||0)}</p><p>+${award.gold||0} gold${award.chest?' · a chest is waiting':''}</p>${names?`<p>Unlocked: ${esc(names)}</p>`:''}<div class="cbact"><button class="cta" type="button" id="cbChest" ${camp.chests?'':'disabled'}>Open chest</button><button class="back" type="button" id="cbBackMap">Stages</button></div>`;
-  const chest=$('cbChest');if(chest)chest.onclick=()=>{const got=CB.campChest(camp,S?S.t*100|1:1);if(!got)return;saveCamp();box.insertAdjacentHTML('beforeend',`<p>Chest: +${got.gold} gold and ${got.fresh?'a new card, ':''}${esc(CB.card(got.card).name)}${got.fresh?'':` (copy ${got.copies})`}.</p>`);renderCamp()};
+function playChest(){const got=CB.campChest(camp,(Date.now()%9973)||3);if(!got)return null;saveCamp();const c=CB.card(got.card),host=$('cbChestModal');if(!host)return got;
+  host.hidden=false;host.classList.remove('open');
+  host.innerHTML=`<div class="cbmodalcard"><div class="cbchest" aria-hidden="true"><i class="lid"></i><i class="gem"></i><i class="base"></i></div><p>+${got.gold} gold</p><p class="cbmeta">${esc(CB.CHEST_ODDS)}</p><div class="cbflip">${tile(c,'')}<b>${esc(c.name)}</b><small>${got.fresh?'New card':'Copy '+got.copies}</small></div><button class="cta" type="button" id="cbChestOk">Keep</button></div>`;
+  requestAnimationFrame(()=>host.classList.add('open'));
+  host.querySelector('#cbChestOk').onclick=()=>{host.hidden=true;host.classList.remove('open');renderCamp()};
+  return got}
+function showReward(id,res,award){const st=CB.stageBy(id),box=$('cbReward');if(!box)return;box.hidden=false;
+  const names=(award.unlocks||[]).map(k=>CB.card(k)&&CB.card(k).name).filter(Boolean).join(', ');
+  box.innerHTML=`<div class="cbmodalcard"><h2>${res.win?'Victory':'Defeat'}</h2><p>${esc(st?st.n:'Stage')} · ${starsTxt(award.stars||0)}</p><p>+${award.gold||0} gold${award.chest?' · a chest is waiting':''}</p>${names?`<p>Unlocked: ${esc(names)}</p>`:''}<div class="cbact"><button class="cta" type="button" id="cbChest" ${camp&&camp.chests?'':'disabled'}>Open chest</button><button class="back" type="button" id="cbBackMap">Back to the map</button></div></div>`;
+  const chest=$('cbChest');if(chest)chest.onclick=()=>playChest();
   const back=$('cbBackMap');if(back)back.onclick=()=>{box.hidden=true;campTab='map';renderCamp()}}
 function startStage(id){loadCamp();if(!CB.stageOpen(camp,id))return;const st=CB.stageBy(id);
   S=CB.stageMatch(id,camp,(Date.now()%1e6)||id);sel=-1;drag=null;pops=[];sparks=[];banner={t:st.n,s:st.place+(st.boss?' · Boss':''),T:2.4};
   showScreen('cbplay');if($('cbOver'))$('cbOver').hidden=true;handSig='';layout();cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
 function wireCamp(){const root=$('cbmap');if(!root||root.dataset.wired)return;root.dataset.wired='1';
-  root.addEventListener('click',e=>{const tab=e.target.closest('[data-ct]');if(tab){campTab=tab.dataset.ct;$('cbReward').hidden=true;renderCamp();return}
+  let hold=null;
+  root.addEventListener('pointerdown',e=>{const b=e.target.closest('#cbDecks .cbgrid .cbc');if(b)hold=b.dataset.k});
+  root.addEventListener('pointerup',e=>{if(!hold)return;const slot=e.target.closest('[data-slot]');if(slot&&camp.unlocked.includes(hold)){const d=CB.activeDeck(camp);d[+slot.dataset.slot]=hold;if(CB.campSetDeck(camp,camp.deckI,d)){saveCamp();renderCamp()}}hold=null});
+  root.addEventListener('click',e=>{const tab=e.target.closest('[data-ct]');if(tab){campTab=tab.dataset.ct;if($('cbReward'))$('cbReward').hidden=true;renderCamp();return}
     const st=e.target.closest('[data-stage]');if(st&&!st.disabled)startStage(+st.dataset.stage);
-    const swap=e.target.closest('#cbDecks .cbc');if(swap){const d=CB.activeDeck(camp),i=d.indexOf(swap.dataset.k),pool=camp.unlocked.filter(k=>!d.includes(k));if(i>=0&&pool.length){d[i]=pool[0];CB.campSetDeck(camp,camp.deckI,d);saveCamp();renderCamp()}}
+    const slot=e.target.closest('[data-slot]');if(slot){camp._slot=+slot.dataset.slot;renderCamp();return}
+    const fr=e.target.closest('[data-fr]');if(fr){camp._role=fr.dataset.fr;renderCamp();return}
+    const fc=e.target.closest('[data-fc]');if(fc){camp._cost=+fc.dataset.fc;renderCamp();return}
+    const add=e.target.closest('#cbDecks .cbgrid .cbc:not(.lock)');if(add){const d=CB.activeDeck(camp),i=camp._slot||0;if(camp.unlocked.includes(add.dataset.k)){d[i]=add.dataset.k;CB.campSetDeck(camp,camp.deckI,d);camp._slot=(i+1)%8;saveCamp();renderCamp()}}
     const up=e.target.closest('[data-up]');if(up&&up.dataset.up){if(CB.campUpgrade(camp,up.dataset.up)){saveCamp();renderCamp()}}
     if(e.target.id==='cbDeckNew'){if(CB.campAddDeck(camp)){saveCamp();renderCamp()}}
     if(e.target.id==='cbDeckPrev'){camp.deckI=(camp.deckI+camp.decks.length-1)%camp.decks.length;saveCamp();renderCamp()}

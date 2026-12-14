@@ -18,6 +18,25 @@ function boot() {
   return c;
 }
 
+test('every card has an unlock path and every later stage is harder', () => {
+  const c = boot();
+  const r = JSON.parse(JSON.stringify(vm.runInContext(`(()=>{
+    const have=new Set(CB.STARTER);
+    for(const s of CB.STAGES) for(const k of s.unlock) have.add(k);
+    const missing=CB.pool().map(x=>x.key).filter(k=>!have.has(k));
+    const vague=CB.pool().filter(x=>!CB.howToUnlock(x.key)||/later stage/i.test(CB.howToUnlock(x.key))).map(x=>x.key);
+    const powers=CB.STAGES.map(s=>CB.stagePower(s.id));
+    let rise=true; for(let i=1;i<powers.length;i++) if(!(powers[i]>powers[i-1])) rise=false;
+    return {n:CB.STAGES.length, missing, vague, rise, chapters:[...new Set(CB.STAGES.map(s=>s.chapter))], bosses:CB.STAGES.filter(s=>s.boss).map(s=>s.id)};
+  })()`, c)));
+  assert.ok(r.n >= 30, `only ${r.n} stages`);
+  assert.deepStrictEqual(r.missing, []);
+  assert.deepStrictEqual(r.vague, []);
+  assert.ok(r.rise);
+  assert.deepStrictEqual(r.chapters, ['River Kingdom', 'Seal Wilds', 'Colossus Crown']);
+  assert.deepStrictEqual(r.bosses, [10, 20, 30]);
+});
+
 test('stages get harder and later stages stay locked until you win', () => {
   const c = boot();
   const r = vm.runInContext(`(()=>{
