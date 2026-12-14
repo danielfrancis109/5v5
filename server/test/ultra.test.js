@@ -43,7 +43,7 @@ test('every hero has its own level 10 ultimate', () => {
 });
 
 test('ultimates are locked before level 10 and unlock at it', () => {
-  const r = vm.runInContext(`(()=>{setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top'}));G.running=true;const me=G.me;
+  const r = vm.runInContext(`(()=>{__reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top'}));G.running=true;const me=G.me;
     const before=ultra(me,null),lv=me.lv;__lv10(me);const fx=G.fx.filter(f=>f.k==='uunlock').length;const after=ultra(me,null);
     return {before:!!before,lv,lv2:me.lv,after:!!after,cd:me.ultCd,fx,again:!!ultra(me,null)}})()`, ctx);
   assert.strictEqual(r.before, false, 'cast before level 10');
@@ -58,10 +58,11 @@ test('ultimates are locked before level 10 and unlock at it', () => {
 for (const k of keys) {
   test(`${k}: the ultimate casts and plays out`, () => {
     const r = vm.runInContext(`(()=>{
-      setupMatch(Object.assign({},matchOpts,{hero:'${k}',lane:'mid'}));G.running=true;const me=G.me;
+      __reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'${k}',lane:'mid'}));G.running=true;const me=G.me;
       for(const u of G.units)if(u.kind==='hero'){__lv10(u);u.ai=false}
       const foes=G.units.filter(u=>u.kind==='hero'&&u.team!==me.team).slice(0,3);
       const pals=G.units.filter(u=>u.kind==='hero'&&u.team===me.team&&u!==me).slice(0,2);
+      G.units.filter(u=>u.kind==='hero'&&u.team!==me.team&&!foes.includes(u)).forEach((f,i)=>{f.x=40;f.y=60+i*40;f.stunT=99});
       // clear the lanes of minions so the numbers are only the ultimate's
       G.units=G.units.filter(u=>u.kind!=='minion'&&u.kind!=='monster');
       me.x=W/2;me.y=H/2;me.fx=1;me.fy=0;
@@ -89,7 +90,7 @@ for (const k of keys) {
 }
 
 test('healers: Dawnbringer heals and brings back a fallen ally', () => {
-  const r = vm.runInContext(`(()=>{setupMatch(Object.assign({},matchOpts,{hero:'lumen',lane:'mid'}));G.running=true;const me=G.me;__lv10(me);
+  const r = vm.runInContext(`(()=>{__reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'lumen',lane:'mid'}));G.running=true;const me=G.me;__lv10(me);
     const pals=G.units.filter(u=>u.kind==='hero'&&u.team===me.team&&u!==me);pals[0].hp=pals[0].maxHp*.3;pals[0].x=me.x+40;pals[0].y=me.y;
     die(pals[1],G.units.find(u=>u.kind==='hero'&&u.team!==me.team));const hp0=pals[0].hp;
     ultra(me,null);for(let i=0;i<10;i++)__tick(1/20);return {healed:pals[0].hp>hp0,back:!pals[1].dead}})()`, ctx);
@@ -98,7 +99,7 @@ test('healers: Dawnbringer heals and brings back a fallen ally', () => {
 });
 
 test('Phoenix Rebirth brings Pyra back once when she falls', () => {
-  const r = vm.runInContext(`(()=>{setupMatch(Object.assign({},matchOpts,{hero:'pyra',lane:'mid'}));G.running=true;const me=G.me;__lv10(me);
+  const r = vm.runInContext(`(()=>{__reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'pyra',lane:'mid'}));G.running=true;const me=G.me;__lv10(me);
     ultra(me,null);for(let i=0;i<10;i++)__tick(1/20);const foe=G.units.find(u=>u.kind==='hero'&&u.team!==me.team);
     hurt(foe,me,me.hp+(me.sh||0)+500);const alive=!me.dead,hp=me.hp/me.maxHp;return {alive,hp}})()`, ctx);
   assert.ok(r.alive, 'she rose again');
@@ -106,7 +107,7 @@ test('Phoenix Rebirth brings Pyra back once when she falls', () => {
 });
 
 test('AI heroes use their ultimates in a match', () => {
-  const r = vm.runInContext(`(()=>{setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'mid'}));G.running=true;
+  const r = vm.runInContext(`(()=>{__reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'mid'}));G.running=true;
     for(const u of G.units)if(u.kind==='hero')__lv10(u);G.me.ai=true;let err=null;const seen=new Set();
     for(let i=0;i<20*120&&!err;i++){try{__tick(1/20,false)}catch(e){err=String(e.stack)}for(const f of G.fx)if(f.k==='ultcast'&&f.h)seen.add(f.h.key)}
     return {err,n:seen.size}})()`, ctx);

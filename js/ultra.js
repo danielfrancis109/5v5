@@ -192,7 +192,12 @@ HOOK.update.push(dt=>{G.ults=G.ults||[];
 // ---------- AI ----------
 // every AI hero checks its ultimate a few times a second; easier bots are slower to see the moment
 {const _au=aiUpdate;aiUpdate=function(h,dt){
-  if(ultReady(h)&&!(h.recallT>0)&&!(h.stunT>0)){h._uai=(h._uai||0)-dt;if(h._uai<=0){h._uai=SET.diff==='easy'?1.2:SET.diff==='hard'?.2:.45;
-    const U=ULT[h.key],w=U&&U.ai(h);if(w){const t=w&&w.kind==='hero'?w:(U.t==='self'?null:uBest(h,U.r+40));
-      const aim=t?(()=>{const d=dist(h,t)||1;return{dx:(t.x-h.x)/d,dy:(t.y-h.y)/d,f:Math.min(1,d/Math.max(1,U.r))}})():null;if(ultra(h,aim))return}}}
+  if(!h.ai)return;
+  if(ultReady(h)&&!(h.recallT>0)&&!(h.stunT>0)&&!(h.silT>0)&&!(h.tauntT>0)&&!(h.chanT>0)){h._uai=(h._uai||0)-dt;h._ultHold=(h._ultHold||0)+dt;if(h._uai<=0){h._uai=SET.diff==='easy'?1.2:SET.diff==='hard'?.2:.45;
+    const U=ULT[h.key];let w=U&&U.ai(h);
+    // a ready ultimate is not saved for the whole fight: after a few seconds, spend it on the best target in range
+    if(!w&&h._ultHold>6)w=U.t==='self'?(uFoeHeroes(h,h.x,h.y,700).length>0||h.hp<h.maxHp*.85):uBest(h,(U.r||400)+40);
+    if(w){const t=w&&w.kind==='hero'?w:(U.t==='self'?null:uBest(h,(U.r||0)+40));
+      const aim=t?(()=>{const d=dist(h,t)||1;return{dx:(t.x-h.x)/d,dy:(t.y-h.y)/d,f:Math.min(1,d/Math.max(1,U.r||1))}})():null;if(ultra(h,aim)){h._ultHold=0;return}}}}
+  else h._ultHold=0;
   return _au(h,dt)}}

@@ -479,8 +479,13 @@ const STAGE_META=[
 ];
 const DECK_POOL=['swords','archers','squad','wolf','golem','arrows','warden','brute','freeze','ram','raptor','sentinel','bomb','gflame','gstone','horde','bonk','wyrm','wisp','gfrost','gstorm','drakelet','gshadow','fireball','titan','lancer','reaver','pyra','colossus'];
 function stageDeck(id){const n=Math.min(DECK_POOL.length,8+Math.floor((id-1)/3));const slice=DECK_POOL.slice(Math.max(0,n-8),n);while(slice.length<8)slice.push(DECK_POOL[slice.length%DECK_POOL.length]);return slice.slice(0,8)}
+const CH_THEMES=[
+  ['sand','wood','stone','sand','wood','stone','sand','wood','stone','fire'],
+  ['seal','storm','night','stone','seal','storm','night','stone','seal','storm'],
+  ['gold','fire','stone','gold','night','wood','gold','fire','stone','gold']];
+function stageTheme(id){const row=CH_THEMES[Math.floor((id-1)/10)]||CH_THEMES[0];return row[(id-1)%10]}
 function makeStages(){const out=[];let at=0;for(let id=1;id<=30;id++){const take=id<=7?3:2,unlock=UNLOCK_ORDER.slice(at,at+take);at+=take;
-  const meta=STAGE_META[id-1];out.push({id,n:meta[0],place:meta[1],chapter:CHAPTERS[Math.floor((id-1)/10)],ai:id<10?'easy':id<20?'normal':'hard',lv:1+Math.floor((id-1)/4),tower:+(1+(id-1)*0.02).toFixed(3),boss:id%10===0?1:0,power:id,theme:id<=10?'sand':id<=20?'seal':'gold',deck:stageDeck(id),unlock})}
+  const meta=STAGE_META[id-1];out.push({id,n:meta[0],place:meta[1],chapter:CHAPTERS[Math.floor((id-1)/10)],ai:id<10?'easy':id<20?'normal':'hard',lv:1+Math.floor((id-1)/4),tower:+(1+(id-1)*0.02).toFixed(3),boss:id%10===0?1:0,power:id,theme:stageTheme(id),deck:stageDeck(id),unlock})}
   return out}
 const STAGES=makeStages();
 function campBlank(){const levels={};for(const k of STARTER)levels[k]=1;return{gold:120,stars:{},cleared:[],unlocked:STARTER.slice(),levels,copies:{},chests:0,decks:[STARTER.slice()],deckI:0,v:1}}
@@ -515,7 +520,7 @@ function campChest(p,seed){if(!(p.chests>0))return null;p.chests--;const rng=mul
 function upgradeCost(lv){return 40*Math.max(1,lv||1)}
 function campUpgrade(p,key){const lv=p.levels[key]||0;if(!p.unlocked.includes(key)||lv<1||lv>=5)return false;if((p.copies[key]||0)<1)return false;const cost=upgradeCost(lv);if(p.gold<cost)return false;p.gold-=cost;p.copies[key]--;p.levels[key]=lv+1;return true}
 function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const S=create({seed:seed||id,decks:[activeDeck(p),st.deck],ai:[null,st.ai]});
-  S.stage=id;S.sideLv=[1,st.lv];S.cardLv=[{},{}];for(const k of p.unlocked)S.cardLv[0][k]=p.levels[k]||1;
+  S.stage=id;S.theme=st.theme||'sand';S.sideLv=[1,st.lv];S.cardLv=[{},{}];for(const k of p.unlocked)S.cardLv[0][k]=p.levels[k]||1;
   const mul=st.tower||1;for(const u of S.units)if(isB(u)&&u.side===1){u.max=Math.round(u.max*mul);u.hp=u.max}return S}
 
 return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,

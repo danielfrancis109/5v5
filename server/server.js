@@ -8,7 +8,7 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 const { Room, newCode, catalog } = require('./room');
 
-const PORT = +process.env.PORT || 8080;
+const PORT = process.env.PORT != null && process.env.PORT !== '' ? +process.env.PORT : 8080;
 const HOST = process.env.HOST || '0.0.0.0';
 const MAX_ROOMS = +process.env.MAX_ROOMS || 30;
 const ROOT = path.join(__dirname, '..');
@@ -43,8 +43,10 @@ wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => { ws.alive = true });
   let budget = 120, last = Date.now();   // at most about 60 messages a second from one player
   ws.on('message', raw => {
-    const now = Date.now(); budget = Math.min(120, budget + (now - last) * 0.06); last = now;
-    if (--budget < 0) return;
+    if (process.env.TEST_CLOCK !== '1') {
+      const now = Date.now(); budget = Math.min(120, budget + (now - last) * 0.06); last = now;
+      if (--budget < 0) return;
+    }
     let m; try { m = JSON.parse(raw) } catch (e) { return }
     if (!m || typeof m !== 'object') return;
     if (m.t === 'create' || m.t === 'quick') {
@@ -79,5 +81,9 @@ setInterval(() => {
 }, 15000).unref();
 
 catalog();   // load the game rules once now, so a broken file shows at startup
-server.listen(PORT, HOST, () => console.log(`Ascent Arena server on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`));
+server.listen(PORT, HOST, () => {
+  const addr = server.address();
+  const port = addr && addr.port ? addr.port : PORT;
+  console.log(`Ascent Arena server on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${port}`);
+});
 module.exports = { server, rooms };
