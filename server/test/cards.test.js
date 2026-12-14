@@ -103,13 +103,14 @@ test('AI against AI: matches finish with a real result', () => {
     out.push({over:S.over,win:S.win,why:S.why,cr:S.p.map(p=>p.crowns),t:S.t,played:S.stats.map(s=>s.played),units:S.units.every(u=>Number.isFinite(u.hp))})}return out})()`);
   for (const m of r) {
     assert.ok(m.over, 'match never ended');
-    assert.ok([-1, 0, 1].includes(m.win) && ['keep', 'time', 'draw'].includes(m.why), `bad result ${m.win} ${m.why}`);
-    assert.ok(m.t <= 180 + 60 + .1, `ran ${m.t}s`);
+    assert.ok([-1, 0, 1].includes(m.win) && ['keep', 'time', 'tiebreak', 'draw'].includes(m.why), `bad result ${m.win} ${m.why}`);
+    assert.ok(m.t <= run(`CB.MATCH+CB.OT`) + .1, `ran ${m.t}s`);   // 3 minutes plus overtime
     assert.ok(m.cr.every(c => c >= 0 && c <= 3), `crowns ${m.cr}`);
     assert.ok(m.played.every(n => n >= 4), `a side barely played: ${m.played}`);
     assert.ok(m.units);
     if (m.why === 'keep') assert.strictEqual(m.cr[m.win], 3);
     if (m.why === 'time') assert.notStrictEqual(m.cr[0], m.cr[1]);
+    if (m.why === 'tiebreak') assert.strictEqual(m.cr[0], m.cr[1]);
   }
   const decisive = r.filter(m => m.win >= 0).length;
   assert.ok(decisive >= 8, `only ${decisive} of 12 matches had a winner`);

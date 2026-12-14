@@ -118,6 +118,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `server/test/` | Tests with several simulated players (`npm test`) |
 | `server/deploy/` | VPS files: systemd service, Caddy HTTPS config, update script |
 | `tools/balance_sim.js` | The duel simulation used to tune hero damage and health |
+| `tools/cards_balance.js` | Measures, refits and simulates Hero Cards balance (see `docs/HERO_CARDS_BALANCE.md`) |
 
 ## Common changes
 

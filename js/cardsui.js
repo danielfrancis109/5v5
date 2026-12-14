@@ -93,13 +93,13 @@ function events(){for(const e of CB.drain(S)){
   else if(e.k==='cast'){snd('cast',.08)}
   else if(e.k==='play'){snd(e.side===0?'gold':'shot',.05)}
   else if(e.k==='wake'){banner={t:e.side===0?'Your keep wakes up':'Their keep wakes up',s:'',T:1.4}}
-  else if(e.k==='ot'){banner={t:'Overtime',s:'Next crown wins · elixir x2',T:2.2}}}}
+  else if(e.k==='ot'){banner={t:'Overtime',s:'Next crown wins · elixir x2, x3 in the last minute',T:2.2}}}}
 function over(){const P=S.p,w=S.win;
   if(S.stage&&camp){const res={win:w===0,crowns:P[0].crowns,time:S.time},award=w===0?CB.campAward(camp,S.stage,res):{stars:camp.stars[S.stage]||0,gold:0,unlocks:[],chest:0};
     if(w===0)saveCamp();showReward(S.stage,res,award);return}
   const rec=store.get('cbrec',{w:0,l:0,d:0});if(w===0)rec.w++;else if(w===1)rec.l++;else rec.d++;store.set('cbrec',rec);
   snd(w===0?'kill':'death');$('cbOT').textContent=w===0?'Victory':w===1?'Defeat':'Draw';
-  $('cbOP').textContent=`Crowns ${P[0].crowns} to ${P[1].crowns}. You played ${S.stats[0].played} cards and dealt ${Math.round(S.stats[0].dmg).toLocaleString()} damage.`;$('cbOver').hidden=false}
+  $('cbOP').textContent=(S.why==='tiebreak'?'Overtime ended level, so the side with the healthier weakest tower wins. ':'')+`Crowns ${P[0].crowns} to ${P[1].crowns}. You played ${S.stats[0].played} cards and dealt ${Math.round(S.stats[0].dmg).toLocaleString()} damage.`;$('cbOver').hidden=false}
 
 // ---------- layout and view ----------
 // the logical arena is CB.W x CB.H tiles; on a wide screen it is drawn sideways with your side on the left
@@ -139,7 +139,7 @@ addEventListener('keydown',e=>{if(!S||$('cbplay').hidden)return;const k=e.key;if
 
 // ---------- hud ----------
 function hud(){if(!S)return;const Pl=S.p[0],t=Math.max(0,Math.ceil(S.time));
-  $('cbTime').textContent=`${t/60|0}:${String(t%60).padStart(2,'0')}`;$('cbMode').textContent=S.ot?'Overtime':S.time<=60?'Elixir x2':'';
+  $('cbTime').textContent=`${t/60|0}:${String(t%60).padStart(2,'0')}`;$('cbMode').textContent=(S.ot?'Overtime · ':'')+(CB.aRate(S)>1?'Elixir x'+CB.aRate(S):'');
   $('cbCr0').textContent=Pl.crowns;$('cbCr1').textContent=S.p[1].crowns;
   const a=Pl.aether;$('cbAeN').textContent=Math.floor(a);$('cbAeF').style.width=(a/CB.MAXA*100)+'%';
   const sig=Pl.hand.join()+'|'+Pl.queue[0];
