@@ -5,27 +5,85 @@
 // with a bridge in each lane. Each side has two spires and a keep. The keep sleeps until it is hit or a spire falls.
 // Players spend Aether (up to 10, refilling over time, twice as fast in the last minute) to deploy hero cards on
 // their own half, or in an enemy lane whose spire has fallen. A spire is worth 1 crown, the keep ends the match.
-// 3 minutes, then 1 minute of overtime if the crowns are level.
+// 3 minutes, then up to 2 minutes of sudden-death overtime if the crowns are level; if overtime ends level too,
+// the side whose weakest tower has more health left wins.
 //
 // Every hero in HEROES (all 50, and any added later) is a card:
 //  - health, damage, speed and reach come from its role (scaled by the hero's own reach); its cost from the role
 //  - its basic attack style (cleave, splash, bounce, chain, lifesteal...) and its finisher every Nth attack
 //  - its three skills, cast on their own cooldowns when the moment fits (a leap when a foe is near, a heal when hurt...)
 const CB=(()=>{
-const W=18,H=32,RIV=16,BR=[3.5,14.5],BRW=1.15,K=1/65,MATCH=180,OT=60,MAXA=10,AREG=1/2.8,DEPLOY=1;
+// The numbers follow the ratios of the tower-push card genre (see docs/HERO_CARDS_BALANCE.md):
+// a 3 minute match with 1 Aether every 2.8 s (x2 in the last minute), then 2 minutes of sudden-death overtime
+// (x2, then x3 in its last minute). Towers out-range every troop. Under one spire a marksman lives about 3 s,
+// a fighter about 15 s and a tank about 30 s; left unanswered a 3-cost card takes about a quarter of a spire,
+// a 4-cost about half, and a 5-cost tank or siege card takes it.
+const W=18,H=32,RIV=16,BR=[3.5,14.5],BRW=1.15,K=1/65,MATCH=180,OT=120,MAXA=10,AREG=1/2.8,DEPLOY=1;
+// the Aether rate: x1, x2 in the last minute of the match and the first of overtime, x3 in the last minute of overtime
+const aRate=S=>S.ot?(S.time<=60?3:2):S.time<=60?2:1;
+// four speed classes in tiles per second, like the genre's slow, medium, fast and very fast
+const SPD={slow:.75,medium:1,fast:1.5,vfast:2};
+const speedClass=v=>v<.88?'slow':v<1.25?'medium':v<1.75?'fast':'vfast';
+const snapSpd=v=>SPD[speedClass(v)];
+// role shapes: health sets how long a hero lives under a spire, damage is then set so each card earns the same
+// fight per Aether as its class (CAL below fine-tunes every card on top of this)
 const ROLES={
-  Tank:    {hp:1900,dmg:92, hit:1.5, rng:1.05,spd:.9, cost:5,sight:5.5,r:.62},
-  Fighter: {hp:1150,dmg:120,hit:1.2, rng:1.05,spd:1.15,cost:4,sight:5.5,r:.5},
-  Assassin:{hp:720, dmg:140,hit:.95, rng:.9, spd:1.5, cost:3,sight:6,  r:.44},
-  Mage:    {hp:560, dmg:112,hit:1.5, rng:5,   spd:1,   cost:4,sight:6,  r:.45,ranged:1},
-  Marksman:{hp:500, dmg:84, hit:1.05,rng:6,   spd:1.05,cost:3,sight:6.5,r:.44,ranged:1},
-  Support: {hp:660, dmg:62, hit:1.3, rng:5,   spd:1,   cost:3,sight:6,  r:.45,ranged:1}};
+  Tank:    {hp:3050,dmg:175,hit:1.5, rng:1.05,spd:1,   cost:5,sight:5.5,r:.62},
+  Fighter: {hp:1880,dmg:210,hit:1.2, rng:1.05,spd:1,   cost:4,sight:5.5,r:.5},
+  Assassin:{hp:1040,dmg:138,hit:.95, rng:.9,  spd:1.5, cost:3,sight:6,  r:.44},
+  Mage:    {hp:640, dmg:124,hit:1.5, rng:5,   spd:1,   cost:4,sight:6,  r:.45,ranged:1},
+  Marksman:{hp:380, dmg:70, hit:1.05,rng:6,   spd:1,   cost:3,sight:6.5,r:.44,ranged:1},
+  Support: {hp:650, dmg:86, hit:1.3, rng:5,   spd:1,   cost:3,sight:6,  r:.45,ranged:1}};
 // per-hero touches: siege heroes only go for buildings, a few fly over the river, a few cost one less
 const TWEAK={
-  warden:{cost:4,hp:1650},tidewall:{cost:4,hp:1550},
-  bastion:{tgt:'build'},grumhorn:{tgt:'build',spd:1.05},emberhide:{tgt:'build'},ironhoof:{tgt:'build',spd:1.15,hp:1350,cost:5},
-  kestrel:{fly:1},corvin:{fly:1},pip:{cost:2,hp:380},kaida:{cost:3,hp:900}};
-const BUILD={spire:{hp:4400,dmg:125,hit:.8,rng:7.6,r:1.05},keep:{hp:6400,dmg:145,hit:.9,rng:7.6,r:1.45}};
+  warden:{cost:4,hp:2100},tidewall:{cost:4,hp:2000},
+  bastion:{tgt:'build'},grumhorn:{tgt:'build'},emberhide:{tgt:'build'},ironhoof:{tgt:'build',spd:2,hp:1600,cost:5},
+  kestrel:{fly:1},corvin:{fly:1},pip:{cost:2,hp:460},kaida:{cost:3,hp:1150}};
+// spire: the side tower. keep: the king tower, tougher, a little slower and shorter reach, asleep until hit
+const BUILD={spire:{hp:3200,dmg:112,hit:.8,rng:7.5,r:1.05},keep:{hp:5000,dmg:112,hit:1,rng:7,r:1.45}};
+// spells: area damage sized against the troops they answer; buildings take a third (SPELL_B)
+const SPELL={fire:{r:1.75,dmg:910},arrows:{r:1.7,dmg:230},bomb:{r:2.15,dmg:640,stun:.8},bonk:{r:1.25,dmg:790,stun:1},freeze:{r:1.9,dmg:140,stun:3.4}},SPELL_B=.3;
+// a spell's numbers with its TUNE nudge (damage, and Freeze's hold)
+const spellStats=c=>{const Z=SPELL[c.spell],m=TUNE[c.key]||1;return{r:Z.r,dmg:(Z.dmg||0)*m,stun:(Z.stun||0)*(c.spell==='freeze'?m:1)}};
+// the measuring beam: one spire's damage per second (tools/cards_balance.js and the balance tests)
+const BEAM=BUILD.spire.dmg/BUILD.spire.hit;
+function powerClass(c){if(c.spell)return'spell';if(c.tgt==='build')return'siege';if(c.count>1)return'swarm';return c.ranged?'ranged':'melee'}
+// Fight per Aether by class: sqrt(effective health x damage per second) / cost, as a share of a spire's own
+// sqrt(health x dps). Damage is the mean of what the card does to one foe and to a tight group of three, so
+// splash, bounce and area skills are paid for by what they actually hit. The ratios between classes come from the
+// genre's stat tables (melee 0.29 of a side tower per elixir, ranged 0.16 as it hits from safety, building-only
+// 0.24 counted on buildings, swarms 0.3); the overall level was then raised by a quarter in simulated matches so
+// that pushes break towers as often as in the genre (a lone 5-cost tank takes a spire, about 1 in 3 matches
+// reaches overtime).
+const TOWERP=Math.sqrt(BUILD.spire.hp*BUILD.spire.dmg/BUILD.spire.hit);
+const POWER={melee:.36,ranged:.18,siege:.315,swarm:.42};
+// TUNE: a last nudge per card from simulated matches (node tools/cards_balance.js --tune), for what the meter
+// cannot see: how a kit plays out in a real lane. Kept within 0.7 to 1.3 of the class target.
+// TUNE-BEGIN
+const TUNE={
+  arrows:1.09,ashkar:0.89,atalan:0.81,aurel:1.24,bastion:0.81,bonk:1.15,brakka:1.22,bramble:0.89,
+  brute:1.3,chime:0.96,corvin:0.74,dhoruk:1.21,drakelet:1.15,emberhide:1.11,fireball:1.06,freeze:1.09,
+  gflame:1.3,gfrost:1.2,golem:1.15,gshadow:0.74,gstone:1.01,gstorm:1.16,horde:1.05,ironhoof:0.88,
+  isolde:0.77,ixa:0.91,jiro:0.96,kagero:0.85,kaida:1.05,kestrel:0.97,kitsu:1.2,korrgan:0.7,
+  lancer:0.88,liang:0.94,lumen:0.94,mortis:0.9,morwen:1.18,mystic:0.93,nyx:1.1,oru:0.88,
+  pip:0.82,pyra:1.25,ram:1.3,ranger:0.7,rani:0.81,raptor:0.79,reaver:0.99,rook:1.05,
+  sable:0.7,selune:0.89,sentinel:1.17,sevra:0.85,squad:1.3,sumi:1.16,swords:1.1,talon:0.75,
+  tempra:0.84,tidewall:0.7,titan:1.05,torva:0.93,vesper:0.99,volt:1.04,warden:1.06,wisp:1.14,
+  wolf:1.05,wren:0.71,wyrm:1.06,yara:0.7,zephra:0.7};
+// TUNE-END
+function powerTarget(c){return Math.round(TOWERP*(POWER[powerClass(c)]||.2)*(TUNE[c.key]||1))}
+// CAL: per-card fine tuning (health and damage together), fitted by  node tools/cards_balance.js --fit
+// so every card's measured fight per Aether lands on its class target in POWER. Regenerate it after changing a card.
+// CAL-BEGIN
+const CAL={
+  ashkar:0.84,atalan:1.04,aurel:1.43,bastion:0.92,brakka:0.9,bramble:0.59,chime:1.12,coppel:0.77,
+  corvin:0.87,dhoruk:1.03,emberhide:1.29,grumhorn:1.53,ironhoof:1.59,isolde:0.89,ixa:0.95,jiro:0.9,
+  kagero:1.04,kaida:1.13,kestrel:1.02,kitsu:1.07,korrgan:0.73,lancer:0.89,liang:1.16,lumen:1.14,
+  mortis:0.89,morwen:0.82,mystic:0.96,nyx:0.99,oru:1.13,pip:0.62,pyra:0.8,ranger:0.87,
+  reaver:1.09,rook:1.18,sable:0.84,selune:0.99,sevra:0.86,sumi:1.1,talon:1.16,tempra:1.16,
+  tidewall:0.85,torva:1.05,vael:0.98,vesper:1.01,volt:1.23,warden:0.98,wren:0.81,yara:0.83,
+  zephra:0.99};
+// CAL-END
 const SUSTAIN=new Set(['heal','shield','wall','stealth','clone','guardian','rewind','roll','transform','taunt']);
 const SKILL_CD=s=>Math.max(SUSTAIN.has(s.t)?9:4,Math.min(16,(s.cd||10)*.55));
 
@@ -75,38 +133,38 @@ function tagStyle(c){if(!c.style){if(c.spell)c.style='spell';else if(c.count>1)c
   return c}
 function troop(o){const sk=(o.sk||[]).map(s=>Object.assign({},s,{p:s.p||{},d:s.d||(descS[s.t]||(()=>'A strike'))(s.p||{}),cdc:s.cdc||8}));
   const fin=o.count>1?null:(o.fin||{n:'Smash',every:4,kind:'crit',p:{m:1.5},d:'critical strike'});
-  const cost=o.cost;return tagStyle(Object.assign({role:'Fighter',c2:'#2a2018',lore:'',atk:'melee',atkD:'A heavy painted strike',hit:1.1,rng:.95,spd:1.15,r:.4,sight:5,ranged:false,fly:false,tgt:'any',kind:'troop',unit:'troop'},o,{sk,fin,rarity:o.rarity||(cost>=7?'legendary':cost>=5?'epic':cost>=3?'rare':'common')}))}
+  const cost=o.cost;return tagStyle(Object.assign({role:'Fighter',c2:'#2a2018',lore:'',atk:'melee',atkD:'A heavy painted strike',hit:1.1,rng:.95,spd:1.15,r:.4,sight:5,ranged:false,fly:false,tgt:'any',kind:'troop',unit:'troop'},o,{spd:snapSpd(o.spd||1.15),sk,fin,pack:o.pack&&o.pack.map(p=>Object.assign({},p,p.spd?{spd:snapSpd(p.spd)}:{})),rarity:o.rarity||(cost>=7?'legendary':cost>=5?'epic':cost>=3?'rare':'common')}))}
 function makeTroops(){const M='assets/monsters/',F='assets/features/',S='assets/heroes/sprites/',P='assets/heroes/portraits/',sk=(n,t,p,d)=>[{n,t,cd:8,r:220,p:p||{},cdc:8,d:d||''}];
   return [
-    troop({key:'swords',name:'Swords',cost:1,hp:480,dmg:62,spd:1.35,r:.36,art:S+'reaver.webp',c1:'#e8d2b0',atkD:'Three quick cuts',sk:sk('Lunge','dash',{m:1.1},'Dashes onto a foe'),fin:{n:'Cross cut',every:4,kind:'crit',p:{m:1.6},d:'critical strike'}}),
-    troop({key:'archers',name:'Archers',cost:3,hp:320,dmg:48,hit:1,rng:5.2,spd:1.05,r:.36,ranged:true,art:S+'ranger.webp',c1:'#c4a06a',role:'Marksman',atk:'kite',atkD:'Long, quick shots',sk:sk('Volley','fan',{m:.7,n:3,range:280},'A fan of arrows'),fin:{n:'Pinning shot',every:4,kind:'smite',p:{m:1.4,stun:.4},d:'crushing blow that stuns'}}),
-    troop({key:'ram',name:'Siege Ram',cost:5,hp:2100,dmg:160,hit:1.7,spd:.8,r:.55,tgt:'build',art:S+'ironhoof.webp',c1:'#c4b49a',role:'Tank',atkD:'Only batters towers',sk:sk('Charge','charge',{m:1.3,len:200},'Charges a building'),fin:{n:'Breach',every:3,kind:'heavy',p:{m:1.5,r:90},d:'exploding shot'}}),
-    troop({key:'wolf',name:'Wolves',cost:2,hp:520,dmg:70,spd:1.55,r:.38,art:M+'wolf.webp',c1:'#c8b89a',kind:'beast',atkD:'A fast bite',sk:sk('Pounce','leap',{m:1.2,r:70},'Leaps onto a foe'),fin:{n:'Pack bite',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
-    troop({key:'raptor',name:'Raptors',cost:3,hp:460,dmg:64,rng:4.6,spd:1.3,r:.4,ranged:true,art:M+'raptor.webp',c1:'#d2b15a',kind:'beast',role:'Marksman',atk:'pierce',atkD:'Thrusts pierce a line',sk:sk('Spit','bolt',{m:1.2},'A burning spit'),fin:{n:'Tail lash',every:4,kind:'knock',p:{m:1.2,d:80},d:'strike that knocks back'}}),
-    troop({key:'golem',name:'Golem',cost:4,hp:1700,dmg:96,hit:1.45,spd:.85,r:.55,art:M+'golem.webp',c1:'#8a8070',kind:'beast',role:'Tank',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Slam','nova',{m:1.1,r:110},'Slams the ground'),fin:{n:'Quake',every:4,kind:'shock',p:{m:1.3,r:100,stun:.3},d:'blast at the target'}}),
-    troop({key:'brute',name:'Red Brute',cost:4,hp:1500,dmg:110,spd:1,r:.52,art:M+'brute.webp',c1:'#e05038',kind:'beast',role:'Fighter',atkD:'A brutal swing',sk:sk('Roar','taunt',{r:150,dur:1.4},'Taunts nearby foes'),fin:{n:'Cleave',every:3,kind:'spin',p:{m:1.3,r:90},d:'spin hitting all around'}}),
-    troop({key:'sentinel',name:'Blue Sentinel',cost:4,hp:1400,dmg:80,rng:5,spd:.9,r:.5,ranged:true,art:M+'sentinel.webp',c1:'#4aa3d8',kind:'beast',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Frost bolt','bolt',{m:1.2,slow:.4,dur:1.6},'A chilling bolt'),fin:{n:'Shard burst',every:4,kind:'frost',p:{m:1.2,r:100,slow:.45},d:'chilling strike'}}),
-    troop({key:'wyrm',name:'Ancient Drake',cost:6,hp:2800,dmg:150,rng:4.8,spd:1.05,r:.62,ranged:true,fly:true,art:M+'drake.webp',c1:'#e0a03a',kind:'beast',role:'Fighter',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Fire breath','line',{m:1.4,len:260,w:28},'A line of fire'),fin:{n:'Inferno',every:3,kind:'heavy',p:{m:1.5,r:110},d:'exploding shot'}}),
-    troop({key:'titan',name:'Stone Titan',cost:7,hp:4200,dmg:190,hit:1.5,spd:.7,r:.72,art:M+'titan.webp',c1:'#b7c4d4',kind:'beast',role:'Tank',atk:'splash',atkD:'Attacks explode on impact',rarity:'legendary',sk:sk('Stomp','nova',{m:1.3,r:150,stun:.5},'A stunning stomp'),fin:{n:'Boulder',every:3,kind:'shock',p:{m:1.6,r:120,stun:.5},d:'blast at the target'}}),
-    troop({key:'gflame',name:'Flame Guardian',cost:5,hp:1600,dmg:100,spd:1.05,r:.5,art:F+'guardian-flame.webp',c1:'#ff6a3a',kind:'guardian',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Eruption','nova',{m:1.2,r:130},'Fire around it'),fin:{n:'Cinder',every:4,kind:'heavy',p:{m:1.4,r:90},d:'exploding shot'}}),
-    troop({key:'gfrost',name:'Frost Guardian',cost:5,hp:1750,dmg:84,rng:5,spd:.95,r:.48,ranged:true,art:F+'guardian-frost.webp',c1:'#9fd8ff',kind:'guardian',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Blizzard','bolt',{m:1.2,slow:.5,dur:2},'A freezing bolt'),fin:{n:'Ice ring',every:4,kind:'frost',p:{m:1.2,r:110,slow:.5},d:'chilling strike'}}),
-    troop({key:'gstorm',name:'Storm Guardian',cost:5,hp:1500,dmg:92,rng:5.1,spd:1.05,r:.46,ranged:true,art:F+'guardian-storm.webp',c1:'#ffe27a',kind:'guardian',role:'Mage',atk:'chain',atkD:'Lightning chains to 3 more foes',sk:sk('Arc','bolt',{m:1.3},'A lightning bolt'),fin:{n:'Fork',every:4,kind:'chain',p:{m:1.1,n:3},d:'bolt that chains'}}),
-    troop({key:'gstone',name:'Stone Guardian',cost:5,hp:2200,dmg:100,hit:1.45,spd:.78,r:.55,art:F+'guardian-stone.webp',c1:'#c4b49a',kind:'guardian',role:'Tank',style:'tank',atk:'melee',atkD:'A slow stone blow. It soaks slashers and loses time against a crowd',sk:sk('Quake','nova',{m:1.15,r:120,stun:.4},'A stone shock'),fin:{n:'Crush',every:4,kind:'smite',p:{m:1.4,stun:.4},d:'crushing blow that stuns'}}),
-    troop({key:'gshadow',name:'Shadow Guardian',cost:5,hp:1450,dmg:120,spd:1.4,r:.44,art:F+'guardian-shadow.webp',c1:'#c9a2ff',kind:'guardian',role:'Assassin',atkD:'A fast shadowed cut',sk:sk('Blink cut','dash',{m:1.4},'Blinks onto a foe'),fin:{n:'Reap',every:4,kind:'exec',p:{m:1.4},d:'finishing cut on the wounded'}}),
-    troop({key:'wisp',name:'Wisp',cost:2,hp:380,dmg:36,rng:4.4,spd:1.25,r:.32,ranged:true,fly:true,art:F+'companion-wisp.webp',c1:'#d7c6ff',kind:'beast',role:'Support',atk:'heal',atkD:'Attacks heal the weakest ally',sk:sk('Mend','heal',{m:2},'Heals nearby allies'),fin:{n:'Glow',every:4,kind:'mend',p:{m:1,heal:1.4},d:'strike that heals allies'}}),
-    troop({key:'drakelet',name:'Drake Companion',cost:4,hp:900,dmg:88,spd:.92,r:.42,fly:true,style:'tank',art:F+'companion-drake.webp',c1:'#e0a03a',kind:'beast',atk:'splash',atkD:'A slow flyer. Shots from the ground tear it up',sk:sk('Belch','bolt',{m:1.2,boom:40},'A small fireball'),fin:{n:'Snap',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
-    troop({key:'colossus',name:'Colossus',cost:8,hp:7200,dmg:260,hit:1.55,spd:.68,r:.9,sight:6.5,art:F+'colossus.webp',c1:'#ffcf5a',kind:'troop',unit:'troop',role:'Tank',atk:'splash',atkD:'A fist that splashes the lane',rarity:'legendary',sk:[{n:'Cataclysm',t:'nova',cd:12,r:200,p:{m:1.4,r:160,stun:.6},cdc:12,d:'Slams everything around it, stunning'}],fin:{n:'World split',every:3,kind:'shock',p:{m:1.7,r:140,stun:.6},d:'blast at the target'}}),
-    troop({key:'squad',name:'Minion Squad',cost:2,count:3,style:'swarm',hp:165,dmg:28,hit:.85,spd:1.45,r:.26,art:M+'wolf.webp',c1:'#d7c27a',kind:'troop',atkD:'Three quick lane minions',sk:[],fin:null,pack:[
-      {art:S+'reaver.webp',hp:165,dmg:28,spd:1.45,r:.26,ranged:false},
-      {art:S+'reaver.webp',hp:165,dmg:28,spd:1.45,r:.26,ranged:false},
-      {art:S+'reaver.webp',hp:165,dmg:28,spd:1.45,r:.26,ranged:false}]}),
-    troop({key:'horde',name:'Minion Horde',cost:6,count:6,style:'swarm',hp:200,dmg:32,hit:.9,spd:1.35,r:.28,art:M+'brute.webp',c1:'#e0a03a',kind:'troop',atkD:'Four slashers and two shooters',sk:[],fin:null,strong:'Tanks',weak:'Splash, Arrows and Bombs',pack:[
-      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
-      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
-      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
-      {art:S+'reaver.webp',hp:210,dmg:34,spd:1.4,r:.28,ranged:false,hit:.9},
-      {art:S+'ranger.webp',hp:150,dmg:30,spd:1.15,r:.26,ranged:true,rng:4.4,hit:1,atk:'kite'},
-      {art:S+'ranger.webp',hp:150,dmg:30,spd:1.15,r:.26,ranged:true,rng:4.4,hit:1,atk:'kite'}]}),
+    troop({key:'swords',name:'Swords',cost:1,hp:730,dmg:95,spd:1.35,r:.36,art:S+'reaver.webp',c1:'#e8d2b0',atkD:'Three quick cuts',sk:sk('Lunge','dash',{m:1.1},'Dashes onto a foe'),fin:{n:'Cross cut',every:4,kind:'crit',p:{m:1.6},d:'critical strike'}}),
+    troop({key:'archers',name:'Archers',cost:3,hp:810,dmg:122,hit:1,rng:5.2,spd:1.05,r:.36,ranged:true,art:S+'ranger.webp',c1:'#c4a06a',role:'Marksman',atk:'kite',atkD:'Long, quick shots',sk:sk('Volley','fan',{m:.7,n:3,range:280},'A fan of arrows'),fin:{n:'Pinning shot',every:4,kind:'smite',p:{m:1.4,stun:.4},d:'crushing blow that stuns'}}),
+    troop({key:'ram',name:'Siege Ram',cost:5,hp:5930,dmg:451,hit:1.7,spd:.8,r:.55,tgt:'build',art:S+'ironhoof.webp',c1:'#c4b49a',role:'Tank',atkD:'Only batters towers',sk:sk('Charge','charge',{m:1.3,len:200},'Charges a building'),fin:{n:'Breach',every:3,kind:'heavy',p:{m:1.5,r:90},d:'exploding shot'}}),
+    troop({key:'wolf',name:'Wolves',cost:2,hp:1200,dmg:160,spd:1.55,r:.38,art:M+'wolf.webp',c1:'#c8b89a',kind:'beast',atkD:'A fast bite',sk:sk('Pounce','leap',{m:1.2,r:70},'Leaps onto a foe'),fin:{n:'Pack bite',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
+    troop({key:'raptor',name:'Raptors',cost:3,hp:1000,dmg:140,rng:4.6,spd:1.3,r:.4,ranged:true,art:M+'raptor.webp',c1:'#d2b15a',kind:'beast',role:'Marksman',atk:'pierce',atkD:'Thrusts pierce a line',sk:sk('Spit','bolt',{m:1.2},'A burning spit'),fin:{n:'Tail lash',every:4,kind:'knock',p:{m:1.2,d:80},d:'strike that knocks back'}}),
+    troop({key:'golem',name:'Golem',cost:4,hp:3490,dmg:195,hit:1.45,spd:.85,r:.55,art:M+'golem.webp',c1:'#8a8070',kind:'beast',role:'Tank',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Slam','nova',{m:1.1,r:110},'Slams the ground'),fin:{n:'Quake',every:4,kind:'shock',p:{m:1.3,r:100,stun:.3},d:'blast at the target'}}),
+    troop({key:'brute',name:'Red Brute',cost:4,hp:3160,dmg:233,spd:1,r:.52,art:M+'brute.webp',c1:'#e05038',kind:'beast',role:'Fighter',atkD:'A brutal swing',sk:sk('Roar','taunt',{r:150,dur:1.4},'Taunts nearby foes'),fin:{n:'Cleave',every:3,kind:'spin',p:{m:1.3,r:90},d:'spin hitting all around'}}),
+    troop({key:'sentinel',name:'Blue Sentinel',cost:4,hp:2160,dmg:124,rng:5,spd:.9,r:.5,ranged:true,art:M+'sentinel.webp',c1:'#4aa3d8',kind:'beast',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Frost bolt','bolt',{m:1.2,slow:.4,dur:1.6},'A chilling bolt'),fin:{n:'Shard burst',every:4,kind:'frost',p:{m:1.2,r:100,slow:.45},d:'chilling strike'}}),
+    troop({key:'wyrm',name:'Ancient Drake',cost:6,hp:2260,dmg:120,rng:4.8,spd:1.05,r:.62,ranged:true,fly:true,art:M+'drake.webp',c1:'#e0a03a',kind:'beast',role:'Fighter',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Fire breath','line',{m:1.4,len:260,w:28},'A line of fire'),fin:{n:'Inferno',every:3,kind:'heavy',p:{m:1.5,r:110},d:'exploding shot'}}),
+    troop({key:'titan',name:'Stone Titan',cost:7,hp:6030,dmg:272,hit:1.5,spd:.7,r:.72,art:M+'titan.webp',c1:'#b7c4d4',kind:'beast',role:'Tank',atk:'splash',atkD:'Attacks explode on impact',rarity:'legendary',sk:sk('Stomp','nova',{m:1.3,r:150,stun:.5},'A stunning stomp'),fin:{n:'Boulder',every:3,kind:'shock',p:{m:1.6,r:120,stun:.5},d:'blast at the target'}}),
+    troop({key:'gflame',name:'Flame Guardian',cost:5,hp:4150,dmg:259,spd:1.05,r:.5,art:F+'guardian-flame.webp',c1:'#ff6a3a',kind:'guardian',atk:'splash',atkD:'Attacks explode on impact',sk:sk('Eruption','nova',{m:1.2,r:130},'Fire around it'),fin:{n:'Cinder',every:4,kind:'heavy',p:{m:1.4,r:90},d:'exploding shot'}}),
+    troop({key:'gfrost',name:'Frost Guardian',cost:5,hp:3050,dmg:146,rng:5,spd:.95,r:.48,ranged:true,art:F+'guardian-frost.webp',c1:'#9fd8ff',kind:'guardian',role:'Mage',atk:'frost',atkD:'Attacks slow the target',sk:sk('Blizzard','bolt',{m:1.2,slow:.5,dur:2},'A freezing bolt'),fin:{n:'Ice ring',every:4,kind:'frost',p:{m:1.2,r:110,slow:.5},d:'chilling strike'}}),
+    troop({key:'gstorm',name:'Storm Guardian',cost:5,hp:2220,dmg:137,rng:5.1,spd:1.05,r:.46,ranged:true,art:F+'guardian-storm.webp',c1:'#ffe27a',kind:'guardian',role:'Mage',atk:'chain',atkD:'Lightning chains to 3 more foes',sk:sk('Arc','bolt',{m:1.3},'A lightning bolt'),fin:{n:'Fork',every:4,kind:'chain',p:{m:1.1,n:3},d:'bolt that chains'}}),
+    troop({key:'gstone',name:'Stone Guardian',cost:5,hp:5490,dmg:250,hit:1.45,spd:.78,r:.55,art:F+'guardian-stone.webp',c1:'#c4b49a',kind:'guardian',role:'Tank',style:'tank',atk:'melee',atkD:'A slow stone blow. It soaks slashers and loses time against a crowd',sk:sk('Quake','nova',{m:1.15,r:120,stun:.4},'A stone shock'),fin:{n:'Crush',every:4,kind:'smite',p:{m:1.4,stun:.4},d:'crushing blow that stuns'}}),
+    troop({key:'gshadow',name:'Shadow Guardian',cost:5,hp:3140,dmg:260,spd:1.4,r:.44,art:F+'guardian-shadow.webp',c1:'#c9a2ff',kind:'guardian',role:'Assassin',atkD:'A fast shadowed cut',sk:sk('Blink cut','dash',{m:1.4},'Blinks onto a foe'),fin:{n:'Reap',every:4,kind:'exec',p:{m:1.4},d:'finishing cut on the wounded'}}),
+    troop({key:'wisp',name:'Wisp',cost:2,hp:840,dmg:77,rng:4.4,spd:1.25,r:.32,ranged:true,fly:true,art:F+'companion-wisp.webp',c1:'#d7c6ff',kind:'beast',role:'Support',atk:'heal',atkD:'Attacks heal the weakest ally',sk:sk('Mend','heal',{m:2},'Heals nearby allies'),fin:{n:'Glow',every:4,kind:'mend',p:{m:1,heal:1.4},d:'strike that heals allies'}}),
+    troop({key:'drakelet',name:'Drake Companion',cost:4,hp:2500,dmg:245,spd:.92,r:.42,fly:true,style:'tank',art:F+'companion-drake.webp',c1:'#e0a03a',kind:'beast',atk:'splash',atkD:'A slow flyer. Shots from the ground tear it up',sk:sk('Belch','bolt',{m:1.2,boom:40},'A small fireball'),fin:{n:'Snap',every:4,kind:'crit',p:{m:1.5},d:'critical strike'}}),
+    troop({key:'colossus',name:'Colossus',cost:8,hp:7470,dmg:271,hit:1.55,spd:.68,r:.9,sight:6.5,art:F+'colossus.webp',c1:'#ffcf5a',kind:'troop',unit:'troop',role:'Tank',atk:'splash',atkD:'A fist that splashes the lane',rarity:'legendary',sk:[{n:'Cataclysm',t:'nova',cd:12,r:200,p:{m:1.4,r:160,stun:.6},cdc:12,d:'Slams everything around it, stunning'}],fin:{n:'World split',every:3,kind:'shock',p:{m:1.7,r:140,stun:.6},d:'blast at the target'}}),
+    troop({key:'squad',name:'Minion Squad',cost:2,count:3,style:'swarm',hp:540,dmg:94,hit:.85,spd:1.45,r:.26,art:M+'wolf.webp',c1:'#d7c27a',kind:'troop',atkD:'Three quick lane minions',sk:[],fin:null,pack:[
+      {art:S+'reaver.webp',hp:540,dmg:94,spd:1.45,r:.26,ranged:false},
+      {art:S+'reaver.webp',hp:540,dmg:94,spd:1.45,r:.26,ranged:false},
+      {art:S+'reaver.webp',hp:540,dmg:94,spd:1.45,r:.26,ranged:false}]}),
+    troop({key:'horde',name:'Minion Horde',cost:6,count:6,style:'swarm',hp:740,dmg:118,hit:.9,spd:1.35,r:.28,art:M+'brute.webp',c1:'#e0a03a',kind:'troop',atkD:'Four slashers and two shooters',sk:[],fin:null,strong:'Tanks',weak:'Splash, Arrows and Bombs',pack:[
+      {art:S+'reaver.webp',hp:770,dmg:126,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'reaver.webp',hp:770,dmg:126,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'reaver.webp',hp:770,dmg:126,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'reaver.webp',hp:770,dmg:126,spd:1.4,r:.28,ranged:false,hit:.9},
+      {art:S+'ranger.webp',hp:550,dmg:109,spd:1.15,r:.26,ranged:true,rng:4.4,hit:1,atk:'kite'},
+      {art:S+'ranger.webp',hp:550,dmg:109,spd:1.15,r:.26,ranged:true,rng:4.4,hit:1,atk:'kite'}]}),
     troop({key:'fireball',name:'Fireball',cost:4,spell:'fire',hp:1,dmg:1,art:P+'pyra.webp',c1:'#ff6a2a',role:'Mage',kind:'spell',atkD:'A ball of fire',sk:[],fin:{n:'Blast',every:99,kind:'heavy',p:{m:1},d:'exploding shot'}}),
     troop({key:'freeze',name:'Freeze',cost:3,spell:'freeze',hp:1,dmg:1,art:P+'isolde.webp',c1:'#9fd8ff',role:'Mage',kind:'spell',atkD:'Locks a group in ice',sk:[],fin:{n:'Chill',every:99,kind:'frost',p:{m:1},d:'chilling strike'}}),
     troop({key:'arrows',name:'Arrows',cost:3,spell:'arrows',hp:1,dmg:1,art:P+'ranger.webp',c1:'#f4e4c4',role:'Marksman',kind:'spell',atkD:'A rain of arrows',sk:[],fin:{n:'Volley',every:99,kind:'volley',p:{m:1},d:'several shots at once'}}),
@@ -118,8 +176,10 @@ function makeCard(h){const R=ROLES[h.role]||ROLES.Fighter,T=TWEAK[h.key]||{},bas
   const sk=(h.sk||[]).slice(0,3).map(normSk).map(s=>Object.assign(s,{d:(descS[s.t]||(()=>'A signature strike'))(s.p),cdc:SKILL_CD(s)}));
   const fin=normFin(h.fin);if(fin)fin.d=descF[fin.kind]||'signature strike';
   return tagStyle({key:h.key,name:h.name,role:h.role,c1:h.c1||'#ffcf5a',c2:h.c2||'#3a2a10',lore:h.lore||'',atk:h.atk||'melee',atkD:ATKC[h.atk]||'Heavy single strikes',
-    cost:T.cost||R.cost,hp:T.hp||R.hp,dmg:R.dmg,hit:R.hit,rng:+rng.toFixed(2),spd:T.spd||R.spd,r:R.r,sight:R.sight,ranged:!!R.ranged,fly:!!T.fly,tgt:T.tgt||'any',sk,fin,H:h})}
-function cards(){if(!CARDS){CARDL=roster().map(makeCard);EXTRA=makeTroops();CARDS=Object.fromEntries(CARDL.concat(EXTRA).map(c=>[c.key,c]))}return CARDL}
+    cost:T.cost||R.cost,hp:T.hp||R.hp,dmg:R.dmg,hit:R.hit,rng:+rng.toFixed(2),spd:snapSpd(T.spd||R.spd),r:R.r,sight:R.sight,ranged:!!R.ranged,fly:!!T.fly,tgt:T.tgt||'any',sk,fin,H:h})}
+function calibrate(c){const m=c.spell?1:(CAL[c.key]||1);c.cal=m;if(m===1)return c;c.hp=Math.round(c.hp*m);c.dmg=Math.round(c.dmg*m*10)/10;
+  if(c.pack)c.pack=c.pack.map(p=>Object.assign({},p,{hp:Math.round((p.hp||c.hp/m)*m),dmg:Math.round((p.dmg||c.dmg/m)*m*10)/10}));return c}
+function cards(){if(!CARDS){CARDL=roster().map(makeCard).map(calibrate);EXTRA=makeTroops().map(calibrate);CARDS=Object.fromEntries(CARDL.concat(EXTRA).map(c=>[c.key,c]))}return CARDL}
 function pool(){cards();return EXTRA.concat(CARDL)}
 const card=k=>(cards(),CARDS[k]);
 function refresh(){CARDS=CARDL=null;return cards()}
@@ -165,16 +225,17 @@ function canDeploy(S,sd,x,y){if(!(x>=.5&&x<=W-.5&&y>=.5&&y<=H-.5))return false;
   return true}
 // play hand card i at (x, y); returns the new unit or null
 function castSpell(S,sd,c,x,y){const src={side:sd,x,y,id:0,c},col=c.c1;
-  const hit=(r,dmg,cb,bld)=>{for(const t of S.units){if(t.dead||t.side===sd)continue;if(bld&&isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){hurt(S,src,t,isB(t)?dmg*.55:dmg,{skill:1});cb&&cb(t)}}};
+  const hit=(r,dmg,cb,bld)=>{for(const t of S.units){if(t.dead||t.side===sd)continue;if(bld&&isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){hurt(S,src,t,isB(t)?dmg*SPELL_B:dmg,{spell:1});cb&&cb(t)}}};
   const shove=(t,d)=>{if(isB(t))return;const m=dist(t,{x,y})||1;t.x+=(t.x-x)/m*d;t.y+=(t.y-y)/m*d;keepOutOfRiver(t)};
-  if(c.spell==='fire'){const r=1.75;for(const t of S.units){if(t.dead||t.side===sd)continue;if(dist(t,{x,y})<=r+(t.r||0))hurt(S,src,t,isB(t)?240:360,{skill:1})}
+  const Z=spellStats(c);
+  if(c.spell==='fire'){const r=Z.r;hit(r,Z.dmg)
     fx(S,'boom',x,y,{r,col,t:.65});S.ev.push({k:'shake',a:.7})}
   else if(c.spell==='arrows'){fx(S,'volley',x,y,{ox:x,oy:y-2.6,r:1.7,n:9,t:.55,col:'#f4e4c4'});
-    S.delay.push({at:S.t+.45,f:()=>{hit(1.7,110);fx(S,'ordboom',x,y,{r:1.7,t:.35,col:'#ffe7ad',pow:3});S.ev.push({k:'shake',a:.35})}})}
+    S.delay.push({at:S.t+.45,f:()=>{hit(Z.r,Z.dmg);fx(S,'ordboom',x,y,{r:1.7,t:.35,col:'#ffe7ad',pow:3});S.ev.push({k:'shake',a:.35})}})}
   else if(c.spell==='bomb'){fx(S,'lob',x,y,{ox:x,oy:y-2.4,t:.6,col:'#ffb04a'});
-    S.delay.push({at:S.t+.55,f:()=>{hit(2.15,240,t=>{shove(t,.85);stun(t,.7)});fx(S,'ordboom',x,y,{r:2.15,t:.5,col:'#ff8a3a',pow:7});S.ev.push({k:'shake',a:.75})}})}
-  else if(c.spell==='bonk'){hit(1.25,260,t=>stun(t,.9),true);fx(S,'bonk',x,y,{r:1.25,t:.4,col:'#ffcf5a',pow:5});S.ev.push({k:'shake',a:.55})}
-  else{const r=1.9;for(const t of S.units){if(t.dead||t.side===sd||isB(t))continue;if(dist(t,{x,y})<=r+(t.r||0)){stun(t,2.2);slow(t,.55,2.2)}}
+    S.delay.push({at:S.t+.55,f:()=>{hit(Z.r,Z.dmg,t=>{shove(t,.85);stun(t,Z.stun)});fx(S,'ordboom',x,y,{r:Z.r,t:.5,col:'#ff8a3a',pow:7});S.ev.push({k:'shake',a:.75})}})}
+  else if(c.spell==='bonk'){hit(Z.r,Z.dmg,t=>stun(t,Z.stun),true);fx(S,'bonk',x,y,{r:Z.r,t:.4,col:'#ffcf5a',pow:5});S.ev.push({k:'shake',a:.55})}
+  else{const r=Z.r;hit(r,Z.dmg,t=>{if(isB(t))t.cd=Math.max(t.cd,Z.stun);else{stun(t,Z.stun);slow(t,.55,Z.stun)}})   // a frozen tower holds its fire
     fx(S,'frost',x,y,{r,col,t:.7})}}
 function deployAt(S,sd,c,x,y,o){o=o||{};if(!(c.count>1))return spawn(S,sd,c,x,y,o);
   const out=[];for(let i=0;i<c.count;i++){const p=(c.pack&&c.pack[i])||{},one=Object.assign({},c,p,{sk:p.sk||[],fin:p.fin||null,count:1});
@@ -210,7 +271,7 @@ function hurt(S,src,t,amt,o){if(!t||t.dead||!(amt>0))return 0;o=o||{};amt*=edge(
   if(t.sh>0){const a=Math.min(t.sh,amt);t.sh-=a;amt-=a}
   if(t.guardT>0&&amt>=t.hp)amt=Math.max(0,t.hp-1);
   t.hp-=amt;if(src&&src.side!=null&&src.side!==t.side)S.stats[src.side].dmg+=amt;
-  if(amt>0){t.hitT=S.t;S.ev.push({k:'hit',id:t.id,a:amt,x:t.x,y:t.y,side:t.side,b:isB(t),src:src&&src.id,sk:!!o.skill})}
+  if(amt>0){t.hitT=S.t;S.ev.push({k:'hit',id:t.id,a:amt,x:t.x,y:t.y,side:t.side,b:isB(t),src:src&&src.id,sk:!!(o.skill||o.spell)})}
   if(t.hp<=0)kill(S,t,src);return amt}
 function heal(S,t,a){if(!t||t.dead||isB(t))return;const n=Math.min(t.max-t.hp,a);if(n>0){t.hp+=n;S.ev.push({k:'heal',id:t.id,a:n,x:t.x,y:t.y})}}
 function kill(S,t,src){if(t.dead)return;t.dead=true;t.hp=0;fx(S,isB(t)?'fall':'die',t.x,t.y,{r:isB(t)?2.4:1,col:isB(t)?'#c9b48a':t.c?t.c.c1:'#fff',t:isB(t)?1.4:.6});
@@ -294,11 +355,12 @@ function attack(S,u,t){u.hits=(u.hits||0)+1;u.atkA=.28;if(!isB(u)&&Math.abs(t.x-
   const fin=u.fin&&u.hits%u.fin.every===0;
   const go=()=>{if(u.dead&&!u.ranged)return;if(t.dead||t.stealthT>0)return;if(isB(u))hurt(S,u,t,u.dmg);else if(fin)finisher(S,u,t);else basic(S,u,t,1)};
   if(u.ranged)shoot(S,u,t,go,{big:fin?1:0});else go();
-  const as=(1+(u.rageT>0?u.rageAs:0)+(u.hasteT>0?u.hasteV*.5:0)+u.frenzy*.1)*(u.slowT>0?1-u.slow*.5:1);u.cd=u.hit/as}
+  if(isB(u)){u.cd=u.hit;return}   // towers keep their own steady rhythm (they have no buffs)
+  const as=(1+(u.rageT>0?u.rageAs:0)+(u.hasteT>0?u.hasteV*.5:0)+(u.frenzy||0)*.1)*(u.slowT>0?1-u.slow*.5:1);u.cd=u.hit/as}
 
 // ---------- skills ----------
 function cluster(S,u,R,o){const list=foes(S,u,{r:R,noB:o&&o.noB}).filter(t=>!isB(t));if(!list.length)return o&&o.b?nearest(u,foes(S,u,{r:R}).filter(isB)):null;
-  let best=null,bs=-1;for(const t of list){let s=0;for(const q of list)if(dist(q,t)<1.8)s+=1+(q.max>1000?.5:0);s-=gap(u,t)*.05;if(s>bs){bs=s;best=t}}return best}
+  let best=null,bs=-1;for(const t of list){let s=0;for(const q of list)if(dist(q,t)<1.8)s+=1+(q.max>1400?.5:0);s-=gap(u,t)*.05;if(s>bs){bs=s;best=t}}return best}
 function landBy(u,t,side){const m=dist(u,t)||1,dx=(t.x-u.x)/m,dy=(t.y-u.y)/m,s=side||1;u.x=t.x-dx*(t.r+u.r+.1)*s;u.y=t.y-dy*(t.r+u.r+.1)*s;keepOutOfRiver(u)}
 function cast(S,u,s){const p=s.p||{},t=s.t,R=Math.max(1.4,Math.min(7,(s.r||0)*K)),col=u.c.c1,b=u.dmg,inReach=u.target&&!u.target.dead&&gap(u,u.target)<=u.rng+.6;
   const near=foes(S,u,{r:u.sight}),nearU=near.filter(o=>!isB(o)),air=p.stun||p.air;
@@ -316,7 +378,7 @@ function cast(S,u,s){const p=s.p||{},t=s.t,R=Math.max(1.4,Math.min(7,(s.r||0)*K)
       fx(S,'hook',u.x,u.y,{x2:x0,y2:y0,col,t:.4});hurt(S,u,o,b*(p.m||1.2),{skill:1});stun(o,.5);return done(o.x,o.y)}
     case'line':{const o=u.target&&canHit(u,u.target)&&gap(u,u.target)<=R?u.target:nearest(u,near.filter(q=>gap(u,q)<=R));if(!o)return false;
       lineHit(S,u,o.x-u.x,o.y-u.y,Math.max(2.5,(p.len||240)*K),Math.max(.4,(p.w||20)*K),q=>hurt(S,u,q,b*(p.m||1.4),{skill:1}));if(isB(o))hurt(S,u,o,b*(p.m||1.4),{skill:1});return done()}
-    case'execute':{const o=u.target;if(!o||!canHit(u,o)||gap(u,o)>u.rng+.6)return false;if(!isB(o)&&o.hp/o.max>.75&&o.max<1500)return false;
+    case'execute':{const o=u.target;if(!o||!canHit(u,o)||gap(u,o)>u.rng+.6)return false;if(!isB(o)&&o.hp/o.max>.75&&o.max<2100)return false;
       hurt(S,u,o,b*(p.m||2)*(isB(o)?1:1+(1-o.hp/o.max)*(p.miss||.3)*4),{skill:1});fx(S,'crit',o.x,o.y,{r:1.1,col,t:.5});return done(o.x,o.y)}
     case'stealth':case'clone':{if(!nearU.length&&!(u.target&&gap(u,u.target)<u.rng+2))return false;u.stealthT=Math.min(1.6,p.dur||3);u.nextMul=2;
       if(t==='clone'){const c=spawn(S,u.side,u.c,u.x+.6*u.face,u.y,{kind:'clone',hpm:.35,dmgm:.5,dep:0,noSkills:1,life:p.dur||5});c.r*=.9;c.tgt=u.tgt}return done()}
@@ -362,7 +424,7 @@ function cast(S,u,s){const p=s.p||{},t=s.t,R=Math.max(1.4,Math.min(7,(s.r||0)*K)
 
 // ---------- the step ----------
 function step(S,dt){if(S.over)return;S.t+=dt;S.time-=dt;if(S.ev.length>4000)S.ev.splice(0,S.ev.length-2000);
-  const dbl=S.ot||S.time<=60;for(const P of S.p)P.aether=Math.min(MAXA,P.aether+AREG*(dbl?2:1)*dt);
+  const ar=aRate(S);for(const P of S.p)P.aether=Math.min(MAXA,P.aether+AREG*ar*dt);
   for(const d of S.delay.slice())if(d.at<=S.t){S.delay.splice(S.delay.indexOf(d),1);d.f()}
   for(const u of S.units){if(u.dead)continue;if(isB(u)){towerStep(S,u,dt);continue}unitStep(S,u,dt);if(S.over)return}
   for(const p of S.proj.slice()){const t=p.t;if(t&&!t.dead){p.tx=t.x;p.ty=t.y}const dx=p.tx-p.x,dy=p.ty-p.y,m=Math.hypot(dx,dy),st=p.v*dt;
@@ -374,7 +436,9 @@ function step(S,dt){if(S.over)return;S.t+=dt;S.time-=dt;if(S.ev.length>4000)S.ev
   separate(S);
   for(const f of S.fx)f.t-=dt;S.fx=S.fx.filter(f=>f.t>0);
   S.units=S.units.filter(u=>!u.dead||isB(u));
-  if(S.time<=0){const[a,b]=[S.p[0].crowns,S.p[1].crowns];if(a!==b)end(S,a>b?0:1,'time');else if(!S.ot){S.ot=true;S.time=OT;S.ev.push({k:'ot'})}else end(S,-1,'draw')}}
+  if(S.ot&&S.p[0].crowns!==S.p[1].crowns){end(S,S.p[0].crowns>S.p[1].crowns?0:1,'time');return}   // overtime is sudden death
+  if(S.time<=0){const[a,b]=[S.p[0].crowns,S.p[1].crowns];if(a!==b)end(S,a>b?0:1,'time');else if(!S.ot){S.ot=true;S.time=OT;S.ev.push({k:'ot'})}else{const low=sd=>Math.min(...blds(S,sd).map(b=>b.dead?0:b.hp/b.max)),l0=low(0),l1=low(1);
+    if(Math.abs(l0-l1)<.005)end(S,-1,'draw');else end(S,l0>l1?0:1,'tiebreak')}}}   // tie after overtime: the side whose weakest tower stands taller wins
 function towerStep(S,u,dt){u.cd-=dt;if(u.kind==='keep'&&!u.active)return;
   let t=u.target;if(!t||t.dead||t.stealthT>0||t.side===u.side||dist(u,t)-t.r>u.rng){t=null;let bd=1e9;for(const o of S.units){if(o.dead||isB(o)||o.side===u.side||o.stealthT>0)continue;const d=dist(u,o)-o.r;if(d<=u.rng&&d<bd){bd=d;t=o}}u.target=t}
   if(t&&u.cd<=0){u.cd=u.hit;attack(S,u,t)}}
@@ -404,6 +468,13 @@ function separate(S){const L=S.units;for(let i=0;i<L.length;i++){const a=L[i];if
 const AIL={easy:{think:2.2,push:10,smart:0,see:2},normal:{think:1,push:8.5,smart:1,see:3.5},hard:{think:.55,push:8,smart:2,see:4.5}};
 function setAI(S,sd,level){S.ai[sd]=Object.assign({level,t:1.5+S.rand(),lane:S.rand()<.5?0:1},AIL[level]||AIL.normal)}
 const isSplash=c=>['cleave3','splash','bounce','chain','pierce','rpierce'].includes(c.atk)||c.sk.some(s=>['nova','zone','meteor','fan','channel','silence','arena'].includes(s.t));
+// what a spell would be worth at (x, y): the health it would take off enemy troops, counting the role edge
+// (Freeze counts the damage the frozen troops would have dealt while frozen)
+function spellValue(S,sd,c,x,y){if(!SPELL[c.spell])return 0;const Z=spellStats(c);let v=0;
+  for(const t of S.units){if(t.dead||t.side===sd||isB(t))continue;if(dist(t,{x,y})>Z.r+(t.r||0))continue;
+    if(c.spell==='freeze')v+=t.dmg/(t.hit||1)*Z.stun*1.5+Math.min(t.hp,Z.dmg);else v+=Math.min(t.hp,Z.dmg*edge({c,side:sd},t))}
+  return v}
+function bestSpellSpot(S,sd,c,threats){let best=null,bv=0;for(const t of threats){const v=spellValue(S,sd,c,t.x,t.y);if(v>bv){bv=v;best=[t.x,t.y]}}return best&&{x:best[0],y:best[1],v:bv}}
 function aiStep(S,sd,dt){const A=S.ai[sd];if(!A||S.over)return;A.t-=dt;if(A.t>0)return;A.t=A.think*(.75+S.rand()*.5);
   const P=S.p[sd],f=fwd(sd),homeY=sd===0?H:0,hand=P.hand.map((k,i)=>({c:card(k),i})).filter(x=>x.c&&x.c.cost<=P.aether);if(!hand.length)return;
   const myB=blds(S,sd),spireY=homeY+f*6.5;
@@ -412,27 +483,34 @@ function aiStep(S,sd,dt){const A=S.ai[sd];if(!A||S.over)return;A.t-=dt;if(A.t>0)
   if(threats.length){const power=threats.reduce((s,u)=>s+u.hp*(u.dmg/100),0),cx=threats.reduce((s,u)=>s+u.x,0)/threats.length,cy=threats.reduce((s,u)=>s+u.y,0)/threats.length;
     const def=S.units.filter(u=>!u.dead&&!isB(u)&&u.side===sd&&Math.hypot(u.x-cx,u.y-cy)<5).reduce((s,u)=>s+u.hp*(u.dmg/100),0);
     const hitMe=threats.some(u=>u.target&&isB(u.target)&&u.target.side===sd);
-    if(def<power*(A.smart?1.15:.8)||hitMe&&def<power*1.6){const fly=threats.some(u=>u.fly),many=threats.length>=3,heavy=threats.some(u=>u.max>=1500);
+    if(def<power*(A.smart?1.15:.8)||hitMe&&def<power*1.6){const fly=threats.some(u=>u.fly),many=threats.length>=3,heavy=threats.some(u=>u.max>=2100);
       let pick=null,bs=-1e9;for(const x of hand){const c=x.c;let s=A.smart?0:S.rand()*3;
+        if(c.spell){const at=bestSpellSpot(S,sd,c,threats);if(!at||at.v<c.cost*(A.smart?190:120))continue;
+          if(c.spell==='freeze'&&!(at.v>=c.cost*260&&myB.some(b=>!b.dead&&(b.active||b.kind==='spire')&&dist(b,at)<=b.rng)))continue;   // freeze only holds a push under my own tower
+          if(A.smart)s+=Math.min(4,at.v/(c.cost*190)*1.5)}
         if(A.smart){if(fly&&!c.ranged)s-=6;if(many&&isSplash(c))s+=3;if(heavy&&(c.role==='Assassin'||c.sk.some(q=>q.t==='execute')))s+=3;if(c.tgt==='build')s-=8;s-=c.cost*.6;if(c.ranged)s+=1;
           const st=threats.map(u=>u.c&&u.c.style).filter(Boolean);
           if(st.includes('shooter')&&c.style==='slasher')s+=2.4;if(st.includes('tank')&&(c.style==='shooter'||c.style==='swarm'))s+=2.4;
           if(st.includes('swarm')&&(c.atk==='splash'||c.spell))s+=2.6;if(st.includes('slasher')&&c.style==='tank')s+=2.2}
         else if(c.tgt==='build')s-=4;if(s>bs){bs=s;pick=x}}
-      if(pick&&bs>-5){const c=pick.c;let x,y;
+      if(pick&&bs>-5&&pick.c.spell){const at=bestSpellSpot(S,sd,pick.c,threats);if(at&&play(S,sd,pick.i,at.x+(A.smart?0:(S.rand()-.5)*1.5),at.y))return}   // a spell lands where it hits most
+      else if(pick&&bs>-5){const c=pick.c;let x,y;
         if(!A.smart){x=cx+(S.rand()-.5)*4;y=cy-f*(2+S.rand()*3)}
         else if(c.ranged){x=cx<W/2?BR[0]+(cx<BR[0]?-.4:.9):BR[1]+(cx>BR[1]?.4:-.9);y=spireY-f*1.8}
         else{x=cx;y=Math.abs(cy-spireY)<3?cy-f*1.2:cy-f*2.6}
         [x,y]=put(x,y);if(play(S,sd,pick.i,x,y))return}
       if(A.smart&&threats.some(u=>mine(sd,u.y)))return}}   // keep the Aether for defence
+  // freeze an enemy tower that my troops are already hitting
+  if(A.smart){const fz=hand.find(x=>x.c.spell==='freeze');if(fz){const at=S.units.filter(u=>!u.dead&&!isB(u)&&u.side===sd&&u.target&&isB(u.target)&&!u.target.dead&&gap(u,u.target)<=u.rng+.2);
+    const tw=at[0]&&at[0].target,load=at.reduce((s,u)=>s+u.hp,0);if(tw&&!(A.frzT>S.t)&&P.aether>=5&&load>=2000&&tw.hp>tw.max*.2&&play(S,sd,fz.i,tw.x,tw.y)){A.frzT=S.t+12;return}}}
   // support a friendly tank that is walking in
   const tank=S.units.find(u=>!u.dead&&!isB(u)&&u.side===sd&&(u.c.role==='Tank'||u.tgt==='build')&&u.kind==='hero');
   if(tank&&A.smart&&P.aether>=4){const sup=hand.filter(x=>x.c.ranged).sort((a,b)=>b.c.cost-a.c.cost)[0];if(sup&&S.rand()<.7){const[x,y]=put(tank.x,tank.y-f*2);if(play(S,sd,sup.i,x,y))return}}
   // a pocket after an enemy spire falls
-  if(A.smart>1&&P.aether>=6){for(const lane of[0,1]){const sp=S.units.find(u=>u.kind==='spire'&&u.side!==sd&&u.lane===lane);if(sp&&sp.dead){const x=hand.sort((a,b)=>b.c.cost-a.c.cost)[0];
+  if(A.smart>1&&P.aether>=6){for(const lane of[0,1]){const sp=S.units.find(u=>u.kind==='spire'&&u.side!==sd&&u.lane===lane);if(sp&&sp.dead){const x=hand.filter(h=>!h.c.spell).sort((a,b)=>b.c.cost-a.c.cost)[0];
       const px=lane?W-3:3,py=RIV+f*3.5;if(x&&canDeploy(S,sd,px,py)&&play(S,sd,x.i,px,py))return}}}
   if(P.aether>=A.push||P.aether>=MAXA-.05){const lane=A.lane;A.lane=S.rand()<.35?1-A.lane:A.lane;const tk=hand.find(x=>x.c.role==='Tank'||x.c.tgt==='build');
-    const lx=BR[lane];let x,y;const pick=tk||hand.sort((a,b)=>b.c.cost-a.c.cost)[0];
+    const lx=BR[lane];let x,y;const pick=tk||hand.filter(h=>!h.c.spell).sort((a,b)=>b.c.cost-a.c.cost)[0];if(!pick)return;   // spells are kept for defence
     if(tk&&A.smart){x=lx+(lane?-1.5:1.5);y=homeY+f*1.5}else{x=lx+(S.rand()-.5)*2;y=RIV-f*(2+S.rand()*3)}
     [x,y]=put(x,y);play(S,sd,pick.i,x,y)}}
 
@@ -539,7 +617,7 @@ function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const
   S.stage=id;S.theme=st.theme||'sand';S.sideLv=[1,st.lv];S.cardLv=[{},{}];for(const k of p.unlocked)S.cardLv[0][k]=p.levels[k]||1;
   const mul=st.tower||1;for(const u of S.units)if(isB(u)&&u.side===1){u.max=Math.round(u.max*mul);u.hp=u.max}return S}
 
-return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,
+return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,BEAM,POWER,SPD,SPELL,SPELL_B,CAL,TUNE,aRate,speedClass,powerClass,powerTarget,deployAtX:deployAt,castSpellX:castSpell,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,
   STARTER,STAGES,CHAPTERS,CHEST_ODDS,campBlank,campLoad,campSave,stageOpen,stagePower,stageBy,activeDeck,campAvg,campSetDeck,campAddDeck,howToUnlock,campAward,campChest,upgradeCost,campUpgrade,stageMatch,resultActions,deckCap,
   _test:{acquire,waypoint,canHit,foes}}})();
 if(typeof window!=='undefined')window.CB=CB;

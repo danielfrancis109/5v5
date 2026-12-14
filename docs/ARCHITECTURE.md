@@ -108,7 +108,8 @@ In the browser, `js/net.js` replaces `update` during an online match. It glides 
 A real-time card battle mini game, opened from the Hero Cards tile on the Mini games screen.
 
 - `cards.js` builds the global `CB` and touches no DOM, so the server tests run whole matches in Node. Every hero in `HEROES` is a card: its role sets health, damage, speed and Aether cost (`ROLES`, with per-hero changes in `TWEAK`), its own reach scales its range, and it fights with its own basic attack style, finisher and three skills. A hero added to `HEROES` later becomes a card with no change here.
-- The arena is 18 by 32 tiles with a river and two bridges. Each side has two spires and a keep; the keep sleeps until it is hit or a spire falls. A spire is a crown, the keep ends the match. Three minutes, then a minute of overtime; Aether refills twice as fast in the last minute and in overtime.
+- The arena is 18 by 32 tiles with a river and two bridges. Each side has two spires and a keep; the keep sleeps until it is hit or a spire falls. A spire is a crown, the keep ends the match. Three minutes, then two minutes of sudden-death overtime where the next crown wins; if overtime ends level, the side whose weakest tower has more health left wins. Aether refills twice as fast in the last minute and in overtime, and three times as fast in overtime's last minute.
 - `CB.create`, `CB.play`, `CB.step` and `CB.drain` run a match; `CB.aiStep` plays a side at Easy, Normal or Hard; `CB.simulate` runs AI against AI.
 - `cardsui.js` adds the `cards` and `cbplay` screens to `SCREENS`, saves the deck (`aa_cbdeck`), AI level (`aa_cblv`) and record (`aa_cbrec`), and draws the arena on its own canvas: upright on a tall screen, turned sideways with your side on the left on a wide one. It uses each hero's painted sprite when it has loaded, and a drawn token until then.
-- Tests: `server/test/cards.test.js`.
+- Balance: card power targets, the `CAL` and `TUNE` tables and the tower stats are explained in `docs/HERO_CARDS_BALANCE.md`; `tools/cards_balance.js` measures, refits and simulates them.
+- Tests: `server/test/cards.test.js` and `server/test/balance.test.js`.
