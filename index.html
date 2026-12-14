@@ -144,6 +144,54 @@ h1,h2,h3{text-wrap:balance}
 .cbf-art{display:flex}.cbf-c{position:relative;width:64px;aspect-ratio:5/6;border-radius:10px;overflow:hidden;border:2px solid var(--rc);margin-left:-14px;transform:rotate(-6deg);box-shadow:0 6px 14px rgba(0,0,0,.5);background:#120e0b}
 .cbf-c:nth-child(2){transform:translateY(-6px)}.cbf-c:nth-child(3){transform:rotate(6deg)}.cbf-c .hart,.cbf-c svg{width:100%;height:100%}
 @media(max-width:520px){.cbf-art{display:none}}
+/* ---------- War Table (js/wartable.js rules, js/wartableui.js screens) ---------- */
+.wtfeat{background:linear-gradient(120deg,#14202e,#1a1310 55%,#3a2614)}
+.wtsetup{max-width:760px}.wtrules{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.wtrules li{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(16,14,12,.7)}
+.wtrules b{color:var(--gold);font-family:Cinzel,serif}.wtrules span{color:#e2d4b8}
+#wtplay{background:#0b0a0c;padding:0;overflow:hidden;touch-action:none}#wtplay::before{display:none}
+#wtc{position:fixed;inset:0;display:block}
+.wtbar{position:fixed;top:max(6px,env(safe-area-inset-top));left:8px;right:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;z-index:2}
+.wtbar .back{min-height:38px;padding:4px 12px}#wtTraitsB{margin-left:auto}
+.wtstat{display:flex;flex-direction:column;align-items:center;line-height:1.05;padding:3px 10px;border-radius:10px;background:rgba(12,10,8,.78);border:1px solid var(--line)}
+.wtstat small{color:var(--mute);font-size:12px}.wtstat b{font:800 20px "Barlow Condensed",sans-serif;display:flex;gap:4px;align-items:center}.wtstat em{font-style:normal}
+.wtstat .hp{color:#ff6b78;font-style:normal}.wtstat .gd{color:var(--gold);font-style:normal}
+.wtxp{display:block;width:84px;height:6px;border-radius:3px;background:#2a2520;overflow:hidden;margin:3px 0}.wtxp i{display:block;height:100%;width:0;background:#5aa8ff}
+.wtside{position:fixed;left:8px;top:64px;width:min(240px,70vw);max-height:calc(100vh - 300px);overflow-y:auto;padding:8px;border-radius:12px;background:rgba(12,10,8,.94);border:1px solid var(--line);display:none;z-index:3}
+#wtplay.showside .wtside{display:block}
+.wtside h3{font:700 15px Cinzel,serif;color:var(--gold);margin:4px 0}
+.wttraits,.wtplayers{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
+.wttraits li{display:grid;grid-template-columns:1fr auto;gap:0 6px;padding:4px 6px;border-radius:8px;border-left:3px solid #555;background:rgba(255,255,255,.03);opacity:.7}
+.wttraits li.on{border-left-color:var(--tc);opacity:1}.wttraits b{font-size:14px}.wttraits span{font-weight:700;color:var(--tc)}.wttraits small{grid-column:1/-1;color:var(--mute);font-size:12px}
+.wtplayers li{display:grid;grid-template-columns:1fr 60px 34px;gap:6px;align-items:center;font-size:13px}.wtplayers li.me b{color:#7fc0ff}.wtplayers li.out{opacity:.45}
+.wtplayers span{height:6px;border-radius:3px;background:#2a2520;overflow:hidden}.wtplayers span i{display:block;height:100%;background:#5fd36e}.wtplayers small{text-align:right}
+.wtdock{position:fixed;left:0;right:0;bottom:0;padding:6px 8px max(8px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(28,22,16,.8),rgba(10,8,6,.97));border-top:1px solid rgba(214,176,96,.45);z-index:2}
+.wtdock.sell{outline:3px dashed var(--gold);outline-offset:-4px}.wtsellhint{display:none;margin:4px 0 0;text-align:center;color:var(--gold);font-weight:700}.wtdock.sell .wtsellhint{display:block}
+.wtrow{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}.wtrow .back{min-height:40px;padding:4px 10px;font-size:14px}.wtrow small{color:var(--mute);margin-left:auto}
+.wtrow .cta{min-height:44px;padding:4px 18px}.wtrow .back[aria-pressed=true]{background:var(--gold);color:#1b140c}.wtrow button:disabled{opacity:.5}
+.wtshop{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.wtcard{position:relative;display:flex;flex-direction:column;padding:0;border-radius:10px;overflow:hidden;border:2px solid var(--cc);background:#120e0b;text-align:left;min-height:0;color:inherit}
+.wtcard[aria-disabled=true]{filter:grayscale(.7) brightness(.7)}.wtcard.empty{border:1px dashed var(--line);background:transparent;min-height:84px}
+.wtc-art{display:block;aspect-ratio:1/1;overflow:hidden;background:radial-gradient(circle at 50% 30%,var(--rc),#120e0b 75%)}
+.wtc-art img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
+.wtc-cost{position:absolute;top:3px;right:3px;min-width:20px;padding:0 4px;border-radius:8px;background:var(--cc);color:#120e0b;font:800 14px "Barlow Condensed",sans-serif;font-style:normal;text-align:center}
+.wtc-name{display:block;padding:2px 5px 4px;border-top:2px solid var(--ec)}.wtc-name b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtc-name small{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtinfo{position:fixed;left:8px;right:8px;top:64px;z-index:3;display:flex;justify-content:center;pointer-events:none}
+.wti{pointer-events:auto;display:grid;grid-template-columns:64px 1fr;gap:8px 10px;max-width:440px;width:100%;padding:8px;border-radius:12px;border:1px solid var(--rc);background:rgba(12,10,8,.95)}
+.wti .wtc-art{width:64px;border-radius:8px}.wti b{font-size:16px}.wti small{display:block;color:var(--mute)}.wti p{margin:3px 0;font-size:13px;color:#e2d4b8}
+.wtib{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}.wtib .back{min-height:36px;padding:3px 12px}
+.wtpick{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:rgba(10,8,6,.78);padding:16px}
+.wtmodal{max-width:560px;width:100%;text-align:center;padding:16px;border-radius:16px;border:1px solid var(--line);background:#16120e}
+.wtmodal h2{font:700 22px Cinzel,serif;color:var(--gold);margin:0 0 6px}
+.wtoffer{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 14px}.wtoffer .wtcard[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px}
+#wtOver{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(10,8,6,.82);text-align:center;padding:16px}
+#wtOver h2{font:900 clamp(32px,7vw,52px)/1 Cinzel,serif;color:var(--gold);margin:0 0 8px}#wtOver p{font-size:18px;color:#e2d4b8;max-width:44ch;margin:0 auto 14px}
+#wtplay.land .wtdock{left:auto;top:0;width:min(300px,36vw);display:flex;flex-direction:column;justify-content:center;border-top:0;border-left:1px solid var(--line);padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 8px 8px}
+#wtplay.land .wtshop{grid-template-columns:repeat(3,minmax(0,1fr))}#wtplay.land .wtbar{right:min(308px,calc(36vw + 8px))}
+#wtplay.land .wtside{display:block;max-height:calc(100vh - 76px);width:min(220px,22vw)}#wtplay.land #wtTraitsB{display:none}
+#wtplay.land .wtinfo{right:min(308px,calc(36vw + 8px))}
+@media(max-width:420px){.wtstat b{font-size:17px}.wtxp{width:60px}.wtc-name small{display:none}}
 .cbtop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;max-width:1100px}
 .cbh2{font:700 22px Cinzel,serif;color:var(--gold);margin:0}.cbmeta{color:var(--mute);margin:2px 0 8px}
 .cbact{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.cbact .cta{min-height:44px;padding:6px 26px}
@@ -275,7 +323,42 @@ h1,h2,h3{text-wrap:balance}
 <div id="mini" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1>Mini games</h1></div>
   <button class="cbfeat" id="cbOpen" type="button"><span class="cbf-txt"><small>Campaign</small><b>Hero Cards</b><span>Thirty stages in three chapters, chests, and a deck you build. Elixir refills to 10. Win towers, unlock every card, and spend gold to level them.</span></span><span class="cbf-art" id="cbFeatArt" aria-hidden="true"></span></button>
+  <button class="cbfeat wtfeat" id="wtOpen" type="button"><span class="cbf-txt"><small>New</small><b>War Table</b><span>Draft heroes from a shared shop, place them on the table and watch them fight. Earn gold every round, level up, join three copies into a star hero, and outlast up to seven AI commanders.</span></span><span class="cbf-art" id="wtFeatArt" aria-hidden="true"></span></button>
   <div class="mgl" id="mgList"></div>
+</div>
+<div id="wt" class="screen" hidden>
+  <div class="bar"><button class="back" data-go="mini">Back</button><h1>War Table</h1></div>
+  <div class="wtsetup">
+    <p class="cbmeta">Every commander starts with 100 health. Each round you buy heroes from your shop and place them, and they fight a rival's table on their own. Lose and you take damage. The last commander standing wins.</p>
+    <h2 class="cbh2">Commanders</h2><div class="chips" id="wtSize"></div>
+    <h2 class="cbh2">Rivals</h2><div class="chips" id="wtLv"></div>
+    <p class="cbmeta" id="wtRec"></p>
+    <div class="cbact"><button class="cta" id="wtGo" type="button">Start</button></div>
+    <ul class="wtrules">
+      <li><b>Gold</b><span>5 a round from round 4, plus 1 for every 10 you save (up to 5), plus a bonus for 2 or more wins or losses in a row. A win adds 1.</span></li>
+      <li><b>Shop</b><span>Five heroes costing 1 to 5 gold. A new shop costs 2. Lock it to keep it for next round. Every hero has a limited number of copies shared by all commanders.</span></li>
+      <li><b>Level</b><span>Your level is how many heroes fit on the table. You gain 2 XP a round, and 4 XP costs 4 gold. Higher levels show costlier heroes more often.</span></li>
+      <li><b>Stars</b><span>Three copies of a hero join into a 2 star hero, and three 2 stars into a 3 star.</span></li>
+      <li><b>Bonuses</b><span>Two, four or six different heroes that share a role (Tank, Fighter, Assassin, Mage, Marksman, Support) or an element (Stone, Flame, Frost, Storm, Shadow) switch on a bonus.</span></li>
+      <li><b>Camps</b><span>Rounds 1, 2, 9, 15, 21 and every sixth round after are jungle camps. Clear one for 2 gold, and from round 9 for a free hero too.</span></li>
+      <li><b>Controls</b><span>Tap a shop card to buy. Tap a hero, then a square or a bench slot, to move it, or drag it there. Drag a hero onto the shop, or tap it and press Sell, to sell it.</span></li>
+    </ul>
+  </div>
+</div>
+<div id="wtplay" class="screen" hidden><canvas id="wtc"></canvas>
+  <div class="wtbar" id="wtTop"><button class="back" id="wtExit" type="button">Exit</button>
+    <span class="wtstat"><small id="wtRound">Round 1</small><b><i class="hp">♥</i><em id="wtHp">100</em></b></span>
+    <span class="wtstat"><small>Gold</small><b><i class="gd">●</i><em id="wtGold">0</em></b></span>
+    <span class="wtstat wtlv"><small id="wtLvl">Level 2</small><span class="wtxp"><i id="wtXpF"></i></span><small id="wtCount"></small></span>
+    <button class="back" id="wtTraitsB" type="button">Bonuses</button></div>
+  <aside class="wtside" id="wtSide"><h3>Bonuses</h3><ul id="wtTraits" class="wttraits"></ul><h3>Commanders</h3><ul id="wtPlayers" class="wtplayers"></ul></aside>
+  <div class="wtdock" id="wtDock">
+    <div class="wtrow"><button class="back" id="wtXp" type="button">Buy 4 XP · 4</button><button class="back" id="wtReroll" type="button">New shop · 2</button><button class="back" id="wtLock" type="button" aria-pressed="false">Lock</button><small id="wtIncome"></small><button class="cta" id="wtFight" type="button">Fight</button></div>
+    <div class="wtshop" id="wtShop"></div><p class="wtsellhint" id="wtSellHint"></p>
+  </div>
+  <div class="wtinfo" id="wtInfo" hidden></div>
+  <div class="wtpick" id="wtPick" hidden></div>
+  <div id="wtOver" hidden><div><h2 id="wtOT"></h2><p id="wtOP"></p><div class="cbact"><button class="cta" id="wtAgain" type="button">Play again</button><button class="back" id="wtBack" type="button">Setup</button></div></div></div>
 </div>
 <div id="cbmap" class="screen" hidden>
   <div class="bar"><button class="back" data-go="mini">Back</button><h1>Hero Cards</h1></div>
@@ -563,9 +646,9 @@ html{color-scheme:dark}
   background:linear-gradient(180deg,rgba(8,6,10,.92),rgba(8,6,10,.55) 72%,transparent)}
 
 /* ---------- shared menu backdrop: one dimmed citadel, not a per-frame blur ---------- */
-.screen:not(#lobby):not(#mgplay):not(#shop):not(#cbplay),
+.screen:not(#lobby):not(#mgplay):not(#shop):not(#cbplay):not(#wtplay),
 #detail,#settings,#board,#draftx{background-color:#0b090c;background-image:none}
-.screen:not(#lobby):not(#mgplay):not(#shop):not(#cbplay)::before,
+.screen:not(#lobby):not(#mgplay):not(#shop):not(#cbplay):not(#wtplay)::before,
 #detail::before,#settings::before,#board::before,#draftx::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:
@@ -989,4 +1072,6 @@ html{color-scheme:dark}
 <script src="js/menu.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/cardsui.js"></script>
+<script src="js/wartable.js"></script>
+<script src="js/wartableui.js"></script>
 </body></html>

@@ -1,0 +1,464 @@
+// ===== Ascent Arena — War Table: a round-based auto-battle mini game (rules only) =====
+// No DOM here: js/wartableui.js draws the table and takes input, server/test/wartable.test.js runs whole games in Node.
+//
+// A lobby of 4 or 8 commanders (you and AI rivals). Each round:
+//   1. Planning: you get gold, spend it in a shop of 5 heroes, and place heroes on your half of the table
+//      (7 columns x 4 rows). Your level is how many heroes may stand on the table at once.
+//   2. Battle: your table is matched against a rival's (or a jungle camp's) and the heroes fight on their own.
+//      Heroes walk to the nearest foe, attack, fill their mana, and cast their signature skill when it is full.
+//   3. The loser takes damage to their 100 health; the last commander standing wins.
+// Three copies of a hero join into a 2 star hero, three 2 stars into a 3 star. Heroes on the table share
+// their role (Tank, Fighter, Assassin, Mage, Marksman, Support) and their element (Stone, Flame, Frost,
+// Storm, Shadow, the five Seal Guardian powers) with each other: 2, 4 and 6 of a kind give the team a bonus.
+// The numbers follow the ratios of the auto-battle genre; docs/WAR_TABLE.md explains them and the simulations.
+const WT=(()=>{
+// ---------- the table ----------
+const COLS=7,ROWS=4,BENCH=8,SHOP=5,MAXLV=9,START_HP=100,FIGHT=30,OVERTIME=10,DT=1/20;
+// ---------- economy ----------
+// income at the start of each planning phase from round 2: base, interest (1 per 10 gold held, up to 5),
+// a streak bonus for 2+ wins or losses in a row, and 1 gold for winning a fight against a rival
+const BASE=r=>r<=1?0:r===2?3:r===3?4:5;
+const interest=g=>Math.min(5,Math.floor(Math.max(0,g)/10));
+const streakGold=s=>{const n=Math.abs(s);return n>=5?3:n>=4?2:n>=2?1:0};
+const REROLL=2,XP_COST=4,XP_BUY=4,XP_ROUND=2;
+// xp needed to go from level n to n+1 (you start at level 2, with your two starting heroes)
+const XPN={1:2,2:2,3:6,4:10,5:20,6:36,7:48,8:72};
+// shop odds by level, in percent, for heroes costing 1 to 5
+const ODDS={1:[100,0,0,0,0],2:[100,0,0,0,0],3:[75,25,0,0,0],4:[55,30,15,0,0],5:[45,33,20,2,0],
+  6:[30,40,25,5,0],7:[19,30,35,15,1],8:[16,20,35,25,4],9:[10,15,30,30,15]};
+// copies of each hero in the shared pool, for an 8 commander lobby (fewer copies in a smaller lobby)
+const POOL8=[0,29,22,18,12,10];
+const poolSize=(cost,n)=>Math.max(4,Math.round(POOL8[cost]*(.5+n/16)));
+// what a sold hero is worth: its cost for every copy in it, one less once it has been upgraded
+const sellValue=u=>{const c=def(u.key).cost,k=STAR_COPIES[u.star];return c*k-(u.star>1&&c>1?1:0)};
+const STAR_COPIES=[0,1,3,9];
+// damage a loser takes: a base that grows every 6 rounds, plus a little for each hero still standing on the winning side
+const stageOf=r=>r<=2?0:Math.min(6,Math.floor((r-3)/6)+1);
+const STAGE_DMG=[0,2,4,6,9,12,16];
+const unitDmg=u=>(u.star===1?1:u.star===2?2:4)+(u.cost>=4?1:0);
+
+// ---------- heroes ----------
+// role bodies at 1 star and cost 1; cost and stars multiply them (genre ratios: a 5 cost has about 1.6x the
+// health of a 1 cost, a 2 star 1.8x the health and 1.5x the damage of a 1 star, a 3 star 3.24x and 2.25x)
+const ROLEB={
+  Tank:    {hp:800,ad:50,as:.62,rng:1.5,mana:100,spd:1.6,arm:.15},
+  Fighter: {hp:660,ad:52,as:.7, rng:1.5,mana:80, spd:1.7,arm:.08},
+  Assassin:{hp:520,ad:52,as:.78,rng:1.5,mana:70, spd:2.1,arm:0},
+  Mage:    {hp:500,ad:46,as:.66,rng:3.6,mana:70, spd:1.5,arm:0},
+  Marksman:{hp:500,ad:52,as:.78,rng:4.2,mana:80, spd:1.5,arm:0},
+  Support: {hp:650,ad:48,as:.66,rng:3.4,mana:80, spd:1.5,arm:.05}};
+const COST_HP=[0,1,1.12,1.27,1.45,1.66],COST_AD=[0,1,1.09,1.2,1.33,1.48];
+const STAR_HP=[0,1,1.8,3.24],STAR_AD=[0,1,1.5,2.25],STAR_AP=[0,1,1.5,2.4];
+// signature skill power by cost: the skill grows faster with cost than the body does, like the genre's spells
+const AP=[0,190,250,330,440,600];
+// shop cost of each hero (12/12/11/8/8 heroes at 1 to 5); a hero added later is placed by its name
+const COST={warden:1,tidewall:1,brakka:1,kaida:1,reaver:1,ixa:1,zephra:1,ranger:1,pip:1,bramble:1,wren:1,
+  grumhorn:2,emberhide:2,jiro:2,ironhoof:2,kitsu:2,kagero:2,isolde:2,morwen:2,talon:2,yara:2,chime:2,coppel:2,
+  korrgan:3,mortis:3,torva:3,sevra:3,kestrel:3,vesper:3,volt:3,sumi:3,rook:3,atalan:3,oru:3,
+  bastion:4,vael:4,ashkar:4,nyx:4,pyra:4,selune:4,sable:4,aurel:4,
+  dhoruk:5,lancer:5,liang:5,corvin:5,mystic:5,tempra:5,rani:5,lumen:5};
+// TUNE: a last nudge per hero (health and damage together) from simulated fights inside its cost
+// (node tools/wartable_balance.js --fit), so every hero of a cost wins about as often as the others. Kept within 0.75 to 1.3.
+// TUNE-BEGIN
+const TUNE={
+  ashkar:1.01,atalan:0.95,aurel:1.3,bastion:1.05,brakka:0.86,bramble:1.29,chime:1.05,coppel:1.05,corvin:0.9,
+  dhoruk:1.3,emberhide:1.01,grumhorn:0.98,ironhoof:1.15,isolde:0.92,ixa:0.98,jiro:0.88,kagero:0.83,kaida:0.93,
+  kestrel:1.07,kitsu:0.96,korrgan:1.01,lancer:0.98,liang:0.95,lumen:1.14,mortis:1.02,morwen:1.06,mystic:0.98,
+  nyx:0.81,oru:1.16,pip:1.05,pyra:0.94,ranger:1.06,rani:0.93,reaver:0.81,rook:1.09,sable:0.92,selune:0.94,
+  sevra:1.02,sumi:1.05,talon:1.3,tempra:0.8,torva:0.92,vael:1.09,vesper:0.82,volt:1.05,warden:1.04,wren:1.03,
+  yara:0.92,zephra:1.12};
+// TUNE-END
+// each hero's element, after the five Seal Guardians (10 heroes each)
+const EL={warden:'Stone',bastion:'Stone',grumhorn:'Stone',torva:'Stone',ironhoof:'Stone',ranger:'Stone',pip:'Stone',yara:'Stone',bramble:'Stone',aurel:'Stone',
+  emberhide:'Flame',lancer:'Flame',brakka:'Flame',vael:'Flame',kitsu:'Flame',pyra:'Flame',sumi:'Flame',rani:'Flame',lumen:'Flame',wren:'Flame',
+  tidewall:'Frost',korrgan:'Frost',dhoruk:'Frost',ixa:'Frost',isolde:'Frost',selune:'Frost',tempra:'Frost',rook:'Frost',coppel:'Frost',chime:'Frost',
+  kaida:'Storm',ashkar:'Storm',liang:'Storm',kestrel:'Storm',mystic:'Storm',volt:'Storm',zephra:'Storm',talon:'Storm',atalan:'Storm',oru:'Storm',
+  mortis:'Shadow',jiro:'Shadow',sevra:'Shadow',reaver:'Shadow',nyx:'Shadow',vesper:'Shadow',kagero:'Shadow',corvin:'Shadow',morwen:'Shadow',sable:'Shadow'};
+const ELEMENTS=['Stone','Flame','Frost','Storm','Shadow'],ROLES=Object.keys(ROLEB);
+const EL_COL={Stone:'#c4b49a',Flame:'#ff6a3a',Frost:'#9fd8ff',Storm:'#ffe27a',Shadow:'#c9a2ff'};
+const hash=s=>{let h=7;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h};
+
+// ---------- traits ----------
+// 2, 4 and 6 different heroes of a role or element on the table switch on its bonus (a 2 star counts once)
+const TRAITS={
+  Tank:    {v:[.14,.3,.55],d:v=>`Tanks gain ${pc(v)} health`},
+  Fighter: {v:[.15,.25,.4],d:v=>`Fighters heal ${pc(v)} of the damage they deal`},
+  Assassin:{v:[.25,.4,.6],d:v=>`Assassins strike critically ${pc(v)} of the time for 1.6x damage`},
+  Mage:    {v:[.4,.75,1.2],d:v=>`Mages' skills are ${pc(v)} stronger`},
+  Marksman:{v:[.1,.22,.45],d:v=>`Marksmen attack ${pc(v)} faster`},
+  Support: {v:[.06,.14,.25],d:v=>`The whole team starts with a shield of ${pc(v)} health`},
+  Stone:   {v:[.15,.25,.4],d:v=>`Stone heroes take ${pc(v)} less damage`},
+  Flame:   {v:[.08,.16,.28],d:v=>`Flame heroes' hits burn for ${pc(v)} extra damage`},
+  Frost:   {v:[.07,.14,.24],d:v=>`Every enemy attacks ${pc(v)} slower`},
+  Storm:   {v:[.3,.6,1.1],d:v=>`Storm heroes fill their mana ${pc(v)} faster`},
+  Shadow:  {v:[.3,.55,.9],d:v=>`Shadow heroes deal ${pc(v)} more damage to foes under half health`}};
+const TIERS=[2,4,6];
+const pc=v=>Math.round(v*100)+'%';
+
+// ---------- signature skills ----------
+// each hero casts one of its own three skills (the third one, the strongest in its kit) when its mana is full.
+// The skill's type decides what it does here: a strike on one foe, a blast on a group, a heal, a shield, a boost,
+// a taunt, or a summon, at the power of the hero's cost and stars.
+const KIND={bash:'strike',dash:'strike',execute:'strike',bolt:'strike',pull:'strike',windup:'strike',blink:'strike',power:'strike',charge:'line',line:'line',
+  nova:'blast',leap:'blast',meteor:'blast',zone:'blast',fan:'blast',channel:'blast',arena:'blast',silence:'blast',trap:'blast',
+  global:'storm',phase:'storm',heal:'heal',rewind:'heal',guardian:'heal',shield:'shield',wall:'shield',
+  haste:'boost',rage:'boost',frenzy:'boost',transform:'boost',speed:'boost',taunt:'taunt',summon:'summon',clone:'summon',stealth:'vanish',roll:'vanish'};
+const KIND_D={strike:'A heavy strike on its target',line:'A strike through every foe in a line',blast:'A blast on the biggest group of foes',
+  storm:'Strikes several foes across the table',heal:'Heals its wounded allies',shield:'Shields itself and nearby allies',boost:'Attacks much faster for a while',
+  taunt:'Pulls nearby foes onto itself and shields up',summon:'Calls a helper to fight beside it',vanish:'Vanishes, then strikes from the shadows'};
+const STUNS=new Set(['bash','pull','charge','leap','nova','silence','trap','arena']);
+function pickSkill(h){const sk=(h.sk||[]).map(s=>Array.isArray(s)?{n:s[0],t:s[1],p:s[4]||{}}:{n:s.n,t:s.t,p:s.p||{}});
+  for(const i of[2,1,0])if(sk[i]&&KIND[sk[i].t])return sk[i];return sk[0]||{n:'Strike',t:'bash',p:{}}}
+function fitRng(h,R){if(R.rng<2)return R.rng;const base=typeof ROLE!=='undefined'&&ROLE[h.role]?ROLE[h.role].rng:100;return +Math.max(3,Math.min(4.6,R.rng*(h.rng||base)/base)).toFixed(2)}
+
+let DEFS=null,LIST=null;
+function build(){DEFS={};LIST=[];
+  const heroes=typeof HEROES!=='undefined'?Object.values(HEROES):[];
+  for(const h of heroes){const R=ROLEB[h.role]||ROLEB.Fighter,cost=COST[h.key]||1+hash(h.key)%5,el=EL[h.key]||ELEMENTS[hash(h.key+'el')%5],s=pickSkill(h);
+    const fin=Array.isArray(h.fin)?{n:h.fin[0],every:h.fin[1],kind:h.fin[2],p:h.fin[3]||{}}:h.fin?{n:h.fin.n,every:h.fin.every,kind:h.fin.kind,p:h.fin.p||{}}:null;
+    const d={key:h.key,name:h.name,role:h.role||'Fighter',el,cost,c1:h.c1||'#ffcf5a',c2:h.c2||'#3a2a10',atk:h.atk||'melee',
+      hp:Math.round(R.hp*COST_HP[cost]*(TUNE[h.key]||1)),ad:Math.round(R.ad*COST_AD[cost]*(TUNE[h.key]||1)*10)/10,tune:TUNE[h.key]||1,as:R.as,rng:fitRng(h,R),mana:R.mana,spd:R.spd,arm:R.arm,
+      skill:{n:s.n,t:s.t,kind:KIND[s.t]||'strike',stun:STUNS.has(s.t)?(s.t==='trap'||s.t==='bash'?1.2:.9):0,p:s.p||{}},
+      fin:fin&&{n:fin.n,every:Math.max(3,Math.min(5,fin.every||4)),kind:fin.kind,m:Math.min(2.2,(fin.p&&fin.p.m)||1.5)},
+      ult:h.ult&&h.ult.n||'',H:h};
+    d.skill.d=KIND_D[d.skill.kind];DEFS[d.key]=d;LIST.push(d)}
+  return LIST}
+function heroes(){if(!LIST)build();return LIST}
+function def(k){if(!DEFS)build();return DEFS[k]||CREEP[k]}
+function refresh(){DEFS=LIST=null;return heroes()}
+
+// ---------- jungle camps ----------
+// rounds 1 and 2, then every 6th round from round 9, a commander fights a camp of the jungle's monsters
+const M='assets/monsters/';
+const CREEP={
+  c_wolf:{key:'c_wolf',name:'Wolf',role:'Fighter',el:'',cost:1,hp:420,ad:34,as:.7,rng:1.5,mana:999,spd:1.9,arm:0,art:M+'wolf.webp',c1:'#c8b89a',creep:1},
+  c_raptor:{key:'c_raptor',name:'Raptor',role:'Marksman',el:'',cost:1,hp:360,ad:36,as:.7,rng:3.2,mana:999,spd:1.6,arm:0,art:M+'raptor.webp',c1:'#d2b15a',creep:1},
+  c_golem:{key:'c_golem',name:'Golem',role:'Tank',el:'',cost:2,hp:1500,ad:70,as:.55,rng:1.5,mana:999,spd:1.4,arm:.15,art:M+'golem.webp',c1:'#8a8070',creep:1},
+  c_brute:{key:'c_brute',name:'Red Brute',role:'Fighter',el:'',cost:2,hp:1300,ad:90,as:.65,rng:1.5,mana:999,spd:1.6,arm:.08,art:M+'brute.webp',c1:'#e05038',creep:1},
+  c_sentinel:{key:'c_sentinel',name:'Blue Sentinel',role:'Mage',el:'',cost:2,hp:1000,ad:80,as:.6,rng:3.4,mana:999,spd:1.4,arm:0,art:M+'sentinel.webp',c1:'#4aa3d8',creep:1},
+  c_drake:{key:'c_drake',name:'Drake',role:'Tank',el:'',cost:4,hp:3600,ad:150,as:.6,rng:2.4,mana:999,spd:1.4,arm:.2,art:M+'drake.webp',c1:'#e0a03a',creep:1},
+  c_titan:{key:'c_titan',name:'Stone Titan',role:'Tank',el:'',cost:5,hp:6200,ad:210,as:.55,rng:1.6,mana:999,spd:1.3,arm:.25,art:M+'titan.webp',c1:'#b7c4d4',creep:1}};
+const isCampRound=r=>r<=2||(r>=9&&(r-9)%6===0);
+function campFor(r){const k=r===1?[['c_wolf',2,0],['c_wolf',4,0]]:r===2?[['c_wolf',1,0],['c_raptor',3,2],['c_wolf',5,0]]:
+  r===9?[['c_golem',3,0],['c_brute',1,0],['c_sentinel',5,2]]:r===15?[['c_brute',2,0],['c_brute',4,0],['c_sentinel',1,2],['c_sentinel',5,2]]:
+  r===21?[['c_drake',3,0],['c_golem',1,0],['c_golem',5,0]]:[['c_titan',3,0],['c_drake',1,1],['c_drake',5,1]];
+  const m=r>=33?1+(r-33)/12:1;   // late camps keep up with late boards
+  return k.map(([key,c,rr],i)=>({id:-(i+1),key,star:1,c,r:rr,mult:m}))}
+
+// ---------- helpers ----------
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function shuffle(rand,a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const pick=(rand,a)=>a[rand()*a.length|0];
+
+// ---------- a game ----------
+const NAMES=['Kestrel Hold','Ironwood','Ember Vale','Frostmere','Stormwatch','Duskhollow','Sunspire','Thornmarch'];
+const STYLES=['econ','tempo','reroll'];
+function newGame(o){o=o||{};heroes();const n=clamp(o.n||4,2,8),rand=mulberry(o.seed||(Math.random()*1e9|0));
+  const G={round:1,phase:'start',n,rand,nid:1,pool:{},players:[],fights:[],log:[],over:false,level:o.level||'normal',seed:o.seed||0,starterN:2};
+  for(const d of LIST)G.pool[d.key]=poolSize(d.cost,n);
+  const names=shuffle(rand,NAMES);
+  for(let i=0;i<n;i++){const human=!!o.human&&i===0;
+    const p={id:i,name:human?'You':names[i],human,hp:START_HP,gold:0,lvl:2,xp:0,board:[],bench:Array(BENCH).fill(null),shop:[],locked:false,
+      streak:0,alive:true,place:0,last:-1,lastResult:null,dmgTaken:0,
+      ai:human?null:{style:o.styles&&o.styles[i]||STYLES[(i+(rand()*3|0))%3],level:o.aiLevels&&o.aiLevels[i]||o.level||'normal',want:{}}};
+    G.players.push(p)}
+  // every commander picks two starting heroes from five 1-cost offers
+  for(const p of G.players){p.offer=draw(G,5,1,true);if(!p.human)chooseStarters(G,p,aiStarters(G,p))}
+  if(!o.human)beginPlan(G);
+  return G}
+// draw n heroes for a shop (cost by the level's odds, then a hero weighted by its copies left)
+function draw(G,n,lvl,cheap){const out=[];for(let i=0;i<n;i++){let cost=1;
+    if(!cheap){const od=ODDS[lvl]||ODDS[9];let r=G.rand()*100;for(let c=1;c<=5;c++){r-=od[c-1];if(r<0){cost=c;break}}}
+    let k=null;for(let c=cost;c>=1&&!k;c--){const opts=LIST.filter(d=>d.cost===c&&G.pool[d.key]>0);const tot=opts.reduce((s,d)=>s+G.pool[d.key],0);
+      if(!tot)continue;let r=G.rand()*tot;for(const d of opts){r-=G.pool[d.key];if(r<0){k=d.key;break}}if(!k)k=opts[opts.length-1].key}
+    if(k){G.pool[k]--;out.push(k)}else out.push(null)}
+  return out}
+function giveBack(G,k,copies){if(k&&G.pool[k]!=null)G.pool[k]+=copies}
+function rollShop(G,p){for(const k of p.shop)giveBack(G,k,1);p.shop=draw(G,SHOP,p.lvl)}
+function newUnit(G,key,star){return{id:G.nid++,key,star:star||1}}
+// choose starters: keys must come from the offer; the rest go back to the pool
+function chooseStarters(G,p,keys){if(!p.offer)return false;const left=p.offer.slice(),want=[];
+  for(const k of keys||[]){const i=left.indexOf(k);if(i>=0&&want.length<G.starterN){want.push(k);left.splice(i,1)}}
+  while(want.length<G.starterN&&left.length)want.push(left.shift());
+  for(const k of left)giveBack(G,k,1);
+  want.forEach((k,i)=>p.board.push(Object.assign(newUnit(G,k),{c:2+i*2,r:def(k).rng>2?2:0})));p.offer=null;combine(G,p);return true}
+function aiStarters(G,p){const o=p.offer.slice();return o.sort((a,b)=>score(G,p,b)-score(G,p,a)).slice(0,2)}
+// after the human picks, or straight away in an AI-only game
+function startGame(G,keys){const p=G.players.find(q=>q.human);if(p&&p.offer)chooseStarters(G,p,keys);beginPlan(G)}
+
+// ---------- the planning phase ----------
+function beginPlan(G){G.phase='plan';G.fights=[];const r=G.round;
+  for(const p of G.players){if(!p.alive)continue;
+    if(r>=2){const inc=BASE(r)+interest(p.gold)+streakGold(p.streak);p.gold+=inc;p.income=inc;gainXp(p,XP_ROUND)}else{p.gold=3;p.income=3}
+    if(!p.locked||!p.shop.length)rollShop(G,p);p.locked=false}
+  for(const p of G.players)if(p.alive&&!p.human)aiTurn(G,p);
+  return G}
+function gainXp(p,n){if(p.lvl>=MAXLV)return;p.xp+=n;while(p.lvl<MAXLV&&p.xp>=XPN[p.lvl]){p.xp-=XPN[p.lvl];p.lvl++}if(p.lvl>=MAXLV)p.xp=0}
+const allUnits=p=>p.board.concat(p.bench.filter(Boolean));
+const findUnit=(p,id)=>p.board.find(u=>u.id===id)||p.bench.find(u=>u&&u.id===id)||null;
+const benchFree=p=>p.bench.indexOf(null);
+function buy(G,p,i){if(G.phase!=='plan'||!p.alive)return null;const k=p.shop[i];if(!k)return null;const d=def(k);if(p.gold<d.cost)return null;
+  // a full bench still takes a hero that completes a 3 copy upgrade
+  const same=allUnits(p).filter(u=>u.key===k&&u.star===1).length;
+  if(benchFree(p)<0&&same<2)return null;
+  p.gold-=d.cost;p.shop[i]=null;const u=newUnit(G,k);
+  const b=benchFree(p);if(b>=0)p.bench[b]=u;else{p.bench.push(u)}
+  combine(G,p);p.bench=p.bench.slice(0,BENCH).concat(Array(Math.max(0,BENCH-p.bench.length)).fill(null)).slice(0,BENCH);
+  return u}
+function sell(G,p,id){if(!p.alive)return 0;const u=findUnit(p,id);if(!u)return 0;const v=sellValue(u);p.gold+=v;giveBack(G,u.key,STAR_COPIES[u.star]);
+  const bi=p.bench.indexOf(u);if(bi>=0)p.bench[bi]=null;else p.board.splice(p.board.indexOf(u),1);return v}
+function reroll(G,p){if(G.phase!=='plan'||p.gold<REROLL)return false;p.gold-=REROLL;rollShop(G,p);return true}
+function buyXp(G,p){if(G.phase!=='plan'||p.gold<XP_COST||p.lvl>=MAXLV)return false;p.gold-=XP_COST;gainXp(p,XP_BUY);return true}
+function lock(G,p,v){p.locked=v==null?!p.locked:!!v;return p.locked}
+// move a hero: {c, r} on the table, {bench: i}; onto an occupied spot swaps the two
+function move(G,p,id,to){const u=findUnit(p,id);if(!u)return false;const onB=p.board.includes(u);
+  if(to&&to.bench!=null){const i=to.bench;if(i<0||i>=BENCH)return false;const other=p.bench[i];if(other===u)return true;
+    if(onB){const c=u.c,r=u.r;p.board.splice(p.board.indexOf(u),1);delete u.c;delete u.r;p.bench[i]=u;if(other){other.c=c;other.r=r;p.board.push(other)}}
+    else{const j=p.bench.indexOf(u);p.bench[j]=other||null;p.bench[i]=u}
+    return true}
+  if(!to||!(to.c>=0&&to.c<COLS&&to.r>=0&&to.r<ROWS))return false;
+  const there=p.board.find(q=>q.c===to.c&&q.r===to.r);if(there===u)return true;
+  if(onB){if(there){there.c=u.c;there.r=u.r}u.c=to.c;u.r=to.r;return true}
+  // from the bench: only while the table has room (or swapping with a hero already on it)
+  if(!there&&p.board.length>=p.lvl)return false;
+  const j=p.bench.indexOf(u);p.bench[j]=there||null;if(there){p.board.splice(p.board.indexOf(there),1);delete there.c;delete there.r}
+  u.c=to.c;u.r=to.r;p.board.push(u);return true}
+// three of a kind at the same stars become one hero a star higher, where the first copy on the table stands
+function combine(G,p){let again=true;while(again){again=false;
+    for(const star of[1,2]){const by={};for(const u of allUnits(p))if(u.star===star)(by[u.key]=by[u.key]||[]).push(u);
+      for(const k in by){const L=by[k];if(L.length<3)continue;L.sort((a,b)=>(p.board.includes(b)-p.board.includes(a))||a.id-b.id);
+        const keep=L[0],gone=L.slice(1,3);keep.star=star+1;keep.fresh=1;
+        for(const u of gone){const bi=p.bench.indexOf(u);if(bi>=0)p.bench[bi]=null;else p.board.splice(p.board.indexOf(u),1)}
+        G.log.push({k:'up',p:p.id,key:k,star:star+1});again=true;break}
+      if(again)break}}
+  // a hero bought onto a full bench sat past the end until its copies joined: tidy the bench back to 8 slots
+  const extra=p.bench.slice(BENCH).filter(Boolean);p.bench=p.bench.slice(0,BENCH);for(const u of extra){const i=p.bench.indexOf(null);if(i>=0)p.bench[i]=u}}
+// fill empty table slots from the bench (the genre does this when the planning timer runs out)
+function autoFill(G,p){const free=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!p.board.some(u=>u.c===c&&u.r===r))free.push({c,r});
+  while(p.board.length<p.lvl){const cand=p.bench.filter(Boolean).sort((a,b)=>power(b)-power(a))[0];if(!cand)break;
+    const melee=def(cand.key).rng<2,spot=preferredSpot(free,melee);if(!spot)break;free.splice(free.indexOf(spot),1);
+    p.bench[p.bench.indexOf(cand)]=null;cand.c=spot.c;cand.r=spot.r;p.board.push(cand)}}
+function preferredSpot(free,melee){const order=melee?[0,1,2,3]:[3,2,1,0];for(const r of order){const row=free.filter(f=>f.r===r).sort((a,b)=>Math.abs(a.c-3)-Math.abs(b.c-3));if(row.length)return row[0]}return null}
+
+// traits switched on by a table: counts of different heroes per role and element
+function traits(board){const seen={},out={};for(const u of board){const d=def(u.key);if(!d||d.creep||seen[u.key])continue;seen[u.key]=1;
+    for(const t of[d.role,d.el])if(t)out[t]=(out[t]||0)+1}
+  const res={};for(const t in out){let tier=0;for(let i=0;i<TIERS.length;i++)if(out[t]>=TIERS[i])tier=i+1;res[t]={n:out[t],tier,v:tier?TRAITS[t].v[tier-1]:0,next:TIERS.find(x=>x>out[t])||0}}
+  return res}
+const traitText=(t,tier)=>TRAITS[t]?TRAITS[t].d(TRAITS[t].v[Math.max(0,tier-1)]):'';
+
+// ---------- the battle ----------
+// side 0 stands on rows 4..7 (its front row 0 at y 4.5), side 1 is mirrored on rows 0..3
+function battle(boardA,boardB,o){o=o||{};const B={t:0,over:false,win:-1,units:[],fx:[],ev:[],proj:[],rand:mulberry(o.seed||1),nid:1,tr:[0,1].map(sd=>o.noTraits||(o.off&&o.off[sd])?{}:traits(sd?boardB:boardA)),camp:!!o.camp};
+  [boardA,boardB].forEach((board,sd)=>{for(const u of board)place(B,sd,u)});
+  for(const sd of[0,1]){const T=B.tr[sd].Support;if(T&&T.tier)for(const u of B.units)if(u.side===sd){u.sh=u.max*T.v;u.shT=99}}
+  return B}
+function place(B,sd,bu,at){const d=def(bu.key);if(!d)return null;const st=bu.star||1,T=B.tr[sd],m=bu.mult||1;
+  const x=sd===0?bu.c+.5:COLS-bu.c-.5,y=sd===0?ROWS+bu.r+.5:ROWS-bu.r-.5;
+  let hp=d.hp*STAR_HP[st]*m;if(d.role==='Tank'&&T.Tank&&T.Tank.tier)hp*=1+T.Tank.v;
+  const u={id:B.nid++,key:d.key,d,side:sd,star:st,cost:d.cost,x:at?at.x:x,y:at?at.y:y,hp,max:hp,ad:d.ad*STAR_AD[st]*m,ap:(AP[d.cost]||200)*STAR_AP[st]*m*(d.tune||1),
+    as:d.as,rng:d.rng,spd:d.spd,arm:d.arm,mana:d.role==='Mage'?15:0,maxMana:d.mana,cd:.4+B.rand()*.3,target:null,hits:0,stk:0,lastT:0,
+    sh:0,shT:0,stunT:0,slowT:0,slowV:0,boostT:0,stealthT:0,tauntT:0,tauntBy:null,next:1,castT:0,atkA:0,mv:0,face:sd===0?1:-1,leapt:false,
+    life:0,r:.38,dmg:0,heal:0,casts:0,creep:!!d.creep,art:d.art,c1:d.c1};
+  B.units.push(u);return u}
+const foesOf=(B,u)=>B.units.filter(t=>!t.dead&&t.side!==u.side&&!(t.stealthT>0));
+const alliesOf=(B,u,r)=>B.units.filter(t=>!t.dead&&t.side===u.side&&(r==null||dist(t,u)<=r));
+function nearest(u,L){let b=null,bd=1e9;for(const t of L){const d=dist(u,t);if(d<bd){bd=d;b=t}}return b}
+function fx(B,k,x,y,o){B.fx.push(Object.assign({k,x,y,t:.5,T:.5},o||{}));const f=B.fx[B.fx.length-1];f.T=f.t}
+function trait(B,u,name){const T=B.tr[u.side][name];return T&&T.tier&&(u.d.role===name||u.d.el===name)?T.v:0}
+function hurt(B,src,t,amt,o){if(!t||t.dead||!(amt>0))return 0;o=o||{};
+  if(src){const sh=trait(B,src,'Shadow');if(sh&&t.hp<t.max*.5)amt*=1+sh}
+  amt*=1-(t.arm||0);const st=trait(B,t,'Stone');if(st)amt*=1-st;
+  if(B.t>FIGHT)amt*=1.5;   // overtime: everyone hits harder so a stalled fight ends
+  if(t.sh>0){const a=Math.min(t.sh,amt);t.sh-=a;amt-=a}
+  t.hp-=amt;if(src){src.dmg+=amt;const fl=!o.burn&&trait(B,src,'Flame');if(fl&&!o.skill){t.hp-=amt*fl;src.dmg+=amt*fl}}
+  if(!o.noMana&&t.mana<t.maxMana){t.mana=Math.min(t.maxMana,t.mana+Math.min(28,amt*.045)*(1+trait(B,t,'Storm')))}
+  B.ev.push({k:'hit',id:t.id,a:Math.round(amt),x:t.x,y:t.y,sk:!!o.skill,crit:!!o.crit});
+  if(t.hp<=0)kill(B,t,src);return amt}
+function healU(B,t,a,src){if(!t||t.dead)return 0;const n=Math.min(t.max-t.hp,a);if(n>0){t.hp+=n;if(src)src.heal+=n;B.ev.push({k:'heal',id:t.id,a:Math.round(n),x:t.x,y:t.y})}return n}
+function kill(B,t){if(t.dead)return;t.dead=true;t.hp=0;fx(B,'die',t.x,t.y,{col:t.c1,t:.6});B.ev.push({k:'die',id:t.id,side:t.side})}
+function stun(t,d){if(t&&!t.dead&&d>0)t.stunT=Math.max(t.stunT,d)}
+// the attack itself, with the hero's own attack style
+function attack(B,u,t){u.hits++;u.atkA=.25;if(Math.abs(t.x-u.x)>.05)u.face=t.x>u.x?1:-1;
+  let a=u.ad*u.next;u.next=1;const cr=trait(B,u,'Assassin');let crit=false;if(cr&&B.rand()<cr){a*=1.6;crit=true}
+  const fin=u.d.fin&&u.hits%u.d.fin.every===0;
+  const go=()=>{if(t.dead)return;if(fin){a*=u.d.fin.m;fx(B,'fin',u.x,u.y,{n:u.d.fin.n,col:u.c1,t:.7})}
+    const st=u.d.atk;
+    if(st==='stack'){u.stk=u.lastT===t.id?Math.min(5,u.stk+1):0;u.lastT=t.id;a*=1+.12*u.stk}
+    if(st==='double'){hurt(B,u,t,a*.6,{crit});hurt(B,u,t,a*.6,{crit})}
+    else hurt(B,u,t,a,{crit});
+    if(st==='cleave3'||st==='splash'||(fin&&['shock','heavy','spin'].includes(u.d.fin.kind)))for(const o of foesOf(B,u))if(o!==t&&dist(o,t)<=1.2)hurt(B,u,o,a*.45);
+    if(st==='bounce'||st==='chain'){let last=t;const hit=new Set([t]);for(let i=0;i<(st==='chain'?2:1);i++){const nx=nearest(last,foesOf(B,u).filter(o=>!hit.has(o)&&dist(o,last)<2.6));if(!nx)break;hit.add(nx);fx(B,'arc',last.x,last.y,{x2:nx.x,y2:nx.y,col:u.c1,t:.25});hurt(B,u,nx,a*.5);last=nx}}
+    if(st==='pierce'||st==='rpierce'){const dx=t.x-u.x,dy=t.y-u.y,m=Math.hypot(dx,dy)||1;for(const o of foesOf(B,u)){if(o===t)continue;const px=o.x-u.x,py=o.y-u.y,al=(px*dx+py*dy)/m;if(al>m&&al<m+1.6&&Math.abs(px*dy-py*dx)/m<.55)hurt(B,u,o,a*.5)}}
+    if(st==='lifesteal')healU(B,u,a*.2,u);
+    if(st==='frost'){t.slowT=1.5;t.slowV=Math.max(t.slowV,.25)}
+    if(st==='heal'){const w=alliesOf(B,u,3.5).filter(o=>o.hp<o.max).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(w)healU(B,w,a*.35,u)}
+    const fi=trait(B,u,'Fighter');if(fi)healU(B,u,a*fi,u)};
+  if(u.rng>2){B.proj.push({x:u.x,y:u.y-.2,t,v:9,fn:go,col:u.c1,big:fin})}else go();
+  if(u.mana<u.maxMana&&!(u.castT>0))u.mana=Math.min(u.maxMana,u.mana+10*(1+trait(B,u,'Storm')));
+  let as=u.as*(1+(u.boostT>0?.6:0)+trait(B,u,'Marksman'));if(u.slowT>0)as*=1-u.slowV;
+  const fr=B.tr[1-u.side].Frost;if(fr&&fr.tier)as*=1-fr.v;
+  if(B.t>FIGHT)as*=1.3;
+  u.cd=1/Math.max(.15,as)}
+// the signature skill
+function cast(B,u){const s=u.d.skill,P=u.ap*(1+trait(B,u,'Mage')),fs=foesOf(B,u),col=u.c1,T=u.target&&!u.target.dead?u.target:nearest(u,fs);
+  const done=(x,y)=>{u.mana=0;u.castT=.5;u.casts++;fx(B,'cast',x==null?u.x:x,y==null?u.y:y,{n:s.n,col,t:.9,r:1});B.ev.push({k:'cast',id:u.id,n:s.n,side:u.side});return true};
+  const sk={skill:1,noMana:1};
+  switch(s.kind){
+    case'strike':{if(!T)return false;if(s.t==='dash'||s.t==='blink'||s.t==='pull'){if(s.t==='pull'){T.x=u.x+(T.x-u.x)/(dist(u,T)||1)*1;T.y=u.y+(T.y-u.y)/(dist(u,T)||1)*1}else{u.x=T.x-(T.x-u.x)/(dist(u,T)||1)*.9;u.y=T.y-(T.y-u.y)/(dist(u,T)||1)*.9}}
+      let m=1.9;if(s.t==='execute')m*=1+(1-T.hp/T.max);hurt(B,u,T,P*m,sk);stun(T,s.stun);fx(B,'boom',T.x,T.y,{r:.8,col,t:.4});return done(T.x,T.y)}
+    case'line':{if(!T)return false;const dx=T.x-u.x,dy=T.y-u.y,m=Math.hypot(dx,dy)||1;
+      for(const o of fs){const px=o.x-u.x,py=o.y-u.y,al=(px*dx+py*dy)/m;if(al>-.3&&al<5&&Math.abs(px*dy-py*dx)/m<.7){hurt(B,u,o,P*1.3,sk);stun(o,s.stun)}}
+      fx(B,'line',u.x,u.y,{dx:dx/m,dy:dy/m,len:5,col,t:.4});return done()}
+    case'blast':{const c=cluster(fs,1.6);if(!c)return false;const r=1.6;
+      for(const o of fs)if(dist(o,c)<=r){hurt(B,u,o,P*1.05,sk);stun(o,s.stun)}fx(B,'boom',c.x,c.y,{r,col,t:.55});return done(c.x,c.y)}
+    case'storm':{if(!fs.length)return false;const L=shuffle(B.rand,fs).slice(0,4);for(const o of L){hurt(B,u,o,P*.85,sk);fx(B,'bolt',o.x,o.y,{col,t:.45})}return done()}
+    case'heal':{const w=alliesOf(B,u,3.5).filter(o=>o.hp<o.max*.85);if(!w.length)return false;w.sort((a,b)=>a.hp/a.max-b.hp/b.max);
+      for(const o of w.slice(0,3))healU(B,o,P*.9,u);fx(B,'heal',u.x,u.y,{r:3.5,t:.6});return done()}
+    case'shield':{const w=alliesOf(B,u,2.2);for(const o of w){o.sh=Math.max(o.sh,P*(o===u?1.4:.7));o.shT=4}fx(B,'shield',u.x,u.y,{r:2.2,col,t:.6});return done()}
+    case'boost':{if(!T)return false;u.boostT=4.5;if(s.t==='transform'){u.sh=Math.max(u.sh,P*1.2);u.shT=4.5}fx(B,'buff',u.x,u.y,{r:1,col,t:.6});return done()}
+    case'taunt':{const L=fs.filter(o=>dist(o,u)<=2.6);if(!L.length)return false;for(const o of L){o.tauntT=2;o.tauntBy=u;o.target=u}u.sh=Math.max(u.sh,P*1.6);u.shT=3;fx(B,'ring',u.x,u.y,{r:2.6,col,t:.6});return done()}
+    case'summon':{if(!T)return false;const pet=place(B,u.side,{key:u.key,star:1,c:0,r:0},{x:clamp(u.x+u.face*.7,.4,COLS-.4),y:u.y});
+      pet.kind='pet';pet.leapt=true;pet.max=pet.hp=P*1.6;pet.ad=P*.09;pet.mana=0;pet.maxMana=999;pet.life=8;pet.d=Object.assign({},u.d,{fin:null});pet.small=1;fx(B,'deploy',pet.x,pet.y,{r:.8,col,t:.5});return done()}
+    case'vanish':{if(!T)return false;u.stealthT=1.2;u.next=1+P/Math.max(30,u.ad)*.9;for(const o of fs)if(o.target===u)o.target=null;fx(B,'blink',u.x,u.y,{x2:u.x,y2:u.y,col,t:.4});return done()}}
+  return false}
+function cluster(L,r){let best=null,bs=-1;for(const t of L){let s=0;for(const q of L)if(dist(q,t)<=r)s++;if(s>bs){bs=s;best=t}}return best}
+function acquire(B,u){if(u.tauntT>0&&u.tauntBy&&!u.tauntBy.dead)return u.tauntBy;
+  const T=u.target;if(T&&!T.dead&&!(T.stealthT>0)&&dist(u,T)<=u.rng+.1)return T;
+  return nearest(u,foesOf(B,u))}
+function step(B,dt){if(B.over)return;B.t+=dt;
+  for(const u of B.units){if(u.dead)continue;
+    for(const k of['stunT','slowT','boostT','stealthT','tauntT','castT','atkA','mv','shT'])if(u[k]>0)u[k]-=dt;
+    if(u.shT<=0&&u.sh)u.sh=0;
+    if(u.life){u.life-=dt;if(u.life<=0){u.dead=true;continue}}
+    if(u.stunT>0)continue;
+    // assassins leap behind the enemy line when the fight starts
+    if(u.d.role==='Assassin'&&!u.leapt&&B.t>.6){u.leapt=true;const far=foesOf(B,u).sort((a,b)=>Math.abs(b.y-u.y)-Math.abs(a.y-u.y))[0];
+      if(far){const x0=u.x,y0=u.y;u.x=clamp(far.x+(u.x<far.x?-.6:.6),.4,COLS-.4);u.y=clamp(far.y+(u.side===0?-.7:.7),.4,ROWS*2-.4);u.target=far;fx(B,'dash',x0,y0,{x2:u.x,y2:u.y,col:u.c1,t:.35})}}
+    u.cd-=dt;const t=acquire(B,u);u.target=t;if(!t)continue;
+    if(u.mana>=u.maxMana&&!(u.castT>0)){if(cast(B,u))continue;u.mana=u.maxMana-5}
+    if(dist(u,t)<=u.rng){if(u.cd<=0)attack(B,u,t)}
+    else{const dx=t.x-u.x,dy=t.y-u.y,m=Math.hypot(dx,dy)||1,sp=u.spd*(u.slowT>0?1-u.slowV:1)*dt,st=Math.min(sp,m-u.rng+.05);u.x+=dx/m*st;u.y+=dy/m*st;u.mv=.15;if(Math.abs(dx)>.05)u.face=dx>0?1:-1}}
+  for(const p of B.proj.slice()){const t=p.t,dx=t.x-p.x,dy=t.y-.2-p.y,m=Math.hypot(dx,dy),st=p.v*dt;if(m<=st+.15||t.dead){B.proj.splice(B.proj.indexOf(p),1);if(!t.dead)p.fn()}else{p.x+=dx/m*st;p.y+=dy/m*st}}
+  separate(B);
+  for(const f of B.fx)f.t-=dt;B.fx=B.fx.filter(f=>f.t>0);
+  const alive=[0,1].map(sd=>B.units.some(u=>!u.dead&&u.side===sd&&u.kind!=='pet'));
+  if(!alive[0]||!alive[1]){B.over=true;B.win=alive[0]?0:alive[1]?1:-1}
+  else if(B.t>=FIGHT+OVERTIME){B.over=true;B.win=-1}
+  if(B.over)B.ev.push({k:'end',win:B.win})}
+function separate(B){const L=B.units.filter(u=>!u.dead);for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001,ov=.7-d;
+    if(ov<=0)continue;a.x-=dx/d*ov*.5;a.y-=dy/d*ov*.5;b.x+=dx/d*ov*.5;b.y+=dy/d*ov*.5}
+  for(const u of L){u.x=clamp(u.x,.35,COLS-.35);u.y=clamp(u.y,.35,ROWS*2-.35)}}
+function drain(B){const e=B.ev;B.ev=[];return e}
+function simBattle(a,b,o){const B=battle(a,b,o);let n=0;while(!B.over&&n++<4000)step(B,DT);return B}
+// survivors, for the damage the loser takes
+const survivors=(B,sd)=>B.units.filter(u=>!u.dead&&u.side===sd&&u.kind!=='pet');
+
+// ---------- a round's fights ----------
+// pair the commanders still standing, avoiding last round's opponent; an odd one out fights a copy of a rival's table
+function pairings(G){const alive=shuffle(G.rand,G.players.filter(p=>p.alive)),out=[];if(isCampRound(G.round)){for(const p of alive)out.push({a:p.id,camp:true});return out}
+  const left=alive.slice();
+  while(left.length>1){const a=left.shift();let j=left.findIndex(b=>b.id!==a.last);if(j<0)j=0;const b=left.splice(j,1)[0];out.push({a:a.id,b:b.id})}
+  if(left.length){const a=left[0],others=alive.filter(p=>p!==a&&p.id!==a.last);const g=others.length?pick(G.rand,others):alive.find(p=>p!==a);if(g)out.push({a:a.id,b:g.id,ghost:true})}
+  return out}
+const snap=p=>p.board.map(u=>({id:u.id,key:u.key,star:u.star,c:u.c,r:u.r}));
+// begin the battle phase: fills empty table slots, sets up every fight; the human's fight is G.mine
+function beginFight(G){if(G.phase!=='plan')return null;G.phase='fight';
+  for(const p of G.players)if(p.alive)autoFill(G,p);
+  G.fights=pairings(G).map((f,i)=>{const A=G.players[f.a],Bp=f.camp?null:G.players[f.b];
+    const B=battle(snap(A),f.camp?campFor(G.round):snap(Bp),{seed:(G.seed+G.round*101+i*7)||1,camp:f.camp});return Object.assign(f,{B})});
+  G.mine=G.fights.find(f=>G.players[f.a].human||(!f.ghost&&f.b!=null&&G.players[f.b].human))||null;
+  return G.mine}
+// finish every fight (the human's from where it stands), deal damage, pay winners, and start the next round
+function endRound(G){if(G.phase!=='fight')return null;const r=G.round,res=[];
+  for(const f of G.fights){const B=f.B;let n=0;while(!B.over&&n++<4000)step(B,DT);
+    const A=G.players[f.a],O=f.camp?null:G.players[f.b];
+    if(f.camp){const won=B.win===0;settle(A,won,won?0:2+survivors(B,1).length,null,true);if(won){A.gold+=2;if(r>=9)loot(G,A)}res.push({a:A.id,camp:true,win:won})}
+    else{const wA=B.win===0,wB=B.win===1,base=STAGE_DMG[stageOf(r)];
+      const dA=wB?base+survivors(B,1).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0;
+      const dB=wA?base+survivors(B,0).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0;
+      settle(A,wA,dA,O);if(!f.ghost)settle(O,wB,dB,A);
+      A.last=O.id;if(!f.ghost)O.last=A.id;res.push({a:A.id,b:O.id,ghost:!!f.ghost,win:B.win,dA,dB:f.ghost?0:dB})}}
+  // eliminations: the lowest health goes out first, and their heroes go back to the pool
+  const out=G.players.filter(p=>p.alive&&p.hp<=0).sort((a,b)=>a.hp-b.hp);
+  for(const p of out){p.alive=false;p.place=G.players.filter(q=>q.alive).length+1;
+    for(const u of allUnits(p))giveBack(G,u.key,STAR_COPIES[u.star]);for(const k of p.shop)giveBack(G,k,1);p.board=[];p.bench=Array(BENCH).fill(null);p.shop=[]}
+  const alive=G.players.filter(p=>p.alive);
+  G.last={round:r,res};G.log.push({k:'round',r,res});G.round++;
+  if(alive.length<=1){G.over=true;G.phase='done';if(alive[0])alive[0].place=1;return G.last}
+  const me=G.players.find(p=>p.human);if(me&&!me.alive&&!G.watch){G.over=true;G.phase='done';finishQuietly(G);return G.last}
+  beginPlan(G);return G.last}
+function settle(p,won,dmg,o,camp){p.lastResult={won,dmg,vs:o?o.name:'Jungle camp',camp:!!camp};
+  if(won){if(!camp){p.streak=p.streak>0?p.streak+1:1;p.gold+=1}}else{p.hp-=dmg;p.dmgTaken+=dmg;if(!camp)p.streak=p.streak<0?p.streak-1:-1}}
+// a camp win from round 9 on can drop a hero of the round's tier
+function loot(G,p){const k=draw(G,1,Math.min(MAXLV,p.lvl+1))[0];if(!k)return;const i=benchFree(p);if(i>=0)p.bench[i]=newUnit(G,k);else giveBack(G,k,1);combine(G,p)}
+// after the human goes out, the AI rivals play on quickly so every place is settled
+function finishQuietly(G){let n=0;G.watch=true;G.over=false;beginPlan(G);while(!G.over&&n++<80){beginFight(G);endRound(G)}G.over=true;G.phase='done'}
+
+// ---------- the AI commanders ----------
+// styles: econ saves to 50 gold for full interest and levels on a steady curve; tempo levels early and spends to
+// keep its health; reroll stays at level 5 to 6 and spends above 50 gold hunting 3 star cheap heroes.
+// levels: easy buys at random and places at random, normal follows its style, hard also counters and positions.
+const AIL={easy:{noise:.9,place:0,keep:10,lv:-1},normal:{noise:.3,place:1,keep:50,lv:0},hard:{noise:0,place:2,keep:50,lv:0}};
+const LV_CURVE={econ:{4:4,6:5,9:6,13:7,18:8,24:9},tempo:{3:4,5:5,8:6,11:7,15:8,20:9},reroll:{4:4,6:5,9:6,18:7,24:8}};
+function power(u){const d=def(u.key);return d?d.cost*[0,1,2.6,7][u.star]:0}
+function score(G,p,k){const d=def(k),own=allUnits(p).filter(u=>u.key===k);let s=d.cost*.7;
+  if(own.some(u=>u.star===1))s+=own.filter(u=>u.star===1).length*2.2;if(own.some(u=>u.star>=2))s+=1.5;
+  const w=p.ai?p.ai.want:{};s+=(w[d.role]||0)*.9+(w[d.el]||0)*.9;
+  // a reroll commander hunts copies of the cheap heroes it already holds
+  if(p.ai&&p.ai.style==='reroll'&&d.cost<=2)s+=own.length?2.5:.8;
+  return s}
+function wants(p){const tr=traits(p.board),w={};for(const t in tr)w[t]=tr[t].n+(tr[t].next&&tr[t].next-tr[t].n===1?1:0);p.ai.want=w}
+function aiTurn(G,p){const L=AIL[p.ai.level]||AIL.normal,style=p.ai.style,r=G.round;wants(p);
+  const keep=p.hp<35?0:p.hp<55?10:Math.min(L.keep,style==='tempo'?20:50);
+  // level up on the style's curve
+  const want=Math.max(2,(Object.entries(LV_CURVE[style]).filter(([rr])=>r>=+rr).map(([,l])=>l).pop()||2)+(L.lv||0));
+  let guard=40;while(guard-->0&&p.lvl<want&&p.gold>=XP_COST&&(p.gold-XP_COST>=Math.min(keep,20)||p.hp<45))buyXp(G,p);
+  // buy what fits, then reroll while above the gold to keep
+  const shopPass=()=>{for(let i=0;i<SHOP;i++){const k=p.shop[i];if(!k)continue;const d=def(k);if(p.gold<d.cost)continue;
+      let s=score(G,p,k)+(G.rand()-.5)*L.noise*8;const own=allUnits(p).some(u=>u.key===k);
+      const room=benchFree(p)>=0||allUnits(p).filter(u=>u.key===k&&u.star===1).length>=2;if(!room)continue;
+      const spend=p.gold-d.cost>=keep||own||p.hp<45||r<=4;if(s>=3.2&&spend)buy(G,p,i)}};
+  shopPass();
+  let rolls=0;while(p.gold>=keep+REROLL&&rolls<12&&(style==='reroll'||p.lvl>=want&&p.lvl>=7||p.hp<45)&&(p.gold>keep+REROLL)){reroll(G,p);rolls++;shopPass()}
+  arrange(G,p,L.place)}
+// pick the best table for the level, then the bench; sell the bench's worst when it is full
+function arrange(G,p,skill){const all=allUnits(p);for(const u of p.board){delete u.c;delete u.r}
+  let pool=all.slice().sort((a,b)=>power(b)-power(a)),team=[];
+  if(skill>=1){while(team.length<p.lvl&&pool.length){let best=null,bv=-1e9;for(const u of pool){if(team.some(t=>t.key===u.key))continue;
+      const before=traitScore(team),after=traitScore(team.concat(u)),v=power(u)+(after-before)*1.4;if(v>bv){bv=v;best=u}}
+      if(!best)break;team.push(best);pool.splice(pool.indexOf(best),1)}}
+  else team=pool.slice(0,p.lvl);
+  pool=all.filter(u=>!team.includes(u));
+  p.board=team;p.bench=Array(BENCH).fill(null);pool.sort((a,b)=>power(b)-power(a)).slice(0,BENCH).forEach((u,i)=>p.bench[i]=u);
+  for(const u of pool.slice(BENCH))sell(G,p,u.id);
+  // positions: tanks and fighters in front, the rest behind; hard puts the main ranged carry in a corner behind a tank
+  const free=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)free.push({c,r});
+  const take=spot=>{free.splice(free.indexOf(spot),1);return spot};
+  const order=team.slice().sort((a,b)=>frontness(a)-frontness(b));
+  for(const u of order){let spot;
+    if(skill===0)spot=pick(G.rand,free);
+    else{const d=def(u.key),row=d.role==='Tank'||d.role==='Fighter'?0:d.role==='Assassin'?3:d.rng>=4?3:2;
+      const cand=free.filter(f=>f.r===row);spot=(cand.length?cand:free).sort((a,b)=>skill>=2&&d.rng>2&&row===3?Math.abs(b.c-3)-Math.abs(a.c-3):Math.abs(a.c-3)-Math.abs(b.c-3))[0]}
+    take(spot);u.c=spot.c;u.r=spot.r}
+  const keepV=u=>power(u)+allUnits(p).filter(q=>q.key===u.key&&q.star===u.star).length*2;
+  if(skill>=1)while(benchFree(p)<0){const w=p.bench.slice().sort((a,b)=>keepV(a)-keepV(b))[0];sell(G,p,w.id)}}
+function frontness(u){const d=def(u.key);return({Tank:0,Fighter:1,Assassin:2,Support:3,Mage:4,Marksman:5})[d.role]||3}
+function traitScore(team){const tr=traits(team);let s=0;for(const t in tr)s+=tr[t].tier*tr[t].tier*1.5+(tr[t].tier?1:0);return s}
+
+// ---------- whole games ----------
+// AI-only games for the balance tool and the tests; returns placements and how long the game ran
+function simulate(o){o=o||{};const G=newGame(Object.assign({},o,{human:false}));let n=0;
+  while(!G.over&&n++<(o.maxRounds||60)){beginFight(G);endRound(G)}
+  return{G,rounds:G.round-1,players:G.players.map(p=>({id:p.id,style:p.ai.style,level:p.ai.level,place:p.place||1,hp:p.hp,lvl:p.lvl}))}}
+// the hero, at its stars, for the screens: health, damage and skill power as they are in battle
+function stats(key,star){const d=def(key);star=star||1;if(!d)return null;
+  return{hp:Math.round(d.hp*STAR_HP[star]),ad:Math.round(d.ad*STAR_AD[star]),as:d.as,rng:d.rng,mana:d.mana,ap:Math.round((AP[d.cost]||200)*STAR_AP[star]*(d.tune||1))}}
+
+return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST,XP_BUY,XP_ROUND,XPN,ODDS,POOL8,AP,COST,EL,EL_COL,ELEMENTS,ROLES,ROLEB,TRAITS,TIERS,KIND,KIND_D,
+  STAR_HP,STAR_AD,STAR_AP,COST_HP,COST_AD,STAGE_DMG,CREEP,BASE,interest,streakGold,poolSize,sellValue,stageOf,unitDmg,isCampRound,campFor,
+  heroes,def,refresh,stats,newGame,startGame,chooseStarters,beginPlan,buy,sell,reroll,buyXp,lock,move,combine,autoFill,traits,traitText,
+  battle,step,drain,simBattle,survivors,pairings,beginFight,endRound,aiTurn,arrange,power,simulate,allUnits,findUnit,gainXp}})();
+if(typeof module!=='undefined')module.exports=WT;
