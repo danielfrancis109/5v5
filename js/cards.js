@@ -137,8 +137,12 @@ function shuffle(S,a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=S.rand()
 // ---------- a match ----------
 function create(o){o=o||{};cards();const S={t:0,time:MATCH,ot:false,over:false,win:-1,why:'',rand:mulberry(o.seed||(Math.random()*1e9|0)),
   nid:1,units:[],proj:[],zones:[],fx:[],delay:[],ev:[],p:[],ai:[null,null],stats:[{played:0,dmg:0},{played:0,dmg:0}]};
-  for(const sd of[0,1]){let deck=(o.decks&&o.decks[sd]||[]).filter(card);if(!deck.length&&o.ai&&o.ai[sd])deck=aiDeck(S,o.ai[sd]);if(deck.length<8)deck=deck.concat(randomDeck(S,8-deck.length,deck));deck=shuffle(S,deck.slice(0,8));
-    S.p.push({aether:5,hand:deck.slice(0,4),queue:deck.slice(4),deck:deck.slice(),crowns:0});
+  for(const sd of[0,1]){let deck=(o.decks&&o.decks[sd]||[]).filter(card);if(!deck.length&&o.ai&&o.ai[sd])deck=aiDeck(S,o.ai[sd]);
+    const keep=!!(o.keepDeck&&o.keepDeck[sd]&&deck.length),cap=keep?deck.length:8;
+    if(deck.length<cap)deck=deck.concat(randomDeck(S,cap-deck.length,deck));deck=shuffle(S,deck.slice(0,cap));
+    const handN=Math.min(4,deck.length),hand=deck.slice(0,handN),queue=deck.slice(handN);
+    if(!queue.length&&hand.length)queue.push(hand.pop());
+    S.p.push({aether:5,hand,queue,deck:deck.slice(),crowns:0});
     const y=sd===0?H:0,f=sd===0?-1:1;
     addB(S,sd,'spire',BR[0],y+f*6.5,0);addB(S,sd,'spire',BR[1],y+f*6.5,1);addB(S,sd,'keep',W/2,y+f*3,-1)}
   if(o.ai)for(const sd of[0,1])if(o.ai[sd])setAI(S,sd,o.ai[sd]);
@@ -178,10 +182,10 @@ function deployAt(S,sd,c,x,y,o){o=o||{};if(!(c.count>1))return spawn(S,sd,c,x,y,
   return out[0]}
 function play(S,sd,i,x,y){if(S.over)return null;const P=S.p[sd],k=P.hand[i],c=k&&card(k);if(!c||P.aether<c.cost)return null;
   if(c.spell){if(!(x>=.4&&x<=W-.4&&y>=.4&&y<=H-.4))return null;
-    P.aether-=c.cost;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
+    P.aether-=c.cost;P.queue.push(k);P.hand[i]=P.queue.shift();S.stats[sd].played++;
     castSpell(S,sd,c,x,y);S.ev.push({k:'play',side:sd,key:k,x,y,spell:c.spell});fx(S,'deploy',x,y,{r:1.4,col:c.c1,t:.45});return{spell:c.spell,x,y}}
   if(!canDeploy(S,sd,x,y))return null;
-  P.aether-=c.cost;if(P.aether<-1e-6)S.illegal=(S.illegal||0)+1;P.hand[i]=P.queue.shift();P.queue.push(k);S.stats[sd].played++;
+  P.aether-=c.cost;if(P.aether<-1e-6)S.illegal=(S.illegal||0)+1;P.queue.push(k);P.hand[i]=P.queue.shift();S.stats[sd].played++;
   const lv=(S.cardLv&&S.cardLv[sd]&&S.cardLv[sd][k])||(S.sideLv&&S.sideLv[sd])||1,m=1+Math.max(0,lv-1)*.1;
   const u=deployAt(S,sd,c,x,y,{kind:c.unit||'hero',hpm:m,dmgm:m});S.ev.push({k:'play',side:sd,key:k,x,y,n:c.count||1,cost:c.cost});fx(S,'deploy',x,y,{r:c.count>1?1.6:1.2,col:c.c1,t:.6});return u}
 function spawn(S,sd,c,x,y,o){o=o||{};const u={id:S.nid++,kind:o.kind||'hero',key:c.key,c,side:sd,x,y,r:c.r*(o.scale||1),hp:c.hp*(o.hpm||1),max:c.hp*(o.hpm||1),
@@ -465,7 +469,7 @@ function duel(keyA,keyB,seed){const A=card(keyA),B=card(keyB),lcm=(x,y)=>{let a=
   return{a,b,fa,fb,win:Math.abs(fa-fb)<.04?-1:fa>fb?0:1,elixir:e,nA,nB}}
 
 // ---------- campaign: stages, unlocks, chests, card levels, saved decks ----------
-const STARTER=['swords','squad','archers','wolf','golem','arrows','warden','brute'];
+const STARTER=['swords','squad','archers','wolf','golem','arrows','warden'];
 const CHAPTERS=['River Kingdom','Seal Wilds','Colossus Crown'];
 const CHEST_ODDS='15% the next locked card, 55% a copy of a card you own, 30% that copy plus extra gold';
 const UNLOCK_ORDER='freeze,ram,raptor,sentinel,bomb,gflame,gstone,horde,bonk,wyrm,wisp,gfrost,gstorm,drakelet,gshadow,fireball,titan,bastion,grumhorn,tidewall,lancer,brakka,vael,kaida,jiro,reaver,nyx,kestrel,vesper,mystic,pyra,isolde,volt,zephra,ranger,rook,sable,talon,lumen,bramble,chime,korrgan,dhoruk,emberhide,mortis,torva,ashkar,ironhoof,liang,sevra,kagero,kitsu,ixa,corvin,morwen,selune,tempra,sumi,rani,atalan,pip,yara,oru,wren,aurel,coppel,colossus'.split(',');
@@ -484,46 +488,58 @@ const CH_THEMES=[
   ['seal','storm','night','stone','seal','storm','night','stone','seal','storm'],
   ['gold','fire','stone','gold','night','wood','gold','fire','stone','gold']];
 function stageTheme(id){const row=CH_THEMES[Math.floor((id-1)/10)]||CH_THEMES[0];return row[(id-1)%10]}
-function makeStages(){const out=[];let at=0;for(let id=1;id<=30;id++){const take=id<=7?3:2,unlock=UNLOCK_ORDER.slice(at,at+take);at+=take;
-  const meta=STAGE_META[id-1];out.push({id,n:meta[0],place:meta[1],chapter:CHAPTERS[Math.floor((id-1)/10)],ai:id<10?'easy':id<20?'normal':'hard',lv:1+Math.floor((id-1)/4),tower:+(1+(id-1)*0.02).toFixed(3),boss:id%10===0?1:0,power:id,theme:stageTheme(id),deck:stageDeck(id),unlock})}
+function stageUnlocks(){const queue=['brute'].concat(UNLOCK_ORDER.filter(k=>k!=='colossus'&&k!=='brute'));const out=[];
+  for(let id=1;id<=30;id++)out.push(id===30?['colossus']:[queue[id-1]].filter(Boolean));return out}
+function makeStages(){const rewards=stageUnlocks(),out=[];for(let id=1;id<=30;id++){const meta=STAGE_META[id-1];
+  out.push({id,n:meta[0],place:meta[1],chapter:CHAPTERS[Math.floor((id-1)/10)],ai:id<10?'easy':id<20?'normal':'hard',lv:1+Math.floor((id-1)/4),tower:+(1+(id-1)*0.02).toFixed(3),boss:id%10===0?1:0,power:id,theme:stageTheme(id),deck:stageDeck(id),unlock:rewards[id-1]})}
   return out}
 const STAGES=makeStages();
 function campBlank(){const levels={};for(const k of STARTER)levels[k]=1;return{gold:120,stars:{},cleared:[],unlocked:STARTER.slice(),levels,copies:{},chests:0,decks:[STARTER.slice()],deckI:0,v:1}}
+function deckCap(p){return Math.min(8,Math.max(1,(p.unlocked||[]).length))}
 function campLoad(raw){const b=campBlank();if(!raw||typeof raw!=='object')return b;
-  const p=Object.assign(b,raw);p.unlocked=[...new Set((p.unlocked||STARTER).filter(k=>card(k)))];if(p.unlocked.length<8)for(const k of STARTER)if(!p.unlocked.includes(k))p.unlocked.push(k);
-  p.levels=Object.assign({},b.levels,p.levels||{});p.copies=p.copies||{};p.stars=p.stars||{};p.decks=Array.isArray(p.decks)&&p.decks.length?p.decks:[STARTER.slice()];
+  const p=Object.assign(b,raw);const listed=Array.isArray(raw.unlocked)?raw.unlocked.filter(k=>card(k)):[];
+  p.unlocked=[...new Set(listed.length?listed:STARTER.slice())];
+  if(p.unlocked.length<STARTER.length)for(const k of STARTER)if(p.unlocked.length<STARTER.length&&!p.unlocked.includes(k))p.unlocked.push(k);
+  p.levels=Object.assign({},b.levels,p.levels||{});for(const k of p.unlocked)if(!p.levels[k])p.levels[k]=1;
+  p.copies=p.copies||{};p.stars=p.stars||{};p.decks=Array.isArray(p.decks)&&p.decks.length?p.decks:[p.unlocked.slice(0,deckCap(p))];
   p.decks=p.decks.slice(0,3).map(d=>fixOwned(p,d));p.deckI=Math.max(0,Math.min(p.decks.length-1,p.deckI|0));return p}
 function campSave(p){return JSON.parse(JSON.stringify({gold:p.gold,stars:p.stars,cleared:p.cleared,unlocked:p.unlocked,levels:p.levels,copies:p.copies,chests:p.chests,decks:p.decks,deckI:p.deckI,v:1}))}
-function fixOwned(p,d){const out=[];for(const k of d||[])if(p.unlocked.includes(k)&&card(k)&&!out.includes(k))out.push(k);for(const k of p.unlocked)if(out.length<8)out.push(k);return out.slice(0,8)}
+function fixOwned(p,d){const cap=deckCap(p),out=[];for(const k of d||[])if(p.unlocked.includes(k)&&card(k)&&!out.includes(k))out.push(k);for(const k of p.unlocked)if(out.length<cap&&!out.includes(k))out.push(k);return out.slice(0,cap)}
+function syncDecks(p){if(Array.isArray(p.decks))p.decks=p.decks.map(d=>fixOwned(p,d))}
 function stageBy(id){return STAGES.find(s=>s.id===id)||null}
 function stageOpen(p,id){if(id<=1)return true;return (p.stars[id-1]||0)>=1}
 function stagePower(id){const s=stageBy(id);return s?s.power:0}
 function activeDeck(p){return (p.decks[p.deckI]||STARTER).slice()}
 function campAvg(keys){const a=(keys||[]).map(card).filter(Boolean);return a.length?+(a.reduce((s,c)=>s+c.cost,0)/a.length).toFixed(2):0}
-function campSetDeck(p,i,keys){if(!p.decks[i])return false;const d=fixOwned(p,keys);if(d.length<8)return false;p.decks[i]=d;return true}
+function campSetDeck(p,i,keys){if(!p.decks[i])return false;const d=fixOwned(p,keys);if(d.length<deckCap(p))return false;p.decks[i]=d;return true}
 function campAddDeck(p){if(p.decks.length>=3)return false;p.decks.push(activeDeck(p).slice());p.deckI=p.decks.length-1;return true}
-function howToUnlock(k){if(STARTER.includes(k))return 'Starter deck';for(const s of STAGES)if(s.unlock.includes(k))return 'Clear stage '+s.id+' · '+s.n+', or a 15% chest pull';return 'Not in this campaign'}
-function nextLocked(p){for(const s of STAGES)for(const k of s.unlock)if(card(k)&&!p.unlocked.includes(k))return k;return null}
+function howToUnlock(k){if(STARTER.includes(k))return 'Starter deck';for(const s of STAGES)if(s.unlock.includes(k))return 'Clear stage '+s.id+' · '+s.n+', or a 15% chest pull';return card(k)?'Chest pull: '+CHEST_ODDS:'Not in this campaign'}
+function nextLocked(p){for(const s of STAGES)for(const k of s.unlock)if(card(k)&&!p.unlocked.includes(k))return k;
+  const staged=new Set(STARTER);for(const s of STAGES)for(const k of s.unlock)staged.add(k);
+  for(const c of pool())if(!p.unlocked.includes(c.key)&&!staged.has(c.key))return c.key;return null}
+function resultActions(p,id,win){const n=(id|0)+1,next=win&&stageBy(n)&&stageOpen(p,n)?n:0;
+  if(win)return{primary:next?'next':'map',next,replay:id,retry:0,map:1};return{primary:'retry',next:0,replay:0,retry:id,map:1}}
 function campAward(p,id,res){const st=stageBy(id);if(!st||!res||!res.win)return{stars:p.stars[id]||0,gold:0,unlocks:[],chest:0};
   let stars=1;if((res.crowns||0)>=2)stars++;if((res.time||0)>60)stars++;stars=Math.min(3,stars);
   const prev=p.stars[id]||0;p.stars[id]=Math.max(prev,stars);if(!p.cleared.includes(id))p.cleared.push(id);
   const gold=40+id*15+(stars-prev>0?stars*10:0);p.gold+=gold;const unlocks=[];
   if(prev<1)for(const k of st.unlock)if(card(k)&&!p.unlocked.includes(k)){p.unlocked.push(k);p.levels[k]=1;p.copies[k]=p.copies[k]||0;unlocks.push(k)}
+  if(unlocks.length)syncDecks(p);
   let chest=0;if(stars>prev){p.chests++;chest=1}return{stars:p.stars[id],gold,unlocks,chest}}
 function campChest(p,seed){if(!(p.chests>0))return null;p.chests--;const rng=mulberry((seed||1)*997);
   const roll=rng(),next=nextLocked(p);let gold=30+Math.floor(rng()*40),give,fresh=false;
   if(roll<0.15&&next){give=next;gold+=10}
   else{give=p.unlocked[rng()*p.unlocked.length|0];if(roll>=0.70)gold+=25}
   p.gold+=gold;
-  if(!p.unlocked.includes(give)){p.unlocked.push(give);p.levels[give]=1;fresh=true}else p.copies[give]=(p.copies[give]||0)+1;
+  if(!p.unlocked.includes(give)){p.unlocked.push(give);p.levels[give]=1;fresh=true;syncDecks(p)}else p.copies[give]=(p.copies[give]||0)+1;
   return{gold,card:give,fresh,copies:p.copies[give]||0,odds:CHEST_ODDS}}
 function upgradeCost(lv){return 40*Math.max(1,lv||1)}
 function campUpgrade(p,key){const lv=p.levels[key]||0;if(!p.unlocked.includes(key)||lv<1||lv>=5)return false;if((p.copies[key]||0)<1)return false;const cost=upgradeCost(lv);if(p.gold<cost)return false;p.gold-=cost;p.copies[key]--;p.levels[key]=lv+1;return true}
-function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const S=create({seed:seed||id,decks:[activeDeck(p),st.deck],ai:[null,st.ai]});
+function stageMatch(id,camp,seed){const st=stageBy(id),p=camp||campBlank();const S=create({seed:seed||id,decks:[activeDeck(p),st.deck],ai:[null,st.ai],keepDeck:[true,false]});
   S.stage=id;S.theme=st.theme||'sand';S.sideLv=[1,st.lv];S.cardLv=[{},{}];for(const k of p.unlocked)S.cardLv[0][k]=p.levels[k]||1;
   const mul=st.tower||1;for(const u of S.units)if(isB(u)&&u.side===1){u.max=Math.round(u.max*mul);u.hp=u.max}return S}
 
 return{W,H,RIV,BR,BRW,MATCH,OT,MAXA,AREG,ROLES,TWEAK,BUILD,STYLES,cards,pool,card,refresh,create,deckFor,showcase,play,step,drain,canDeploy,aiStep,setAI,simulate,duel,isB,mine,fwd,hurt,spawn,cast,
-  STARTER,STAGES,CHAPTERS,CHEST_ODDS,campBlank,campLoad,campSave,stageOpen,stagePower,stageBy,activeDeck,campAvg,campSetDeck,campAddDeck,howToUnlock,campAward,campChest,upgradeCost,campUpgrade,stageMatch,
+  STARTER,STAGES,CHAPTERS,CHEST_ODDS,campBlank,campLoad,campSave,stageOpen,stagePower,stageBy,activeDeck,campAvg,campSetDeck,campAddDeck,howToUnlock,campAward,campChest,upgradeCost,campUpgrade,stageMatch,resultActions,deckCap,
   _test:{acquire,waypoint,canHit,foes}}})();
 if(typeof window!=='undefined')window.CB=CB;
