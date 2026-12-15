@@ -13,7 +13,7 @@ It follows the rules most auto-battlers share (a shared hero pool, a five-card s
 
 1. **Start.** 4 or 8 commanders (you plus AI rivals at Easy, Normal or Hard). Everyone has 100 health and picks 2 of 5 offered 1-cost heroes.
 2. **Plan.** Buy from your five-card shop, place heroes on your 7 x 4 half of the table, keep spares on an 8-slot bench. You can buy a new shop, buy XP, lock the shop, and sell heroes.
-3. **Fight.** Heroes walk, attack and cast on their own for 30 seconds, then 10 seconds of overtime where every hit does 50% more. You face a rival (or, with an odd number left, a copy of a rival's table).
+3. **Fight.** Heroes walk, attack and cast on their own for 30 seconds, then 10 seconds of overtime where every hit does 50% more. You face a rival (or, with an odd number left, a copy of a rival's table). Pairings are drawn when planning starts (`G.next`, from their own random stream), so the screen can show who you face next; `beginFight` uses them unless someone went out in between.
 4. **Damage.** The loser takes the stage damage plus damage for each enemy hero still standing. A draw costs both sides the stage damage.
 5. **Out.** At 0 health you are out and your heroes go back to the pool. The last one standing wins; everyone else gets a place.
 
@@ -114,8 +114,8 @@ Each AI has a style and a level.
 
 | Lobby | Rounds (avg, range) | Notes |
 |---|---|---|
-| 4 commanders (Normal, Easy, Normal, Hard) | 25.4 (20-30) | Hard places 1.96 on average and wins 40%, Normal 2.28 / 29%, Easy 3.48 / 2% |
-| 8 commanders (all Normal) | 28.6 (24-32) | Tempo places 4.15, Econ 4.34, Reroll 4.99 (4.5 is even) |
+| 4 commanders (Normal, Easy, Normal, Hard) | 25.1 (19-30) | Hard places 2.12 on average and wins 39%, Normal 2.24 / 28%, Easy 3.40 / 4% |
+| 8 commanders (all Normal) | 29.0 (25-35) | Tempo places 4.08, Econ 4.26, Reroll 5.13 (4.5 is even) |
 
 The three styles are within half a place of each other in a lobby of 4. In a lobby of 8 the reroll style is the weakest, because eight commanders share the cheap copies it hunts; this matches the genre, where rerolling pays off when few rivals want the same heroes.
 
@@ -123,7 +123,14 @@ The three styles are within half a place of each other in a lobby of 4. In a lob
 
 - The War Table tile sits under the Hero Cards tile on the Mini games screen and opens the setup screen (lobby size, AI level, your record, the rules).
 - The table is drawn on a canvas with your half at the bottom, the rival's half on top, and your bench under it. In a fight where you are the second side, the fight is turned round so you are still at the bottom.
-- **Phone held upright:** stats bar on top, shop and buttons along the bottom, bonuses and commanders behind the Bonuses button. **Wide screen:** bonuses and commanders on the left, shop on the right.
+- The layout is worked out from the window size by `layoutFor(W, H, {fight, safe})`, which touches no DOM so the tests check it at any size. Squares may be up to 45% wider than tall on a wide screen (30% taller than wide on a phone), so the table fills its space instead of sitting in a small square.
+- **Wide screen (desktop 1280 x 800):** stats bar and the next-opponent chip on top, the round track over the table, the table in the middle (about 660 x 640), the side panel on the left (next opponent, bonuses, commanders; a tapped hero's card sits at its bottom), the shop on the right as a column of rows with the buttons under it.
+- **Phone held upright (iPhone 390 x 844):** stats bar, round track and next-opponent chip on top, the table across the full width, the shop and buttons along the bottom; bonuses and commanders behind the Bonuses button. In a fight the shop and bench fold away and the table glides down into their room, so the squares grow by about a third. A tapped hero's card rises over the shop, never over the rival's half. Notch and home bar room come from `env(safe-area-inset-*)`, read through the `#wtSafe` element.
+- **Round track:** a badge for every round, drawn as SVG by `badge()` from `WT.roundInfo(r)`: a shield for a rival fight (its metal and pips show the stage), a green medallion for a jungle camp (the glyph is its leading monster), a spiked crimson crest for a boss camp (a camp led by a 4 or 5 cost monster: drakes, the stone titan). A triangle marks a new stage. Done rounds fade and carry your result; the current round glows. On a wide screen it also says when the next boss comes. Data: `WT.roundTrack(G, p)`.
+- **Next opponent:** `WT.nextOpponent(G, p)` gives the rival (or camp) you face next: name, health, level, streak, lineup sorted strongest first, top bonuses. It shows as a chip on top (tap it for their whole table), as a card in the side panel, marked in the commanders list, and faintly on the rival's half of the table while you plan. Before every fight a versus card shows both sides for about 2 seconds (tap, Space or Fight skips it).
+- **Gold nudge:** `WT.goldNudge(G, p)` returns a short line when gold piles up: at 60 gold or more (interest stops at 50), at 50 gold or more with 40 health or less, or with 30 gold and room on the table from round 6. It shows once a round under the track, fades after 7 seconds, and the gold counter glows while it holds.
+- **End screen:** "You lasted N rounds" comes from `WT.roundsSurvived(G, p)`, the round you went out in (players keep `outRound` and a `history` of every round). It used to count every round in the log, including the rounds the rivals played after you were out.
+- **Damage numbers** start over the hero that was hit (turned round with the fight when you are the second side), rise a little and are kept inside the table; hits on one hero within 0.15 seconds add up into one number.
 - **Buy:** tap a shop card. **Move:** tap a hero, then a square or bench slot (tapping a hero swaps them), or drag it there. **Sell:** drag a hero onto the shop, or tap it and press Sell. **Fight:** press Fight; during a fight the same button skips ahead.
-- Keys: 1-5 buy, D new shop, F buy XP, E sell, Space fight or skip, Escape deselect.
+- Keys: 1-5 buy, D new shop, F buy XP, E sell, Space fight, skip the versus card or skip ahead, Escape deselect or close the opponent's table.
 - Saved: lobby size `aa_wtn`, AI level `aa_wtlv`, record `aa_wtrec`.

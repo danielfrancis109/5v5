@@ -1,7 +1,13 @@
 // ===== Ascent Arena — War Table: setup screen, table drawing and touch input =====
 // The rules live in js/wartable.js (WT). This file:
 //  - adds the War Table tile to the Mini games screen and the #wt (setup) and #wtplay (table) screens to ui.js's screen list
-//  - draws the table on a canvas: your half at the bottom, the rival's half on top, and your bench of 8 under it
+//  - lays the screen out from the window size (layoutFor, no DOM, so the tests can check it at any size):
+//      wide screens: stats bar on top, round track over the table, opponent / bonuses / commanders on the left, shop on the right
+//      phones held upright: stats bar, round track and next-opponent chip on top, shop along the bottom; in a fight the shop
+//      folds away and the table takes its room
+//  - draws the table on a canvas: your half at the bottom, the rival's half on top, your bench of 8 under it
+//  - draws a badge for every round (badge, no images needed): jungle camps, boss camps and rival fights each have their own
+//  - shows who you face next while you plan, and a versus card before every fight
 //  - tap a shop card to buy; tap a hero, then a square or bench slot, to move it; or drag it there
 //  - drag a hero onto the shop to sell it, or tap it and press Sell
 // Wrapped in a function so none of its names leak into the game's shared global scope.
@@ -14,8 +20,89 @@ if(window.SCREENS)for(const s of['wt','wtplay'])if(!window.SCREENS.includes(s))w
 const RC=r=>(typeof ROLE!=='undefined'&&ROLE[r]?ROLE[r].c:'#ffcf5a');
 const COSTC=['#888','#b9b4a8','#5fc46a','#4fa8ff','#c46cff','#ffcf5a'];
 const TEAM=['#4fa8ff','#ff5a64'];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const snd=(k,g)=>{try{if(typeof Snd!=='undefined')Snd.play(k,g)}catch(e){}};
-const portraitImg=k=>{const d=WT.def(k);if(!d)return'';return d.art?`<img alt="" src="${esc(d.art)}">`:`<img alt="" src="assets/heroes/portraits/${esc(k)}.webp" loading="lazy">`};
+const artSrc=k=>{const d=WT.def(k);return d&&d.art?d.art:`assets/heroes/portraits/${k}.webp`};
+const portraitImg=k=>{const d=WT.def(k);if(!d)return'';return`<img alt="" src="${esc(artSrc(k))}" loading="lazy">`};
+const ordinal=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
+
+// ---------- round badges ----------
+// One badge per round, drawn as SVG: a shield for a rival fight (its metal and pips show the stage, so the damage
+// a loss costs), a round medallion for a jungle camp (the glyph shows the camp's leading monster), and a spiked
+// crimson crest for a boss camp. Done rounds fade and carry your result; the current round glows.
+const METAL=[['#e8d7ae','#7a6a48'],['#f0b277','#7a4421'],['#f4f7fa','#76808f'],['#ffe593','#a8701c'],['#ff9d8c','#8a1f22'],['#e2bcff','#5b2a8f'],['#ffc06a','#2a1a14']];
+const CAMPC=['#b6e39a','#2f5b2a'],BOSSC=['#ffd76a','#8a1616'];
+const GLYPH={
+  swords:'<path d="M15 33 32 13M33 33 16 13" stroke="#fff8e6" stroke-width="3.2" stroke-linecap="round"/><path d="M13 29l6 6M35 29l-6 6M30 11l4 4M18 11l-4 4" stroke="#fff8e6" stroke-width="2.4" stroke-linecap="round"/>',
+  claw:'<path d="M15 14c4 6 4 13 1 20M22 12c4 7 4 15 1 22M29 14c4 6 4 13 1 20" stroke="#fffbe8" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  talon:'<path d="M24 12l-3 14h6zM14 17l5 12 3-3zM34 17l-5 12-3-3z" fill="#fffbe8"/><path d="M17 31h14" stroke="#fffbe8" stroke-width="2.6" stroke-linecap="round"/>',
+  gem:'<path d="M24 11l10 7v11l-10 7-10-7V18z" fill="#fffbe8" fill-opacity=".9"/><path d="M14 18l10 6 10-6M24 24v12" stroke="rgba(0,0,0,.35)" stroke-width="1.6" fill="none"/>',
+  wing:'<path d="M12 30c4-10 10-16 22-18-3 3-4 5-4 7 3-1 5-1 7 0-3 2-5 4-6 7 2 0 4 1 5 2-6 1-14 2-24 2z" fill="#fffbe8"/>',
+  crown:'<path d="M12 31l3-15 6 8 3-11 3 11 6-8 3 15z" fill="#fffbe8"/><path d="M13 34h22" stroke="#fffbe8" stroke-width="2.6" stroke-linecap="round"/>'};
+const LEAD_GLYPH={c_wolf:'claw',c_raptor:'talon',c_golem:'gem',c_brute:'gem',c_sentinel:'gem',c_drake:'wing',c_titan:'crown'};
+let bseq=0;
+// info is WT.roundInfo(r) (plus state and result from WT.roundTrack); o.size sets the pixel size
+function badge(info,o){o=o||{};const id='wtb'+(++bseq),size=o.size||40,k=info.kind,st=info.state||'next',res=info.result;
+  const [c1,c2]=k==='boss'?BOSSC:k==='camp'?CAMPC:METAL[Math.min(6,info.stage)];
+  const grad=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`+
+    `<radialGradient id="${id}i" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="${c2}" stop-opacity=".55"/><stop offset="1" stop-color="#0d0a08" stop-opacity=".92"/></radialGradient></defs>`;
+  let frame,field,glyph,num;
+  if(k==='boss'){
+    let pts='';for(let i=0;i<20;i++){const a=Math.PI*2*i/20-Math.PI/2,r=i%2?17.5:23;pts+=`${(24+Math.cos(a)*r).toFixed(1)},${(24+Math.sin(a)*r).toFixed(1)} `}
+    frame=`<polygon points="${pts.trim()}" fill="url(#${id})" stroke="#2a0b0b" stroke-width="1.2"/>`;
+    field=`<circle cx="24" cy="24" r="14.5" fill="url(#${id}i)" stroke="#ffe3a0" stroke-opacity=".7" stroke-width="1"/>`;
+    glyph=`<g transform="translate(24 23) scale(.62) translate(-24 -24)">${GLYPH[LEAD_GLYPH[info.lead]||'crown']}</g>`;
+    num=`<text x="24" y="44.5" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="11" fill="#fff4d2" stroke="#3a0a0a" stroke-width="2.6" paint-order="stroke">${info.r}</text>`}
+  else if(k==='camp'){
+    let notches='';for(let i=0;i<12;i++){const a=Math.PI*2*i/12;notches+=`<circle cx="${(24+Math.cos(a)*20.5).toFixed(1)}" cy="${(24+Math.sin(a)*20.5).toFixed(1)}" r="1.3" fill="#203a1c" fill-opacity=".7"/>`}
+    frame=`<circle cx="24" cy="24" r="22" fill="url(#${id})" stroke="#16260f" stroke-width="1.2"/>${notches}`;
+    field=`<circle cx="24" cy="24" r="16" fill="url(#${id}i)" stroke="#e6f5c8" stroke-opacity=".55" stroke-width="1"/>`;
+    glyph=`<g transform="translate(24 22) scale(.6) translate(-24 -24)">${GLYPH[LEAD_GLYPH[info.lead]||'claw']}</g>`;
+    num=`<text x="24" y="36.5" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="10.5" fill="#f4ffe6" stroke="#122010" stroke-width="2.4" paint-order="stroke">${info.r}</text>`}
+  else{
+    frame=`<path d="M24 3 42 9v13c0 11-7.5 19-18 23C13.5 41 6 33 6 22V9z" fill="url(#${id})" stroke="#1b130b" stroke-width="1.2"/>`;
+    field=`<path d="M24 7.5 38 12v10c0 8.6-5.6 15-14 18.4C15.6 37 10 30.6 10 22V12z" fill="url(#${id}i)"/>`;
+    let pips='';for(let i=0;i<info.stage;i++)pips+=`<circle cx="${(24+(i-(info.stage-1)/2)*4.4).toFixed(1)}" cy="11.6" r="1.35" fill="${c1}"/>`;
+    glyph=`<g transform="translate(24 22) scale(.5) translate(-24 -24)">${GLYPH.swords}</g>${pips}`;
+    num=`<text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="11" fill="#fff8e6" stroke="#140e08" stroke-width="2.6" paint-order="stroke">${info.r}</text>`}
+  const ring=st==='now'?`<circle cx="24" cy="24" r="23.2" fill="none" stroke="#ffe7ad" stroke-width="1.6" stroke-dasharray="3 2.2"/>`:'';
+  const mark=st==='done'&&res?`<g transform="translate(37 10)"><circle r="6.4" fill="${res==='win'?'#2f8f45':res==='loss'?'#b32a35':'#5a5550'}" stroke="#0d0a08" stroke-width="1.2"/>`+
+    (res==='win'?'<path d="M-3 0l2 2.4 4-4.6" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>':res==='loss'?'<path d="M-2.6-2.6l5.2 5.2M2.6-2.6l-5.2 5.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>':'<path d="M-3-1.3h6M-3 1.6h6" stroke="#fff" stroke-width="1.6"/>')+'</g>':'';
+  const up=info.stageUp&&st!=='done'?`<path d="M6 41l3.5-5 3.5 5z" fill="#ff8a5a" stroke="#2a0d05" stroke-width=".8"/>`:'';
+  return`<svg class="wtbadge" data-kind="${k}" data-state="${st}" viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">${grad}${frame}${field}${glyph}${num}${ring}${up}${mark}</svg>`}
+
+// ---------- layout (no DOM: the tests call it for any window size) ----------
+// Returns a box for every panel and the table's place on screen. o: {fight, safe:{t,r,b,l}}.
+// The table is 7 squares wide and 8 tall plus the bench; squares may be a little wider than tall on a wide
+// screen (and a little taller than wide on a phone) so the table fills its space instead of leaving bars.
+const BENCH_GAP=.3,BENCH_H=1.1;
+function layoutFor(W,H,o){o=o||{};const sf=Object.assign({t:0,r:0,b:0,l:0},o.safe||{}),land=W/H>1.15,fight=!!o.fight;
+  const R=(x,y,w,h)=>({x:Math.round(x),y:Math.round(y),w:Math.max(0,Math.round(w)),h:Math.max(0,Math.round(h))});
+  const L={W,H,land,fight,safe:sf};
+  if(land){const pad=10,l=sf.l+pad,r=W-sf.r-pad,t=sf.t+8,b=H-sf.b-pad,topH=52,y1=t+topH+8;
+    const sw=clamp(W*.19,200,290),dw=clamp(W*.235,250,340);
+    L.top=R(l,t,r-l-dw-10,topH);L.next=R(r-dw,t,dw,topH);
+    L.side=R(l,y1,sw,b-y1);L.dock=R(r-dw,y1,dw,b-y1);
+    const cx0=l+sw+12,cx1=r-dw-12;
+    L.track=R(cx0,y1,cx1-cx0,46);L.area=R(cx0,y1+54,cx1-cx0,b-(y1+54));
+    const ih=Math.min(250,L.side.h*.55);L.info=R(L.side.x,L.side.y+L.side.h-ih,L.side.w,ih);
+    L.drawer=false}
+  else{const pad=6,l=sf.l+pad,r=W-sf.r-pad,t=sf.t+6,topH=46,ty=t+topH+4,trH=40,nw=Math.min(158,(r-l)*.4);
+    L.top=R(l,t,r-l,topH);L.track=R(l,ty,r-l-nw-6,trH);L.next=R(r-nw,ty,nw,trH);
+    const cw=((r-l)-4*6)/5,cardH=cw+(cw<64?24:30);L.cardH=Math.round(cardH);
+    const dockH=fight?6+44+8+sf.b:6+44+6+cardH+8+sf.b;L.dock=R(0,H-dockH,W,dockH);
+    const ay=ty+trH+6;L.area=R(l,ay,r-l,L.dock.y-6-ay);
+    L.side=R(l,ay,Math.min(300,(r-l)*.84),L.area.h);L.drawer=true;
+    const ih=fight?150:Math.max(150,Math.min(210,dockH-sf.b-6));L.info=R(l,H-sf.b-6-ih,r-l,ih)}
+  const bench=land||!fight,rows=WT.ROWS*2+(bench?BENCH_GAP+BENCH_H:0),a=L.area,m=land?14:7;
+  const sx0=(a.w-m*2)/WT.COLS,sy0=(a.h-m*2)/rows;let sx=Math.min(sx0,sy0*1.45);const sy=Math.max(8,Math.min(sy0,sx*(land?1.05:1.3)));sx=Math.max(8,sx);
+  const w=sx*WT.COLS,h=sy*rows;
+  L.board={sx,sy,s:Math.min(sx,sy),ox:a.x+(a.w-w)/2,oy:a.y+(a.h-h)/2,w,h,rows,bench,m};
+  L.nudge=R(a.x,a.y+4,a.w,0);
+  return L}
+// where the rival's half sits on screen (the tests check no panel covers it)
+const rivalRect=Lo=>({x:Lo.board.ox,y:Lo.board.oy,w:Lo.board.w,h:Lo.board.sy*WT.ROWS});
+const overlaps=(A,B)=>!!(A&&B&&A.x<B.x+B.w&&B.x<A.x+A.w&&A.y<B.y+B.h&&B.y<A.y+A.h);
 
 // ---------- setup screen ----------
 let size=store.get('wtn',4),level=store.get('wtlv','normal');
@@ -31,20 +118,22 @@ function wireSetup(){
   $('wtOpen').onclick=openSetup}
 
 // ---------- a game ----------
-// G is the game; me is your commander; sel is the hero you tapped; B is the fight on screen
-let dockSz='',G=null,me=null,sel=null,drag=null,raf=0,last=0,view=null,pops=[],banner=null,fightWait=0,speed=1,shopSig='',infoSig='';
+// G is the game; me is your commander; sel is the hero you tapped; view is where the table is drawn (it glides to L.board)
+let G=null,me=null,sel=null,drag=null,raf=0,last=0,view=null,L=null,laySig='',pops=[],banner=null,fightWait=0,speed=1,shopSig='',infoSig='',
+  intro=null,peek=false,nudgeSeen='',nudgeT=0,trackSig='',nextSig='',clockSig='';
 const cv=$('wtc'),g=cv?cv.getContext('2d'):null,dpr=Math.min(2,window.devicePixelRatio||1);
 function start(n,lv,seed){try{if(typeof Snd!=='undefined')Snd.init()}catch(e){}
   G=WT.newGame({n:n||size,level:lv||level,human:true,seed:seed||((Date.now()%1e9)||7)});me=G.players.find(p=>p.human);
-  sel=null;drag=null;pops=[];banner=null;speed=1;shopSig='';infoSig='';
-  showScreen('wtplay');$('wtOver').hidden=true;showPick();layout();cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
+  sel=null;drag=null;pops=[];banner=null;speed=1;shopSig='';infoSig='';intro=null;peek=false;nudgeSeen='';nudgeT=0;trackSig=nextSig=clockSig='';laySig='';view=null;
+  showScreen('wtplay');$('wtOver').hidden=true;$('wtVs').hidden=true;$('wtNudge').hidden=true;$('wtplay').classList.remove('showside');
+  showPick();layout(true);cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
 function stop(){cancelAnimationFrame(raf);raf=0;G=null}
 function quit(){stop();showScreen('mini');if(typeof window.renderMini==='function')window.renderMini()}
 // the opening pick: two of five 1-cost heroes
 let picks=[];
-function showPick(){const box=$('wtPick');if(!me||!me.offer){box.hidden=true;return}picks=[];box.hidden=false;renderPick()}
-function renderPick(){const box=$('wtPick');
-  box.innerHTML=`<div class="wtmodal"><h2>Choose two heroes to start</h2><p class="cbmeta">They stand on your table for the first round. More come from the shop.</p>
+function showPick(){const bx=$('wtPick');if(!me||!me.offer){bx.hidden=true;return}picks=[];bx.hidden=false;renderPick()}
+function renderPick(){const bx=$('wtPick');
+  bx.innerHTML=`<div class="wtmodal wtglass"><h2>Choose two heroes to start</h2><p class="cbmeta">They stand on your table for the first round. More come from the shop.</p>
   <div class="wtoffer">${me.offer.map((k,i)=>card(k,`data-o="${i}" aria-pressed="${picks.includes(i)}"`)).join('')}</div>
   <button class="cta" type="button" id="wtPickGo" ${picks.length===2?'':'disabled'}>Start</button></div>`}
 function pickStarters(keys){if(!G||!me.offer)return;WT.startGame(G,keys);$('wtPick').hidden=true;banner={t:'Round 1 · Jungle camp',s:'Buy heroes, place them, then press Fight',T:2.6};hud()}
@@ -56,60 +145,85 @@ function card(k,attr){const d=WT.def(k);if(!d)return`<span class="wtcard empty">
 function loop(ts){if(!G||$('wtplay').hidden){raf=0;return}const dt=Math.min(.05,(ts-last)/1000||0);last=ts;frame(dt);raf=requestAnimationFrame(loop)}
 function frame(dt){if(!G)return;
   if(G.phase==='fight'&&G.mine){const B=G.mine.B;
-    if(!B.over){const n=Math.max(1,Math.round(dt*speed/WT.DT));for(let i=0;i<n&&!B.over;i++)WT.step(B,WT.DT)}
+    if(intro){intro.T-=dt;if(intro.T<=0)endIntro()}
+    else if(!B.over){const n=Math.max(1,Math.round(dt*speed/WT.DT));for(let i=0;i<n&&!B.over;i++)WT.step(B,WT.DT)}
     else{fightWait-=dt;if(fightWait<=0)finishRound()}
-    events(B)}
+    if(G&&G.mine)events(G.mine.B)}
   else if(G.phase==='fight')finishRound();
-  hud();const dk=$('wtDock'),sz=dk?dk.offsetWidth+'x'+dk.offsetHeight:'';if(sz!==dockSz){dockSz=sz;layout()}draw(dt)}
-function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=null;
+  if(!G)return;
+  hud(dt);layout();glide(dt);draw(dt)}
+function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=null;peek=false;
   const f=WT.beginFight(G);fightWait=1.1;speed=1;
-  if(f){const B=f.B,opp=f.camp?null:G.players[mineSide()===0?f.b:f.a];banner={t:f.camp?'Jungle camp':'Against '+(opp?opp.name:'a rival'),s:f.ghost&&mineSide()===1?'They fight a copy of your table':'',T:1.6};snd('cast',.1);void B}
-  hud();return true}
+  if(f){const pre=WT.nextOpponent(G,me);intro={T:1.9,pre};showVs(pre,'intro');snd('cast',.1)}
+  layout();hud(0);return true}
+function endIntro(){intro=null;$('wtVs').hidden=true;const f=G&&G.mine;if(!f)return;
+  const opp=f.camp?null:G.players[mineSide()===0?f.b:f.a];
+  banner={t:f.camp?WT.roundInfo(G.round).name:'Against '+(opp?opp.name:'a rival'),s:f.ghost&&mineSide()===1?'They fight a copy of your table':'',T:1.2}}
 function finishRound(){const r=G.round,res=WT.endRound(G);if(!res)return;
-  const lr=me.lastResult;sel=null;
-  if(G.over){over();return}
-  if(lr)banner={t:lr.won?(lr.camp?'Camp cleared':'Victory'):(lr.camp?'The camp held':'Defeat'),s:lr.won?(lr.camp?'+2 gold'+(r>=9?' and a hero':''):'+1 gold · streak '+Math.max(0,me.streak)):`-${lr.dmg} health`,T:2.2};
+  const lr=me.lastResult;sel=null;pops=[];
+  if(G.over){layout();over();return}
+  if(lr)banner={t:lr.won?(lr.camp?'Camp cleared':'Victory'):lr.draw?'A draw':(lr.camp?'The camp held':'Defeat'),s:lr.won?(lr.camp?'+2 gold'+(r>=9?' and a hero':''):'+1 gold · streak '+Math.max(0,me.streak)):`-${lr.dmg} health`,T:2.2};
   snd(lr&&lr.won?'gold':'death',.1);
-  if(WT.isCampRound(G.round))banner.s+=` · Round ${G.round} is a jungle camp`}
+  const nx=WT.roundInfo(G.round);if(nx.camp&&banner)banner.s+=` · Round ${G.round}: ${nx.boss?'boss':'jungle camp'}`;
+  layout()}
 // which side of the fight on screen is yours (you are drawn at the bottom either way)
 function mineSide(){const f=G&&G.mine;return f&&!f.camp&&G.players[f.b]&&G.players[f.b].human&&!G.players[f.a].human?1:0}
+// the end screen's line: the rounds you lasted come from the round you went out in, not from the rounds the
+// rivals played on afterwards
+function overSummary(Gm,p){Gm=Gm||G;p=p||me;const win=Gm.players.find(q=>q.place===1),n=WT.roundsSurvived(Gm,p);
+  return`${p.place===1?'Every rival is out.':`${win?win.name:'A rival'} won the table.`} You lasted ${n} ${n===1?'round':'rounds'} and reached level ${p.lvl}.`}
 function over(){const p=me,rec=store.get('wtrec',{games:0,wins:0,top:0,best:0});rec.games++;if(p.place===1)rec.wins++;if(p.place<=G.n/2)rec.top++;rec.best=rec.best?Math.min(rec.best,p.place):p.place;store.set('wtrec',rec);
-  snd(p.place===1?'kill':'death');const ord=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
-  $('wtOT').textContent=p.place===1?'You win the table':`${ord(p.place)} place`;
-  const win=G.players.find(q=>q.place===1);
-  $('wtOP').textContent=`${p.place===1?'Every rival is out.':`${win?win.name:'A rival'} won the table.`} You lasted ${G.log.filter(l=>l.k==='round').length} rounds and reached level ${p.lvl}.`;
-  $('wtOver').hidden=false}
+  snd(p.place===1?'kill':'death');
+  $('wtOT').textContent=p.place===1?'You win the table':`${ordinal(p.place)} place`;
+  $('wtOP').textContent=overSummary(G,p);
+  $('wtOver').hidden=false;$('wtVs').hidden=true;$('wtNudge').hidden=true}
 
 // ---------- events from the fight on screen ----------
+// damage numbers start over the hero that was hit, in table squares as you see them (the fight is turned round
+// when you are side 1), rise a little, and stay inside the table; hits on one hero close together add up
+const POP_T=.8;
+function popPos(x,y){return[clamp(x,.35,WT.COLS-.35),clamp(y,.55,WT.ROWS*2-.05)]}
+function addPop(id,x,y,amt,kind){const[fx,fy]=fpos({x,y});
+  const prev=pops.find(q=>q.id===id&&q.kind===kind&&q.t>POP_T-.15);if(prev){prev.a+=amt;prev.txt=(kind==='heal'?'+':'')+prev.a;return prev}
+  const col={foe:'#fff3d6',mine:'#ff6a76',crit:'#ffd24a',skill:'#e3c8ff',heal:'#7dffa0'}[kind];
+  const q={id,kind,a:amt,x:fx+((id*37)%7-3)*.05,y:fy,t:POP_T,txt:(kind==='heal'?'+':'')+amt,col,big:kind==='crit'||kind==='skill'};pops.push(q);return q}
 function events(B){const mine=mineSide();for(const e of WT.drain(B)){
-  if(e.k==='hit'&&e.a>0){const u=B.units.find(q=>q.id===e.id);if(u)pops.push({x:e.x,y:e.y,t:.7,txt:e.a,col:e.crit?'#ffcf5a':e.sk?'#c9a6ff':u.side===mine?'#ffb0b8':'#fff'})}
-  else if(e.k==='heal')pops.push({x:e.x,y:e.y,t:.7,txt:'+'+e.a,col:'#7dffa0'});
+  if(e.k==='hit'&&e.a>0){const u=B.units.find(q=>q.id===e.id);if(u)addPop(e.id,e.x,e.y,e.a,e.crit?'crit':e.sk?'skill':u.side===mine?'mine':'foe')}
+  else if(e.k==='heal'&&e.a>0)addPop(e.id,e.x,e.y,e.a,'heal');
   else if(e.k==='cast')snd('cast',.05);
   else if(e.k==='die')snd('death',.06)}
-  if(pops.length>60)pops.splice(0,pops.length-60)}
+  if(pops.length>48)pops.splice(0,pops.length-48)}
 
-// ---------- layout: the table is 7 x 8 squares plus a bench row ----------
-const BENCH_Y=WT.ROWS*2+.25,BENCH_H=1.1,BW=WT.COLS/WT.BENCH;
-function layout(){if(!cv)return;const W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
-  const land=W/H>1.15;$('wtplay').classList.toggle('land',land);
-  const n=v=>typeof v==='number'&&isFinite(v)?v:0,top=$('wtTop').getBoundingClientRect(),dock=$('wtDock').getBoundingClientRect(),side=$('wtSide').getBoundingClientRect();
-  let ax=8,ay=n(top.bottom)+4,aw=W-16,ah=H-ay-6;
-  if(land){aw=(n(dock.left)||W*.66)-12-ax;if(n(side.right)>0){ax=n(side.right)+6;aw=(n(dock.left)||W*.66)-6-ax}}else ah=(n(dock.top)||H*.7)-6-ay;
-  const tw=WT.COLS,th=BENCH_Y+BENCH_H+.1,s=Math.max(8,Math.min(aw/tw,ah/th));
-  view={land,s,ox:ax+(aw-tw*s)/2,oy:ay+(ah-th*s)/2,w:tw*s,h:th*s}}
+// ---------- layout ----------
+function safeArea(){const el=$('wtSafe');let cs=null;try{cs=el&&getComputedStyle(el)}catch(e){}const n=k=>{const v=cs?parseFloat(cs[k]):0;return isFinite(v)?v:0};
+  return{t:n('paddingTop'),r:n('paddingRight'),b:n('paddingBottom'),l:n('paddingLeft')}}
+const place=(el,b)=>{if(!el||!el.style)return;if(!b){el.style.display='none';return}el.style.display='';el.style.left=b.x+'px';el.style.top=b.y+'px';el.style.width=b.w+'px';if(b.h)el.style.height=b.h+'px'};
+function layout(snap){if(!cv)return;const W=innerWidth,H=innerHeight,fightNow=!!(G&&G.phase==='fight'),side=$('wtplay').classList.contains('showside');
+  const sig=[W,H,fightNow,side].join();if(sig===laySig&&!snap)return;laySig=sig;
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
+  L=layoutFor(W,H,{fight:fightNow,safe:safeArea()});const wp=$('wtplay');wp.classList.toggle('land',L.land);wp.classList.toggle('fight',fightNow);
+  place($('wtTop'),L.top);place($('wtTrack'),L.track);place($('wtNext'),L.next);place($('wtDock'),L.dock);place($('wtInfo'),L.info);
+  const sd=$('wtSide');place(sd,L.side);if(L.drawer&&!side&&sd&&sd.style)sd.style.display='none';
+  const nd=$('wtNudge');if(nd&&nd.style){nd.style.left=L.nudge.x+'px';nd.style.top=L.nudge.y+'px';nd.style.width=L.nudge.w+'px'}
+  if(L.cardH&&wp.style&&wp.style.setProperty)wp.style.setProperty('--wtcardh',L.cardH+'px');
+  if(!view||snap)view=Object.assign({},L.board);trackSig=nextSig='';tableKey='';infoSig=''}
 addEventListener('resize',()=>{if(G)layout()});
+// the table glides to its new place when the shop folds away for a fight and comes back after it
+function glide(dt){if(!L)return;const Tb=L.board;if(!view){view=Object.assign({},Tb);return}const k=Math.min(1,dt*9);let moved=false;
+  for(const f of['ox','oy','sx','sy','w','h']){const d=Tb[f]-view[f];if(Math.abs(d)>.25){view[f]+=d*k;moved=true}else view[f]=Tb[f]}
+  view.s=Math.min(view.sx,view.sy);view.rows=Tb.rows;view.bench=Tb.bench;view.m=Tb.m;if(moved)tableKey=''}
 // table point (in squares) -> screen point. You always stand at the bottom.
-const P=(x,y)=>[view.ox+x*view.s,view.oy+y*view.s];
-const T=(sx,sy)=>[(sx-view.ox)/view.s,(sy-view.oy)/view.s];
+const P=(x,y)=>[view.ox+x*view.sx,view.oy+y*view.sy];
+const T=(sx,sy)=>[(sx-view.ox)/view.sx,(sy-view.oy)/view.sy];
 // where a fight's unit is drawn: when you are side 1 the fight is turned round
 function fpos(u){return mineSide()===1?[WT.COLS-u.x,WT.ROWS*2-u.y]:[u.x,u.y]}
+const BENCH_Y=WT.ROWS*2+BENCH_GAP,BW=WT.COLS/WT.BENCH;
 // what sits under a screen point: one of your squares, a bench slot, or nothing
 function spotAt(sx,sy){if(!view)return null;const[x,y]=T(sx,sy);
   if(x>=0&&x<WT.COLS&&y>=WT.ROWS&&y<WT.ROWS*2)return{c:x|0,r:(y-WT.ROWS)|0};
-  if(y>=BENCH_Y&&y<BENCH_Y+BENCH_H&&x>=0&&x<WT.COLS)return{bench:Math.min(WT.BENCH-1,x/BW|0)};
+  if(view.bench&&y>=BENCH_Y&&y<BENCH_Y+BENCH_H&&x>=0&&x<WT.COLS)return{bench:Math.min(WT.BENCH-1,x/BW|0)};
   return null}
 function unitAt(spot){if(!spot||!me)return null;if(spot.bench!=null)return me.bench[spot.bench]||null;return me.board.find(u=>u.c===spot.c&&u.r===spot.r)||null}
-const unitXY=u=>{const bi=me.bench.indexOf(u);return bi>=0?[(bi+.5)*BW,BENCH_Y+BENCH_H*.72]:[u.c+.5,WT.ROWS+u.r+.78]};
 
 // ---------- input ----------
 function planning(){return G&&G.phase==='plan'&&!me.offer&&me.alive}
@@ -123,10 +237,10 @@ function tapSpot(spot){if(!G||!spot)return false;const u=unitAt(spot);
 function sellSel(){if(!planning()||!sel)return 0;const u=WT.findUnit(me,sel);if(!u)return 0;const v=WT.sell(G,me,sel);if(v){snd('gold',.08);say(`Sold ${WT.def(u.key).name}`,`+${v} gold`)}sel=null;return v}
 function buyAt(i){if(!planning())return null;const k=me.shop[i];if(!k)return null;const d=WT.def(k);
   if(me.gold<d.cost){say('Not enough gold',`${d.name} costs ${d.cost}`);return null}
-  const before=WT.allUnits(me).filter(u=>u.key===k).length,u=WT.buy(G,me,i);
+  const u=WT.buy(G,me,i);
   if(!u){say('Your bench is full','Sell a hero or move one onto the table');return null}
   const st=WT.findUnit(me,u.id)||WT.allUnits(me).find(q=>q.key===k&&q.fresh);
-  if(st&&st.star>1){st.fresh=0;say(`${d.name} is now ${'★'.repeat(st.star)}`,'Three copies joined into one stronger hero');snd('kill',.1)}else snd('gold',.05);void before;
+  if(st&&st.star>1){st.fresh=0;say(`${d.name} is now ${'★'.repeat(st.star)}`,'Three copies joined into one stronger hero');snd('kill',.1)}else snd('gold',.05);
   return u}
 if(cv){
   cv.addEventListener('pointerdown',e=>{if(!G)return;const spot=spotAt(e.clientX,e.clientY),u=unitAt(spot);
@@ -142,30 +256,65 @@ addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pid)return;const d
 addEventListener('pointercancel',()=>{drag=null});
 addEventListener('keydown',e=>{if(!G||$('wtplay').hidden)return;const k=e.key.toLowerCase();
   if(k==='d'&&planning())WT.reroll(G,me);else if(k==='f'&&planning())WT.buyXp(G,me);else if(k==='e')sellSel();
-  else if(k===' '){e.preventDefault();if(planning())fight();else if(G.phase==='fight')speed=speed>1?1:6}
-  else if(k>='1'&&k<='5')buyAt(+k-1);else if(k==='escape')sel=null});
+  else if(k===' '){e.preventDefault();if(intro)endIntro();else if(planning())fight();else if(G.phase==='fight')speed=speed>1?1:6}
+  else if(k>='1'&&k<='5')buyAt(+k-1);else if(k==='escape'){sel=null;if(peek)closePeek()}});
+function closePeek(){peek=false;$('wtVs').hidden=true}
 function wirePlay(){
   $('wtShop').onclick=e=>{const b=e.target.closest('[data-s]');if(b)buyAt(+b.dataset.s)};
   $('wtReroll').onclick=()=>{if(planning()&&!WT.reroll(G,me))say('Not enough gold','A new shop costs 2')};
   $('wtXp').onclick=()=>{if(planning()&&!WT.buyXp(G,me))say(me.lvl>=WT.MAXLV?'Top level':'Not enough gold',me.lvl>=WT.MAXLV?'':'4 XP costs 4 gold')};
   $('wtLock').onclick=()=>{if(planning())WT.lock(G,me)};
-  $('wtFight').onclick=()=>{if(planning())fight();else if(G&&G.phase==='fight')speed=speed>1?1:6};
+  $('wtFight').onclick=()=>{if(intro)endIntro();else if(planning())fight();else if(G&&G.phase==='fight')speed=speed>1?1:6};
   $('wtExit').onclick=()=>quit();$('wtAgain').onclick=()=>start();$('wtBack').onclick=()=>{stop();openSetup()};
   $('wtInfo').onclick=e=>{if(e.target.closest('#wtSell'))sellSel();else if(e.target.closest('#wtClose'))sel=null};
   $('wtPick').onclick=e=>{const b=e.target.closest('[data-o]');if(b){const i=+b.dataset.o;picks=picks.includes(i)?picks.filter(x=>x!==i):picks.concat(i).slice(-2);renderPick();return}
     if(e.target.closest('#wtPickGo')&&picks.length===2)pickStarters(picks.map(i=>me.offer[i]))};
-  $('wtTraitsB').onclick=()=>$('wtplay').classList.toggle('showside')}
+  $('wtTraitsB').onclick=()=>{$('wtplay').classList.toggle('showside');layout()};
+  $('wtNext').onclick=()=>{if(!G||intro)return;if(peek){closePeek();return}const pre=WT.nextOpponent(G,me);if(pre){peek=true;showVs(pre,'peek')}};
+  $('wtVs').onclick=()=>{if(intro)endIntro();else closePeek()};
+  $('wtNudge').onclick=()=>{$('wtNudge').hidden=true;nudgeT=0}}
 
 // ---------- the panels around the table ----------
-function hud(){if(!G||!me)return;const plan=planning();
-  $('wtRound').textContent=`Round ${G.round}${WT.isCampRound(G.round)?' · Camp':''}`;
+// a small portrait of a hero (or a camp's monster), framed in its role's colour
+const mini=(k,star)=>{const d=WT.def(k);if(!d)return'';return`<span class="wtmini" style="--rc:${d.creep?'#d0a060':RC(d.role)}" title="${esc(d.name)}">${portraitImg(k)}${star>1?`<i>${'★'.repeat(star)}</i>`:''}</span>`};
+function lineupHtml(list,max){const l2=list.slice(0,max||9);return l2.map(u=>mini(u.key,u.star)).join('')+(list.length>l2.length?`<span class="wtmini more">+${list.length-l2.length}</span>`:'')}
+const traitChips=tr=>tr&&tr.length?`<span class="wtvs-tr">${tr.map(t=>`<b style="--tc:${WT.EL_COL[t.t]||RC(t.t)}">${esc(t.t)} ${t.n}</b>`).join('')}</span>`:'';
+// the versus card: before every fight (intro), and when you tap the next-opponent chip while planning (peek)
+function showVs(pre,mode){const el=$('wtVs');if(!el)return;if(!pre){el.hidden=true;return}const info=pre.info,myTeam=me.board.map(u=>({key:u.key,star:u.star})).sort((a,b)=>WT.power(b)-WT.power(a));
+  const myCarry=myTeam[0]&&myTeam[0].key;
+  const foeStats=pre.camp?`<span class="wtvs-hp">${pre.lineup.length} monsters</span><small>${pre.kind==='boss'?'A boss camp hits hard. Bring your strongest table.':'Clear it for 2 gold'+(G.round>=9?' and a hero':'')}</small>`:
+    `<span class="wtvs-hp"><i class="hp">♥</i> ${pre.hp} · Level ${pre.lvl}</span><small>${pre.ghost?'A copy of their table':pre.streak>=2?`On a ${pre.streak} win streak`:pre.streak<=-2?`Lost ${-pre.streak} in a row`:'&nbsp;'}</small>`+traitChips(pre.traits);
+  el.innerHTML=`<div class="wtvsc wtglass k-${pre.kind}" role="dialog" aria-label="${esc(info.label)}">
+  <div class="wtvs-head">${badge(Object.assign({},info,{state:'now'}),{size:58})}<p><small>${mode==='peek'?'Next fight · round '+info.r:'Round '+info.r}</small><b>${pre.kind==='boss'?'Boss round':pre.camp?'Jungle camp':'Rival fight'}</b></p></div>
+  <div class="wtvs-row">
+    <div class="wtvs-side me"><span class="wtvs-p" style="--rc:${TEAM[0]}">${myCarry?portraitImg(myCarry):''}</span><b>You</b><span class="wtvs-hp"><i class="hp">♥</i> ${Math.max(0,me.hp)} · Level ${me.lvl}</span><div class="wtvs-team">${lineupHtml(myTeam,9)}</div></div>
+    <i class="wtvs-x">VS</i>
+    <div class="wtvs-side foe"><span class="wtvs-p" style="--rc:${pre.kind==='boss'?'#ff5a3a':TEAM[1]}">${pre.carry?portraitImg(pre.carry):''}</span><b>${esc(pre.name)}</b>${foeStats}<div class="wtvs-team">${lineupHtml(pre.lineup,9)}</div></div>
+  </div>
+  <p class="wtvs-tip">${mode==='peek'?'Their table as it stands now. Tap to close.':'Tap to start the fight'}</p></div>`;
+  el.hidden=false}
+function nextChip(pre){if(!pre)return'';const k=pre.kind;
+  return`<span class="wtn-p k-${k}">${pre.carry?portraitImg(pre.carry):''}</span><span class="wtn-t"><small>${G.phase==='fight'?'Fighting':'Next'}${k==='boss'?' · Boss':''}</small><b>${esc(pre.name)}</b></span>${pre.camp?'':`<i class="wtn-hp">♥${pre.hp}</i>`}`}
+function oppCard(pre){if(!pre)return'';const info=pre.info;
+  return`<h3>${G.phase==='fight'?'Fighting now':'Next opponent'}</h3><div class="wtopp-h k-${pre.kind}">${badge(Object.assign({},info,{state:'now'}),{size:40})}<div><b>${esc(pre.name)}</b><small>${pre.camp?(pre.kind==='boss'?'Boss camp':'Jungle camp')+` · ${pre.lineup.length} monsters`:`♥ ${pre.hp} · Level ${pre.lvl}${pre.ghost?' · copy of their table':''}`}</small></div></div>
+  <div class="wtvs-team">${lineupHtml(pre.lineup,9)}</div>${traitChips(pre.traits)}`}
+function renderTrack(){const el=$('wtTrack');if(!el||!L)return;const n=Math.max(4,Math.floor((L.track.w-(L.land?150:8))/(L.land?46:39)));
+  const before=Math.min(3,Math.floor((n-1)/3)),tk=WT.roundTrack(G,me,before,n-1-before),sig=JSON.stringify([tk.current,n,me.history.length,G.over,G.phase==='fight']);
+  if(sig===trackSig)return;trackSig=sig;const sz=L.land?40:34,boss=tk.nextBoss;
+  el.innerHTML=`<ol>${tk.rounds.map(x=>`<li class="wtr s-${x.state} k-${x.kind}" title="${esc(x.label)}${x.result?' · '+(x.result==='win'?'won':x.result==='loss'?'lost':'draw'):''}">${badge(x,{size:sz})}</li>`).join('')}</ol>`+
+    (boss&&L.land?`<span class="wtr-more">Next boss: round ${boss}</span>`:'')}
+function hud(dt){if(!G||!me)return;const plan=planning();
+  $('wtRound').textContent=`Round ${G.round}`;
   $('wtHp').textContent=Math.max(0,me.hp);$('wtGold').textContent=me.gold;
   const need=WT.XPN[me.lvl];$('wtLvl').textContent=`Level ${me.lvl}`;$('wtXpF').style.width=(need?me.xp/need*100:100)+'%';
   $('wtCount').textContent=`${me.board.length}/${me.lvl} on the table`;
   $('wtIncome').textContent=plan?`Next round +${WT.BASE(G.round+1)+WT.interest(me.gold)+WT.streakGold(me.streak)} gold`:'';
   $('wtReroll').disabled=!plan||me.gold<WT.REROLL;$('wtXp').disabled=!plan||me.gold<WT.XP_COST||me.lvl>=WT.MAXLV;
   $('wtLock').setAttribute('aria-pressed',!!me.locked);$('wtLock').disabled=!plan;
-  $('wtFight').textContent=plan?'Fight':G.phase==='fight'?(speed>1?'Normal speed':'Skip ahead'):'Fight';$('wtFight').disabled=!(plan||G.phase==='fight');
+  $('wtFight').textContent=plan?'Fight':G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';$('wtFight').disabled=!(plan||G.phase==='fight');
+  // the fight clock
+  const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,csig=B?(ot?'o':'')+left:'';
+  if(csig!==clockSig){clockSig=csig;$('wtClock').textContent=B?(ot?`Overtime ${left}s`:`${left}s`):''}
   const sig=me.shop.join()+'|'+me.gold+'|'+plan+'|'+(drag&&drag.moved?1:0);
   if(sig!==shopSig){shopSig=sig;
     $('wtShop').innerHTML=me.shop.map((k,i)=>k?card(k,`data-s="${i}" ${me.gold<WT.def(k).cost||!plan?'aria-disabled="true"':''}`):'<span class="wtcard empty"></span>').join('');
@@ -176,15 +325,24 @@ function hud(){if(!G||!me)return;const plan=planning();
   const tsig=JSON.stringify(rows.map(([t,v])=>[t,v.n]));
   if($('wtTraits').dataset.sig!==tsig){$('wtTraits').dataset.sig=tsig;
     $('wtTraits').innerHTML=rows.length?rows.map(([t,v])=>`<li class="${v.tier?'on':''}" style="--tc:${WT.EL_COL[t]||RC(t)}"><b>${t}</b><span>${v.n}/${v.next||WT.TIERS[v.tier-1]}</span><small>${esc(v.tier?WT.traitText(t,v.tier):'At 2: '+WT.traitText(t,1))}</small></li>`).join(''):'<li><small>Two different heroes that share a role or an element switch on a bonus.</small></li>'}
-  // commanders' health
-  const psig=G.players.map(p=>p.hp+'/'+p.alive).join();
+  // commanders' health, with your next opponent marked
+  const pre=me.alive&&!G.over?WT.nextOpponent(G,me):null;
+  const psig=G.players.map(p=>p.hp+'/'+p.alive).join()+'|'+(pre&&pre.id);
   if($('wtPlayers').dataset.sig!==psig){$('wtPlayers').dataset.sig=psig;
-    $('wtPlayers').innerHTML=G.players.slice().sort((a,b)=>(b.alive-a.alive)||b.hp-a.hp).map(p=>`<li class="${p.human?'me':''} ${p.alive?'':'out'}"><b>${esc(p.name)}</b><span><i style="width:${Math.max(0,p.hp)}%"></i></span><small>${p.alive?Math.max(0,p.hp):ordinal(p.place)}</small></li>`).join('')}
+    $('wtPlayers').innerHTML=G.players.slice().sort((a,b)=>(b.alive-a.alive)||b.hp-a.hp).map(p=>`<li class="${p.human?'me':''} ${p.alive?'':'out'} ${pre&&!pre.camp&&pre.id===p.id?'next':''}"><b>${esc(p.name)}</b><span><i style="width:${Math.max(0,p.hp)}%"></i></span><small>${p.alive?Math.max(0,p.hp):ordinal(p.place)}</small></li>`).join('')}
+  // your next opponent: a chip on top, and a card at the top of the side panel
+  const nsig=pre?[pre.kind,pre.name,pre.hp,pre.lvl,pre.lineup.map(u=>u.key+u.star).join(),G.phase].join('|'):'-';
+  if(nsig!==nextSig){nextSig=nsig;$('wtNext').innerHTML=nextChip(pre);$('wtNext').disabled=!pre;$('wtNext').setAttribute('aria-label',pre?`Next opponent: ${pre.name}. Show their table`:'No opponent');
+    $('wtOpp').innerHTML=oppCard(pre)}
+  renderTrack();
+  // a gentle word when gold piles up, once a round for each reason; it fades after a few seconds or on a tap
+  const nu=WT.goldNudge(G,me),gs=$('wtGoldS');if(gs&&gs.classList)gs.classList.toggle('rich',!!nu);
+  if(nu){const key=G.round+nu.kind;if(key!==nudgeSeen){nudgeSeen=key;nudgeT=7;$('wtNudge').innerHTML=`<span class="wtnudge wtglass"><i class="gd">●</i> ${esc(nu.text)}</span>`;$('wtNudge').hidden=false}}
+  if(nudgeT>0){nudgeT-=dt||0;if(nudgeT<=0||!nu){nudgeT=0;$('wtNudge').hidden=true}}
   info()}
-const ordinal=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
-function info(){const box=$('wtInfo'),u=sel&&me?WT.findUnit(me,sel):null;const sig=u?u.id+'.'+u.star+'.'+planning():'';if(sig===infoSig)return;infoSig=sig;
-  if(!u){box.hidden=true;box.innerHTML='';return}const d=WT.def(u.key),s=WT.stats(u.key,u.star);box.hidden=false;
-  box.innerHTML=`<div class="wti" style="--rc:${RC(d.role)}"><span class="wtc-art">${portraitImg(u.key)}</span><div><b>${esc(d.name)} ${'★'.repeat(u.star)}</b><small>${d.role} · ${d.el} · ${d.cost} gold</small>
+function info(){const bx=$('wtInfo'),u=sel&&me?WT.findUnit(me,sel):null;const sig=u?u.id+'.'+u.star+'.'+planning():'';if(sig===infoSig)return;infoSig=sig;
+  if(!u){bx.hidden=true;bx.innerHTML='';return}const d=WT.def(u.key),s=WT.stats(u.key,u.star);bx.hidden=false;
+  bx.innerHTML=`<div class="wti wtglass" style="--rc:${RC(d.role)}"><span class="wtc-art">${portraitImg(u.key)}</span><div><b>${esc(d.name)} ${'★'.repeat(u.star)}</b><small>${d.role} · ${d.el} · ${d.cost} gold</small>
   <p>Health ${Math.round(s.hp)} · Damage ${Math.round(s.ad)} · ${s.rng>2?'Ranged':'Melee'}</p><p><b>${esc(d.skill.n)}</b>: ${esc(d.skill.d)}</p></div>
   <div class="wtib">${planning()?`<button class="back" type="button" id="wtSell">Sell for ${WT.sellValue(u)}</button>`:''}<button class="back" type="button" id="wtClose">Close</button></div></div>`}
 
@@ -194,74 +352,112 @@ function sprite(key,src){if(!src){const H=typeof heroArtReady==='function'&&hero
   const id=src||('sprite:'+key);let i=IMG[id];
   if(!i&&typeof Image==='function'){i=IMG[id]=new Image();i.decoding='async';i.onerror=()=>{i.bad=1};try{i.src=src||`assets/heroes/sprites/${key}.webp`}catch(e){}}
   return i&&i.complete&&i.naturalWidth>0&&!i.bad?i:null}
-function circ(x,y,r){g.beginPath();g.arc(x,y,r,0,Math.PI*2)}
-function rrect(x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
-function draw(dt){if(!g||!view)return;const W=innerWidth,H=innerHeight,s=view.s;g.setTransform(dpr,0,0,dpr,0,0);
-  g.fillStyle='#0b0a0c';g.fillRect(0,0,W,H);
-  table();
+function circ(c,x,y,r){c.beginPath();c.arc(x,y,r,0,Math.PI*2)}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)}
+// the painted table: a dark wood frame with gold trim, stone squares (crimson for the rival, slate for you),
+// a gilded line between the halves and a leather tray for the bench. Drawn once per size into its own canvas.
+let tableCv=null,tableKey='';
+function paintTable(){const v=view,m=Math.round(Math.max(6,Math.min(v.sx,v.sy)*.24)),key=[v.sx.toFixed(1),v.sy.toFixed(1),v.rows,m].join();
+  if(key===tableKey&&tableCv)return m;tableKey=key;
+  if(!tableCv){try{tableCv=document.createElement('canvas')}catch(e){tableCv=null}if(!tableCv)return m}
+  const W=Math.ceil(v.w+m*2),H=Math.ceil(v.h+m*2);tableCv.width=W*dpr;tableCv.height=H*dpr;const c=tableCv.getContext('2d');if(!c)return m;
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const sx=v.sx,sy=v.sy,top=WT.ROWS*2*sy;
+  // frame
+  let gr=c.createLinearGradient(0,0,0,top+m*2);gr.addColorStop(0,'#4a3320');gr.addColorStop(.5,'#2a1c11');gr.addColorStop(1,'#3d2a19');
+  c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=24;c.shadowOffsetY=8;rrect(c,1,1,W-2,top+m*2-2,m*.9);c.fillStyle=gr;c.fill();c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
+  gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,'#8a6a32');gr.addColorStop(.5,'#ffe2a0');gr.addColorStop(1,'#8a6a32');c.strokeStyle=gr;c.lineWidth=2;rrect(c,1.5,1.5,W-3,top+m*2-3,m*.9);c.stroke();
+  c.strokeStyle='rgba(255,226,160,.25)';c.lineWidth=1;rrect(c,m*.45,m*.45,W-m*.9,top+m*1.1,m*.6);c.stroke();
+  // squares
+  for(let r=0;r<WT.ROWS*2;r++)for(let col=0;col<WT.COLS;col++){const mine=r>=WT.ROWS,x=m+col*sx,y=m+r*sy,alt=(r+col)%2,front=r===WT.ROWS-1||r===WT.ROWS;
+    const base=mine?(alt?'#26364c':'#1f2d41'):(alt?'#4a2a2c':'#3e2326'),hi=mine?(front?'#3a5272':'#30445f'):(front?'#6a3a3a':'#5a3233');
+    const tg=c.createLinearGradient(0,y,0,y+sy);tg.addColorStop(0,hi);tg.addColorStop(1,base);c.fillStyle=tg;rrect(c,x+1.5,y+1.5,sx-3,sy-3,Math.min(sx,sy)*.12);c.fill();
+    c.strokeStyle='rgba(255,236,196,.07)';c.lineWidth=1;c.stroke()}
+  // a soft glow over each half
+  for(const [y0,col] of [[m,'rgba(255,90,80,.10)'],[m+WT.ROWS*sy,'rgba(90,160,255,.10)']]){const rg=c.createRadialGradient(m+v.w/2,y0+WT.ROWS*sy/2,0,m+v.w/2,y0+WT.ROWS*sy/2,v.w*.6);rg.addColorStop(0,col);rg.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=rg;c.fillRect(m,y0,v.w,WT.ROWS*sy)}
+  // the line between the halves, with a diamond at its centre
+  const my=m+WT.ROWS*sy;gr=c.createLinearGradient(m,0,m+v.w,0);gr.addColorStop(0,'rgba(255,207,90,0)');gr.addColorStop(.5,'rgba(255,226,160,.9)');gr.addColorStop(1,'rgba(255,207,90,0)');
+  c.strokeStyle=gr;c.lineWidth=2;c.beginPath();c.moveTo(m,my);c.lineTo(m+v.w,my);c.stroke();
+  const d=Math.max(5,Math.min(sx,sy)*.13);c.fillStyle='#ffe2a0';c.beginPath();c.moveTo(m+v.w/2,my-d);c.lineTo(m+v.w/2+d,my);c.lineTo(m+v.w/2,my+d);c.lineTo(m+v.w/2-d,my);c.closePath();c.fill();
+  c.strokeStyle='#5a3a12';c.lineWidth=1;c.stroke();
+  // the bench tray
+  if(v.bench){const by=m+BENCH_Y*sy,bh=BENCH_H*sy;gr=c.createLinearGradient(0,by,0,by+bh);gr.addColorStop(0,'#3e2d1d');gr.addColorStop(1,'#1f160e');
+    c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=14;c.shadowOffsetY=4;rrect(c,m-m*.5,by-2,v.w+m,bh+4,10);c.fillStyle=gr;c.fill();c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
+    c.strokeStyle='rgba(255,207,90,.45)';c.lineWidth=1.5;c.stroke();
+    for(let i=0;i<WT.BENCH;i++){const x=m+i*BW*sx;c.strokeStyle='rgba(255,226,160,.18)';c.lineWidth=1;rrect(c,x+4,by+4,BW*sx-8,bh-8,6);c.stroke()}}
+  return m}
+function draw(dt){if(!g||!view)return;const W=innerWidth,H=innerHeight;g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);
+  const m=paintTable();if(tableCv&&tableCv.width)g.drawImage(tableCv,view.ox-m,view.oy-m,tableCv.width/dpr,tableCv.height/dpr);
   const B=G.phase==='fight'&&G.mine?G.mine.B:null;
   if(B)fightLayer(B,dt);else planLayer();
-  bench();
-  for(const q of pops){q.t-=dt;q.y-=dt*1.1;const[a,b]=P(q.x,q.y-.9);g.globalAlpha=Math.min(1,q.t*2.2);g.font=`800 ${Math.max(11,s*.34)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.75)';g.strokeText(q.txt,a,b);g.fillStyle=q.col;g.fillText(q.txt,a,b);g.globalAlpha=1}
+  if(view.bench)bench();
+  const us=Math.min(view.sx,view.sy*1.1);
+  for(const q of pops){q.t-=dt;const rise=(POP_T-q.t)*.55,[px,py]=popPos(q.x,q.y-.62-rise),[a,b]=P(px,py),fs=Math.max(13,us*(q.big?.42:.34))|0;
+    g.globalAlpha=Math.min(1,q.t/.22);g.font=`800 ${fs}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.lineJoin='round';g.lineWidth=Math.max(3,fs*.22);g.strokeStyle='rgba(10,6,4,.92)';
+    const txt=q.txt+(q.kind==='crit'?'!':'');g.strokeText(txt,a,b);g.fillStyle=q.col;g.fillText(txt,a,b);g.globalAlpha=1}
   pops=pops.filter(q=>q.t>0);
-  if(drag&&drag.moved){const u=WT.findUnit(me,drag.id);if(u){g.globalAlpha=.85;hero(u.key,u.star,drag.x,drag.y+s*.35,s,0,{ring:TEAM[0]});g.globalAlpha=1}}
-  if(banner){banner.T-=dt;if(banner.T<=0)banner=null;else{const a=Math.min(1,banner.T*2),cx=view.ox+view.w/2,cy=view.oy+view.s*WT.ROWS;g.globalAlpha=a;
-    const bw=Math.min(view.w*.96,440),bh=banner.s?60:42;g.fillStyle='rgba(8,6,10,.8)';rrect(cx-bw/2,cy-bh/2,bw,bh,12);g.fill();
-    g.textAlign='center';g.fillStyle='#ffe7ad';g.font='800 19px Cinzel,serif';g.fillText(banner.t,cx,cy+(banner.s?-4:7));
-    if(banner.s){g.fillStyle='#e2d4b8';g.font='600 14px "Barlow Condensed",sans-serif';g.fillText(banner.s,cx,cy+18)}g.globalAlpha=1}}}
-function table(){const s=view.s;
-  for(let r=0;r<WT.ROWS*2;r++)for(let c=0;c<WT.COLS;c++){const[x,y]=P(c,r),mine=r>=WT.ROWS;
-    g.fillStyle=(r+c)%2?(mine?'#24303e':'#3a2626'):(mine?'#1d2733':'#2f1f20');g.fillRect(x+1,y+1,s-2,s-2)}
-  const[mx,my]=P(0,WT.ROWS);g.strokeStyle='rgba(255,207,90,.35)';g.lineWidth=2;g.beginPath();g.moveTo(mx,my);g.lineTo(mx+view.w,my);g.stroke();
-  g.strokeStyle='rgba(214,176,96,.4)';g.lineWidth=1.5;g.strokeRect(view.ox,view.oy,view.w,WT.ROWS*2*s)}
-function planLayer(){const s=view.s,plan=planning();
+  if(drag&&drag.moved){const u=WT.findUnit(me,drag.id);if(u){g.globalAlpha=.85;hero(u.key,u.star,drag.x,drag.y+us*.35,us,0,{ring:TEAM[0]});g.globalAlpha=1}}
+  if(banner){banner.T-=dt;if(banner.T<=0)banner=null;else{const a=Math.min(1,banner.T*2),cx=view.ox+view.w/2,cy=view.oy+view.sy*WT.ROWS;g.globalAlpha=a;
+    const bw=Math.min(view.w*.96,460),bh=banner.s?62:44,gr=g.createLinearGradient(0,cy-bh/2,0,cy+bh/2);gr.addColorStop(0,'rgba(40,30,20,.94)');gr.addColorStop(1,'rgba(12,9,7,.94)');
+    g.fillStyle=gr;rrect(g,cx-bw/2,cy-bh/2,bw,bh,12);g.fill();g.strokeStyle='rgba(255,207,90,.6)';g.lineWidth=1.5;g.stroke();
+    g.textAlign='center';g.fillStyle='#ffe7ad';g.font='800 20px Cinzel,serif';g.fillText(banner.t,cx,cy+(banner.s?-4:7));
+    if(banner.s){g.fillStyle='#ecdcc0';g.font='600 15px "Barlow Condensed",sans-serif';g.fillText(banner.s,cx,cy+19)}g.globalAlpha=1}}}
+function planLayer(){const plan=planning(),us=Math.min(view.sx,view.sy*1.1);
   // where the selected hero could go
-  if(plan&&sel){const room=me.board.length<me.lvl||me.board.some(u=>u.id===sel);g.fillStyle='rgba(255,207,90,.12)';
-    for(let r=0;r<WT.ROWS;r++)for(let c=0;c<WT.COLS;c++){const taken=me.board.some(u=>u.c===c&&u.r===r);if(!taken&&!room)continue;const[x,y]=P(c,WT.ROWS+r);g.fillRect(x+3,y+3,s-6,s-6)}}
-  const[tx,ty]=P(WT.COLS/2,WT.ROWS/2);g.textAlign='center';g.fillStyle='rgba(255,231,173,.35)';g.font=`700 ${Math.max(12,s*.3)|0}px Cinzel,serif`;
-  g.fillText(WT.isCampRound(G.round)?'A jungle camp waits here':'Your rival sets up here',tx,ty);
+  if(plan&&sel){const room=me.board.length<me.lvl||me.board.some(u=>u.id===sel);g.fillStyle='rgba(255,207,90,.16)';
+    for(let r=0;r<WT.ROWS;r++)for(let c=0;c<WT.COLS;c++){const taken=me.board.some(u=>u.c===c&&u.r===r);if(!taken&&!room)continue;const[x,y]=P(c,WT.ROWS+r);rrect(g,x+4,y+4,view.sx-8,view.sy-8,6);g.fill()}}
+  // scouting: your next opponent's table, faint, where it will stand when the fight starts
+  const pre=G.over||!me.alive?null:WT.nextOpponent(G,me);
+  if(pre&&pre.lineup.length){g.globalAlpha=.42;for(const u of pre.lineup.slice().sort((a,b)=>b.r-a.r)){const[x,y]=P(WT.COLS-u.c-.5,WT.ROWS-u.r-.5+.28);hero(u.key,u.star,x,y,us*.92,-1,{ring:pre.kind==='boss'?'#ff8a3a':TEAM[1],noCost:1})}g.globalAlpha=1;
+    const[tx,ty]=P(WT.COLS/2,.42);g.textAlign='center';g.fillStyle='rgba(255,231,173,.75)';g.font=`700 ${Math.max(12,us*.24)|0}px Cinzel,serif`;g.fillText((pre.camp?pre.name:pre.name+(pre.ghost?' (copy)':''))+' · scouting',tx,ty)}
+  else{const[tx,ty]=P(WT.COLS/2,WT.ROWS/2);g.textAlign='center';g.fillStyle='rgba(255,231,173,.35)';g.font=`700 ${Math.max(12,us*.3)|0}px Cinzel,serif`;g.fillText('Your rival sets up here',tx,ty)}
   const list=me.board.slice().sort((a,b)=>a.r-b.r);
-  for(const u of list){if(drag&&drag.moved&&drag.id===u.id)continue;const[x,y]=P(u.c+.5,WT.ROWS+u.r+.78);hero(u.key,u.star,x,y,s,0,{ring:TEAM[0],sel:u.id===sel})}}
-function bench(){const s=view.s,[bx,by]=P(0,BENCH_Y);g.fillStyle='rgba(30,24,18,.85)';rrect(bx,by,view.w,BENCH_H*s,10);g.fill();g.strokeStyle='rgba(214,176,96,.35)';g.lineWidth=1;g.stroke();
-  for(let i=0;i<WT.BENCH;i++){const[x]=P(i*BW,0);g.strokeStyle='rgba(214,176,96,.18)';g.strokeRect(x+3,by+3,BW*s-6,BENCH_H*s-6);
-    const u=me.bench[i];if(!u||(drag&&drag.moved&&drag.id===u.id))continue;const[hx,hy]=P((i+.5)*BW,BENCH_Y+BENCH_H*.86);hero(u.key,u.star,hx,hy,s*.82,0,{ring:TEAM[0],sel:u.id===sel})}}
+  for(const u of list){if(drag&&drag.moved&&drag.id===u.id)continue;const[x,y]=P(u.c+.5,WT.ROWS+u.r+.8);hero(u.key,u.star,x,y,us,0,{ring:TEAM[0],sel:u.id===sel})}}
+function bench(){const us=Math.min(view.sx*BW,view.sy*BENCH_H)*.92;
+  for(let i=0;i<WT.BENCH;i++){const u=me.bench[i];if(!u||(drag&&drag.moved&&drag.id===u.id))continue;const[hx,hy]=P((i+.5)*BW,BENCH_Y+BENCH_H*.86);hero(u.key,u.star,hx,hy,us,0,{ring:TEAM[0],sel:u.id===sel})}}
 // one hero standing at screen point x,y (its feet), size s
-function hero(key,star,x,y,s,face,o){o=o||{};const d=WT.def(key),img=sprite(key,d&&d.art),sz=s*(o.small?.75:1.15);
-  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(x,y,sz*.3,sz*.1,0,0,7);g.fill();
-  g.strokeStyle=o.ring||'#fff';g.lineWidth=o.sel?3.5:2;g.globalAlpha=o.sel?1:.8;g.beginPath();g.ellipse(x,y,sz*.32,sz*.12,0,0,7);g.stroke();g.globalAlpha=1;
-  if(img){g.save();g.translate(x,y);if(face<0)g.scale(-1,1);g.drawImage(img,-sz/2,-sz*.82,sz,sz);g.restore()}
-  else{g.fillStyle=d?d.c1:'#999';circ(x,y-sz*.3,sz*.24);g.fill();g.fillStyle='#fff';g.font=`800 ${sz*.22|0}px sans-serif`;g.textAlign='center';g.fillText(d?d.name[0]:'?',x,y-sz*.24)}
-  if(star>1){g.fillStyle='#ffcf5a';g.font=`900 ${Math.max(10,s*.22)|0}px sans-serif`;g.textAlign='center';g.strokeStyle='rgba(0,0,0,.7)';g.lineWidth=3;const t='★'.repeat(star);g.strokeText(t,x,y-sz*.86);g.fillText(t,x,y-sz*.86)}
-  if(d&&!d.creep&&!o.noCost){g.fillStyle=COSTC[d.cost];circ(x+sz*.3,y-sz*.06,Math.max(3,s*.07));g.fill()}}
-function fightLayer(B,dt){const s=view.s,mine=mineSide();
+function hero(key,star,x,y,s,face,o){o=o||{};const d=WT.def(key),img=sprite(key,d&&d.art),sz=s*(o.small?.75:o.fight?1:1.1),a0=g.globalAlpha;
+  // a dark base under the hero, ringed in its side's colour
+  g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.ellipse(x,y+sz*.02,sz*.34,sz*.12,0,0,7);g.fill();
+  g.strokeStyle=o.ring||'#fff';g.lineWidth=o.sel?3.5:2.2;g.globalAlpha=a0*(o.sel?1:.9);g.beginPath();g.ellipse(x,y,sz*.32,sz*.115,0,0,7);g.stroke();g.globalAlpha=a0;
+  if(o.sel){g.strokeStyle='rgba(255,231,173,.8)';g.lineWidth=1.5;g.beginPath();g.ellipse(x,y,sz*.4,sz*.15,0,0,7);g.stroke()}
+  if(img){g.save();g.translate(x,y);if(face<0)g.scale(-1,1);g.drawImage(img,-sz/2,-sz*.84,sz,sz);g.restore()}
+  else{g.fillStyle=d?d.c1:'#999';circ(g,x,y-sz*.3,sz*.24);g.fill();g.fillStyle='#fff';g.font=`800 ${sz*.22|0}px sans-serif`;g.textAlign='center';g.fillText(d?d.name[0]:'?',x,y-sz*.24)}
+  if(star>1&&!o.fight){g.fillStyle='#ffcf5a';g.font=`900 ${Math.max(10,s*.22)|0}px sans-serif`;g.textAlign='center';g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=3;const t='★'.repeat(star);g.strokeText(t,x,y-sz*.88);g.fillText(t,x,y-sz*.88)}
+  if(d&&!d.creep&&!o.noCost){g.fillStyle=COSTC[d.cost];g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=1;circ(g,x+sz*.3,y-sz*.04,Math.max(3,s*.075));g.fill();g.stroke()}}
+function fightLayer(B,dt){const mine=mineSide(),us=Math.min(view.sx,view.sy*1.1);
   const list=B.units.filter(u=>!u.dead).slice().sort((a,b)=>fpos(a)[1]-fpos(b)[1]);
-  for(const u of list){const[fx,fy]=fpos(u),[x,y]=P(fx,fy+.28),face=(mine===1?-u.face:u.face);
-    hero(u.key,u.star,x,y,s*(u.small?.7:1),face,{ring:TEAM[u.side===mine?0:1],noCost:1,small:u.small});
-    if(u.stunT>0){g.fillStyle='#ffe07a';g.font=`700 ${s*.26|0}px sans-serif`;g.textAlign='center';g.fillText('✦',x,y-s*1.05)}
-    if(u.sh>0){g.strokeStyle='rgba(200,230,255,.8)';g.lineWidth=2;circ(x,y-s*.4,s*.46);g.stroke()}
-    if(u.stealthT>0){g.fillStyle='rgba(10,10,20,.5)';circ(x,y-s*.4,s*.4);g.fill()}
-    // health and mana
-    const bw=s*.78,bx=x-bw/2,by=y-s*1.0;g.fillStyle='rgba(0,0,0,.65)';g.fillRect(bx-1,by-1,bw+2,7);
+  for(const u of list){const[fx,fy]=fpos(u),[x,y]=P(fx,fy+.28),face=(mine===1?-u.face:u.face),s=us*(u.small?.7:.94);
+    hero(u.key,u.star,x,y,s,face,{ring:TEAM[u.side===mine?0:1],noCost:1,small:u.small,fight:1});
+    if(u.stunT>0){g.fillStyle='#ffe07a';g.font=`700 ${s*.26|0}px sans-serif`;g.textAlign='center';g.fillText('✦',x,y-s*1.02)}
+    if(u.sh>0){g.strokeStyle='rgba(200,230,255,.8)';g.lineWidth=2;circ(g,x,y-s*.4,s*.44);g.stroke()}
+    if(u.stealthT>0){g.fillStyle='rgba(10,10,20,.5)';circ(g,x,y-s*.4,s*.38);g.fill()}
+    // health and mana, with stars on the bar for 2 and 3 star heroes
+    const bw=Math.max(18,s*.66),bx=x-bw/2,by=y-s*.95;g.fillStyle='rgba(0,0,0,.72)';rrect(g,bx-1.5,by-1.5,bw+3,8,3);g.fill();
     g.fillStyle=u.side===mine?'#5fd36e':'#ff5a64';g.fillRect(bx,by,bw*Math.max(0,u.hp/u.max),4);
     if(u.sh>0){g.fillStyle='#e6f2ff';g.fillRect(bx,by,Math.min(bw,bw*u.sh/u.max),2)}
-    if(u.maxMana<900){g.fillStyle='#5aa8ff';g.fillRect(bx,by+4,bw*Math.min(1,u.mana/u.maxMana),2)}}
-  for(const p of B.proj){const[ax,ay]=fpos(p),[x,y]=P(ax,ay);g.fillStyle=p.col||'#fff';g.shadowColor=p.col||'#fff';g.shadowBlur=10;circ(x,y,Math.max(2.5,s*(p.big?.12:.07)));g.fill();g.shadowBlur=0}
+    if(u.maxMana<900){g.fillStyle='#5aa8ff';g.fillRect(bx,by+4.5,bw*Math.min(1,u.mana/u.maxMana),2)}
+    if(u.star>1){g.fillStyle='#ffcf5a';g.font=`900 ${Math.max(9,s*.17)|0}px sans-serif`;g.textAlign='center';g.fillText('★'.repeat(u.star),x,by-3)}}
+  for(const p of B.proj){const[ax,ay]=fpos(p),[x,y]=P(ax,ay);g.fillStyle=p.col||'#fff';g.shadowColor=p.col||'#fff';g.shadowBlur=10;circ(g,x,y,Math.max(2.5,us*(p.big?.12:.07)));g.fill();g.shadowBlur=0}
   for(const f of B.fx){const[ax,ay]=fpos(f),[x,y]=P(ax,ay),k=Math.max(0,f.t/f.T),col=f.col||'#fff';g.globalAlpha=k;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=2.5;
-    if(f.k==='boom'||f.k==='heal'||f.k==='shield'||f.k==='ring'||f.k==='buff'||f.k==='deploy'){circ(x,y,(f.r||1)*s*(1.1-k*.4));g.stroke();g.globalAlpha=k*.25;g.fill()}
-    else if(f.k==='line'){const dx=mine===1?-f.dx:f.dx,dy=mine===1?-f.dy:f.dy;g.lineWidth=s*.25;g.beginPath();g.moveTo(x,y);g.lineTo(x+dx*f.len*s,y+dy*f.len*s);g.stroke()}
-    else if(f.k==='bolt'){g.beginPath();g.moveTo(x,y-s*2);g.lineTo(x+s*.15,y-s);g.lineTo(x-s*.1,y-s*.8);g.lineTo(x,y);g.stroke()}
+    if(f.k==='boom'||f.k==='heal'||f.k==='shield'||f.k==='ring'||f.k==='buff'||f.k==='deploy'){g.beginPath();g.ellipse(x,y,(f.r||1)*view.sx*(1.1-k*.4),(f.r||1)*view.sy*(1.1-k*.4),0,0,7);g.stroke();g.globalAlpha=k*.25;g.fill()}
+    else if(f.k==='line'){const dx=mine===1?-f.dx:f.dx,dy=mine===1?-f.dy:f.dy;g.lineWidth=us*.25;g.beginPath();g.moveTo(x,y);g.lineTo(x+dx*f.len*view.sx,y+dy*f.len*view.sy);g.stroke()}
+    else if(f.k==='bolt'){g.beginPath();g.moveTo(x,y-us*2);g.lineTo(x+us*.15,y-us);g.lineTo(x-us*.1,y-us*.8);g.lineTo(x,y);g.stroke()}
     else if(f.k==='arc'||f.k==='dash'||f.k==='blink'){const[bx2,by2]=fpos({x:f.x2,y:f.y2}),[x2,y2]=P(bx2,by2);g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke()}
-    else if(f.k==='cast'){g.font=`700 ${Math.max(11,s*.24)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.fillText(f.n||'',x,y-s*1.2-(1-k)*s*.4)}
-    else if(f.k==='fin'){circ(x,y-s*.4,s*.5*(1.2-k));g.stroke()}
-    else if(f.k==='die'){circ(x,y,s*.5*(1.3-k));g.stroke()}
+    else if(f.k==='cast'){const[cx,cy]=P(...popPos(ax,ay-1.15-(1-k)*.4));g.font=`700 ${Math.max(12,us*.24)|0}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(10,6,4,.85)';g.strokeText(f.n||'',cx,cy);g.fillText(f.n||'',cx,cy)}
+    else if(f.k==='fin'){circ(g,x,y-us*.4,us*.5*(1.2-k));g.stroke()}
+    else if(f.k==='die'){circ(g,x,y,us*.5*(1.3-k));g.stroke()}
     g.globalAlpha=1;f.t-=dt}
   B.fx=B.fx.filter(f=>f.t>0)}
 
 // ---------- the Mini games tile ----------
-function featArt(){const box=$('wtFeatArt');if(!box||typeof WT==='undefined')return;const keys=['aurel','dhoruk','lumen'];box.innerHTML=keys.map(k=>`<span class="cbf-c" style="--rc:${RC((WT.def(k)||{}).role)}">${portraitImg(k)}</span>`).join('')}
+function featArt(){const bx=$('wtFeatArt');if(!bx||typeof WT==='undefined')return;const keys=['aurel','dhoruk','lumen'];bx.innerHTML=keys.map(k=>`<span class="cbf-c" style="--rc:${RC((WT.def(k)||{}).role)}">${portraitImg(k)}</span>`).join('')}
 if($('wtOpen')){wireSetup();wirePlay();featArt()}
 window.wartableOpen=openSetup;
 // for server/test/wartable.test.js: drive the screens without a browser
 window.wartableUI={open:openSetup,start,stop,frame:dt=>G&&frame(dt),state:()=>G,me:()=>me,pick:pickStarters,buy:buyAt,tap:tapSpot,sell:sellSel,fight,
-  skip:()=>{speed=6},select:id=>{sel=id},selected:()=>sel,view:()=>view,P,spotAt,mineSide};
+  skip:()=>{speed=6;if(intro)endIntro()},select:id=>{sel=id},selected:()=>sel,view:()=>view,layout:()=>L,P,spotAt,mineSide,
+  layoutFor,rivalRect,overlaps,badge,overSummary,popPos,intro:()=>intro,
+  pops:()=>pops.map(q=>({x:q.x,y:q.y,t:q.t,a:q.a,kind:q.kind,drawn:popPos(q.x,q.y-.62-(POP_T-q.t)*.55)}))};
 })();

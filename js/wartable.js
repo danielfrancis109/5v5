@@ -155,13 +155,13 @@ const pick=(rand,a)=>a[rand()*a.length|0];
 // ---------- a game ----------
 const NAMES=['Kestrel Hold','Ironwood','Ember Vale','Frostmere','Stormwatch','Duskhollow','Sunspire','Thornmarch'];
 const STYLES=['econ','tempo','reroll'];
-function newGame(o){o=o||{};heroes();const n=clamp(o.n||4,2,8),rand=mulberry(o.seed||(Math.random()*1e9|0));
-  const G={round:1,phase:'start',n,rand,nid:1,pool:{},players:[],fights:[],log:[],over:false,level:o.level||'normal',seed:o.seed||0,starterN:2};
+function newGame(o){o=o||{};heroes();const n=clamp(o.n||4,2,8),pseed=o.seed||(Math.random()*1e9|0),rand=mulberry(pseed);
+  const G={round:1,phase:'start',n,rand,pseed,nid:1,pool:{},players:[],fights:[],log:[],over:false,level:o.level||'normal',seed:o.seed||0,starterN:2,next:null};
   for(const d of LIST)G.pool[d.key]=poolSize(d.cost,n);
   const names=shuffle(rand,NAMES);
   for(let i=0;i<n;i++){const human=!!o.human&&i===0;
     const p={id:i,name:human?'You':names[i],human,hp:START_HP,gold:0,lvl:2,xp:0,board:[],bench:Array(BENCH).fill(null),shop:[],locked:false,
-      streak:0,alive:true,place:0,last:-1,lastResult:null,dmgTaken:0,
+      streak:0,alive:true,place:0,last:-1,lastResult:null,dmgTaken:0,history:[],outRound:0,
       ai:human?null:{style:o.styles&&o.styles[i]||STYLES[(i+(rand()*3|0))%3],level:o.aiLevels&&o.aiLevels[i]||o.level||'normal',want:{}}};
     G.players.push(p)}
   // every commander picks two starting heroes from five 1-cost offers
@@ -194,6 +194,9 @@ function beginPlan(G){G.phase='plan';G.fights=[];const r=G.round;
     if(r>=2){const inc=BASE(r)+interest(p.gold)+streakGold(p.streak);p.gold+=inc;p.income=inc;gainXp(p,XP_ROUND)}else{p.gold=3;p.income=3}
     if(!p.locked||!p.shop.length)rollShop(G,p);p.locked=false}
   for(const p of G.players)if(p.alive&&!p.human)aiTurn(G,p);
+  // who fights whom this round is settled now, so the planning screen can show your next opponent;
+  // it has its own random stream so the shops and AI turns play out as before
+  G.next=pairings(G,mulberry((G.pseed|0)*31+G.round*977+1));
   return G}
 function gainXp(p,n){if(p.lvl>=MAXLV)return;p.xp+=n;while(p.lvl<MAXLV&&p.xp>=XPN[p.lvl]){p.xp-=XPN[p.lvl];p.lvl++}if(p.lvl>=MAXLV)p.xp=0}
 const allUnits=p=>p.board.concat(p.bench.filter(Boolean));
@@ -358,16 +361,20 @@ const survivors=(B,sd)=>B.units.filter(u=>!u.dead&&u.side===sd&&u.kind!=='pet');
 
 // ---------- a round's fights ----------
 // pair the commanders still standing, avoiding last round's opponent; an odd one out fights a copy of a rival's table
-function pairings(G){const alive=shuffle(G.rand,G.players.filter(p=>p.alive)),out=[];if(isCampRound(G.round)){for(const p of alive)out.push({a:p.id,camp:true});return out}
+function pairings(G,rand){rand=rand||G.rand;const alive=shuffle(rand,G.players.filter(p=>p.alive)),out=[];if(isCampRound(G.round)){for(const p of alive)out.push({a:p.id,camp:true});return out}
   const left=alive.slice();
   while(left.length>1){const a=left.shift();let j=left.findIndex(b=>b.id!==a.last);if(j<0)j=0;const b=left.splice(j,1)[0];out.push({a:a.id,b:b.id})}
-  if(left.length){const a=left[0],others=alive.filter(p=>p!==a&&p.id!==a.last);const g=others.length?pick(G.rand,others):alive.find(p=>p!==a);if(g)out.push({a:a.id,b:g.id,ghost:true})}
+  if(left.length){const a=left[0],others=alive.filter(p=>p!==a&&p.id!==a.last);const g=others.length?pick(rand,others):alive.find(p=>p!==a);if(g)out.push({a:a.id,b:g.id,ghost:true})}
   return out}
+// the matchups settled in beginPlan still hold if everyone in them is still standing and nobody standing is left out
+function nextFits(G){if(!G.next)return false;const ids=new Set();for(const f of G.next){ids.add(f.a);if(f.b!=null&&!f.ghost)ids.add(f.b);
+    if(!G.players[f.a]||!G.players[f.a].alive||(f.b!=null&&!(G.players[f.b]&&G.players[f.b].alive)))return false;if(!!f.camp!==isCampRound(G.round))return false}
+  return G.players.every(p=>!p.alive||ids.has(p.id))}
 const snap=p=>p.board.map(u=>({id:u.id,key:u.key,star:u.star,c:u.c,r:u.r}));
 // begin the battle phase: fills empty table slots, sets up every fight; the human's fight is G.mine
 function beginFight(G){if(G.phase!=='plan')return null;G.phase='fight';
   for(const p of G.players)if(p.alive)autoFill(G,p);
-  G.fights=pairings(G).map((f,i)=>{const A=G.players[f.a],Bp=f.camp?null:G.players[f.b];
+  G.fights=(nextFits(G)?G.next.map(f=>Object.assign({},f)):pairings(G)).map((f,i)=>{const A=G.players[f.a],Bp=f.camp?null:G.players[f.b];
     const B=battle(snap(A),f.camp?campFor(G.round):snap(Bp),{seed:(G.seed+G.round*101+i*7)||1,camp:f.camp});return Object.assign(f,{B})});
   G.mine=G.fights.find(f=>G.players[f.a].human||(!f.ghost&&f.b!=null&&G.players[f.b].human))||null;
   return G.mine}
@@ -375,22 +382,23 @@ function beginFight(G){if(G.phase!=='plan')return null;G.phase='fight';
 function endRound(G){if(G.phase!=='fight')return null;const r=G.round,res=[];
   for(const f of G.fights){const B=f.B;let n=0;while(!B.over&&n++<4000)step(B,DT);
     const A=G.players[f.a],O=f.camp?null:G.players[f.b];
-    if(f.camp){const won=B.win===0;settle(A,won,won?0:2+survivors(B,1).length,null,true);if(won){A.gold+=2;if(r>=9)loot(G,A)}res.push({a:A.id,camp:true,win:won})}
+    if(f.camp){const won=B.win===0;settle(A,won,won?0:2+survivors(B,1).length,null,true,r,false);if(won){A.gold+=2;if(r>=9)loot(G,A)}res.push({a:A.id,camp:true,win:won})}
     else{const wA=B.win===0,wB=B.win===1,base=STAGE_DMG[stageOf(r)];
       const dA=wB?base+survivors(B,1).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0;
       const dB=wA?base+survivors(B,0).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0;
-      settle(A,wA,dA,O);if(!f.ghost)settle(O,wB,dB,A);
+      settle(A,wA,dA,O,false,r,B.win===-1);if(!f.ghost)settle(O,wB,dB,A,false,r,B.win===-1);
       A.last=O.id;if(!f.ghost)O.last=A.id;res.push({a:A.id,b:O.id,ghost:!!f.ghost,win:B.win,dA,dB:f.ghost?0:dB})}}
   // eliminations: the lowest health goes out first, and their heroes go back to the pool
   const out=G.players.filter(p=>p.alive&&p.hp<=0).sort((a,b)=>a.hp-b.hp);
-  for(const p of out){p.alive=false;p.place=G.players.filter(q=>q.alive).length+1;
+  for(const p of out){p.alive=false;p.outRound=r;p.place=G.players.filter(q=>q.alive).length+1;
     for(const u of allUnits(p))giveBack(G,u.key,STAR_COPIES[u.star]);for(const k of p.shop)giveBack(G,k,1);p.board=[];p.bench=Array(BENCH).fill(null);p.shop=[]}
   const alive=G.players.filter(p=>p.alive);
   G.last={round:r,res};G.log.push({k:'round',r,res});G.round++;
   if(alive.length<=1){G.over=true;G.phase='done';if(alive[0])alive[0].place=1;return G.last}
   const me=G.players.find(p=>p.human);if(me&&!me.alive&&!G.watch){G.over=true;G.phase='done';finishQuietly(G);return G.last}
   beginPlan(G);return G.last}
-function settle(p,won,dmg,o,camp){p.lastResult={won,dmg,vs:o?o.name:'Jungle camp',camp:!!camp};
+function settle(p,won,dmg,o,camp,r,draw){p.lastResult={won,dmg,vs:o?o.name:'Jungle camp',camp:!!camp,draw:!!draw};
+  if(r)p.history.push({r,won:!!won,draw:!!draw,dmg:won?0:dmg,camp:!!camp,vs:o?o.id:-1});
   if(won){if(!camp){p.streak=p.streak>0?p.streak+1:1;p.gold+=1}}else{p.hp-=dmg;p.dmgTaken+=dmg;if(!camp)p.streak=p.streak<0?p.streak-1:-1}}
 // a camp win from round 9 on can drop a hero of the round's tier
 function loot(G,p){const k=draw(G,1,Math.min(MAXLV,p.lvl+1))[0];if(!k)return;const i=benchFree(p);if(i>=0)p.bench[i]=newUnit(G,k);else giveBack(G,k,1);combine(G,p)}
@@ -448,6 +456,50 @@ function arrange(G,p,skill){const all=allUnits(p);for(const u of p.board){delete
 function frontness(u){const d=def(u.key);return({Tank:0,Fighter:1,Assassin:2,Support:3,Mage:4,Marksman:5})[d.role]||3}
 function traitScore(team){const tr=traits(team);let s=0;for(const t in tr)s+=tr[t].tier*tr[t].tier*1.5+(tr[t].tier?1:0);return s}
 
+// ---------- what the screens show around the table ----------
+// what a round is: a jungle camp, a boss camp (a drake or the stone titan leads it) or a fight against a rival;
+// its stage sets the damage a loser takes, and stageUp marks the round where that damage first rises
+const CAMP_NAME={c_wolf:'Wolf den',c_raptor:'Raptor nest',c_golem:'Golem ruins',c_brute:'Brute camp',c_sentinel:'Sentinel grove',c_drake:'The Drake',c_titan:'The Stone Titan'};
+function roundInfo(r){r=Math.max(1,r|0);const camp=isCampRound(r),units=camp?campFor(r):[],keys=units.map(u=>u.key);
+  const lead=keys.slice().sort((a,b)=>CREEP[b].cost-CREEP[a].cost||CREEP[b].hp-CREEP[a].hp)[0]||null;
+  const boss=!!lead&&CREEP[lead].cost>=4,kind=boss?'boss':camp?'camp':'pvp',stage=stageOf(r);
+  const name=camp?(r===2?'Raptor nest':CAMP_NAME[lead]):'Rival fight';
+  return{r,kind,camp,boss,stage,dmg:STAGE_DMG[stage],stageUp:r>=3&&(r-3)%6===0,lead,monsters:keys,name,
+    label:kind==='boss'?`Round ${r} · Boss: ${name.replace(/^The /,'')}`:kind==='camp'?`Round ${r} · Jungle camp: ${name}`:`Round ${r} · Rival fight`}}
+// a strip of rounds around the current one for commander p: done (with p's result), now and next;
+// nextBoss is the first boss round past the strip's end, so the screens can say how far off it is
+function roundTrack(G,p,before,after){before=before==null?2:before;after=after==null?6:after;
+  const cur=G.over?Math.max(1,G.round-1):G.round,end=p&&!p.alive&&p.outRound?p.outRound:cur,lo=Math.max(1,end-before),hi=end+after,out=[];
+  const res={};for(const h of(p&&p.history)||[])res[h.r]=h.draw?'draw':h.won?'win':'loss';
+  for(let r=lo;r<=hi;r++){const info=roundInfo(r),state=r<end||(r===end&&res[r]&&(G.over||!p.alive))?'done':r===end?'now':'next';
+    out.push(Object.assign(info,{state,result:res[r]||null}))}
+  let nextBoss=null;for(let r=hi+1;r<hi+40;r++)if(roundInfo(r).boss){nextBoss=r;break}
+  return{rounds:out,current:end,nextBoss}}
+// who commander p faces in the coming fight (settled in beginPlan): a camp's monsters, or a rival with
+// their health, level, streak, table, the hero they lean on most and their strongest bonuses
+function nextOpponent(G,p){if(!G||!p||!p.alive)return null;const info=roundInfo(G.round);
+  const L=(G.phase==='fight'&&G.fights.length?G.fights:G.next)||[];
+  if(info.camp){const units=campFor(G.round);return{kind:info.kind,round:G.round,name:info.name,info,camp:true,lineup:units.map(u=>({key:u.key,star:1,c:u.c,r:u.r})),
+      carry:info.lead,hp:null,lvl:null,power:units.reduce((s,u)=>s+def(u.key).cost*2,0)}}
+  let f=L.find(x=>x.a===p.id),o=null,ghost=false;
+  if(f){if(f.b!=null){o=G.players[f.b];ghost=!!f.ghost}}else{f=L.find(x=>!x.ghost&&x.b===p.id);if(f)o=G.players[f.a]}
+  if(!o)return null;
+  const lineup=o.board.map(u=>({key:u.key,star:u.star,c:u.c,r:u.r})).sort((a,b)=>power(b)-power(a));
+  const tr=traits(o.board),top=Object.entries(tr).filter(([,v])=>v.tier).sort((a,b)=>b[1].tier-a[1].tier||b[1].n-a[1].n).slice(0,3).map(([t,v])=>({t,n:v.n,tier:v.tier}));
+  return{kind:ghost?'ghost':'pvp',round:G.round,info,camp:false,id:o.id,name:o.name,ghost,hp:Math.max(0,o.hp),lvl:o.lvl,streak:o.streak,
+    lineup,carry:lineup[0]?lineup[0].key:null,traits:top,power:lineup.reduce((s,u)=>s+power(u),0),me:{hp:p.hp,lvl:p.lvl}}}
+// rounds a commander lasted: the round they were knocked out in, or every round played if still standing
+function roundsSurvived(G,p){if(!p)return 0;if(!p.alive&&p.outRound)return p.outRound;return Math.max(0,(G.over?(G.last?G.last.round:G.round-1):G.round-1))}
+// a gentle word when gold piles up: past the 50 that earns full interest, when health is low and gold is saved,
+// or when the table has empty room and the bench nothing to fill it
+const NUDGE={cap:60,lowHp:40,lowGold:50,room:30,roomFrom:6};
+function goldNudge(G,p){if(!G||!p||!p.alive||G.phase!=='plan'||p.offer)return null;const g=p.gold,r=G.round;
+  if(g>=NUDGE.lowGold&&p.hp<=NUDGE.lowHp)return{kind:'low',gold:g,text:`Your health is low and you have ${g} gold saved. Spending some now could keep you in the game.`};
+  if(g>=NUDGE.cap)return{kind:'cap',gold:g,text:`${g} gold banked. Interest stops at 50, so the other ${g-50} earns nothing. Buy XP or roll a new shop.`};
+  const room=p.lvl-p.board.length;
+  if(r>=NUDGE.roomFrom&&g>=NUDGE.room&&room>0&&!p.bench.some(Boolean))return{kind:'room',gold:g,text:`Your table has room for ${room} more ${room>1?'heroes':'hero'} and you have ${g} gold. Buy from the shop to fill it.`};
+  return null}
+
 // ---------- whole games ----------
 // AI-only games for the balance tool and the tests; returns placements and how long the game ran
 function simulate(o){o=o||{};const G=newGame(Object.assign({},o,{human:false}));let n=0;
@@ -460,5 +512,6 @@ function stats(key,star){const d=def(key);star=star||1;if(!d)return null;
 return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST,XP_BUY,XP_ROUND,XPN,ODDS,POOL8,AP,COST,EL,EL_COL,ELEMENTS,ROLES,ROLEB,TRAITS,TIERS,KIND,KIND_D,
   STAR_HP,STAR_AD,STAR_AP,COST_HP,COST_AD,STAGE_DMG,CREEP,BASE,interest,streakGold,poolSize,sellValue,stageOf,unitDmg,isCampRound,campFor,
   heroes,def,refresh,stats,newGame,startGame,chooseStarters,beginPlan,buy,sell,reroll,buyXp,lock,move,combine,autoFill,traits,traitText,
-  battle,step,drain,simBattle,survivors,pairings,beginFight,endRound,aiTurn,arrange,power,simulate,allUnits,findUnit,gainXp}})();
+  battle,step,drain,simBattle,survivors,pairings,beginFight,endRound,aiTurn,arrange,power,simulate,allUnits,findUnit,gainXp,
+  roundInfo,roundTrack,nextOpponent,roundsSurvived,goldNudge,NUDGE,CAMP_NAME,nextFits}})();
 if(typeof module!=='undefined')module.exports=WT;
