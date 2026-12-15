@@ -10,6 +10,10 @@
 // 8. round badges and the round track, the opponent preview (it always names the rival you then fight),
 //    the rounds-lasted count on the end screen, the gold nudge, the layout at desktop and iPhone sizes,
 //    damage numbers staying on the table and the skippable versus card
+// 9. the upgrade after PR #24: lobby sizes, the battle log, the boon shop, types with 2/4/6 milestones (Tank armour,
+//    Shadow doubles, transforms), the Team Leader and its super, fight movement by role (assassins blink, tanks lock on,
+//    shooters hold back), the planning clock, the round 5 bonus round and its 20 coin cap, the round shown after a
+//    knockout, and toasts, the log and the hero card staying off the rival's units at desktop and iPhone sizes
 'use strict';
 const assert = require('assert');
 const vm = require('vm');
@@ -157,10 +161,11 @@ test('every round has a kind, a badge and a name: rival fights, jungle camps and
     const svg=info.map(i=>wartableUI.badge(Object.assign({},i,{state:'next'})));
     return{info,kinds:svg.map(s=>(s.match(/data-kind="(\\w+)"/)||[])[1]),plain:svg.map(s=>s.replace(/wtb\\d+/g,'')),
       states:['done','now','next'].map(st=>wartableUI.badge(Object.assign({},info[4],{state:st,result:'win'})))}})()`);
-  const camps = r.info.filter(i => i.camp).map(i => i.r);
+  const camps = r.info.filter(i => i.camp && !i.bonus).map(i => i.r);
   assert.deepStrictEqual(camps.slice(0, 7), [1, 2, 9, 15, 21, 27, 33], 'camps come on the camp rounds');
+  assert.deepStrictEqual(r.info.filter(i => i.bonus).map(i => i.r), [5], 'round 5 is the one bonus round');
   for (const i of r.info) {
-    assert.strictEqual(i.kind, i.boss ? 'boss' : i.camp ? 'camp' : 'pvp', 'round ' + i.r + ' kind');
+    assert.strictEqual(i.kind, i.bonus ? 'bonus' : i.boss ? 'boss' : i.camp ? 'camp' : 'pvp', 'round ' + i.r + ' kind');
     assert.ok(i.label && i.label.includes(String(i.r)), 'round ' + i.r + ' has a label');
     assert.strictEqual(r.kinds[i.r - 1], i.kind, 'the badge carries the round kind');
   }
@@ -281,6 +286,287 @@ test('damage numbers start over the hero and stay on the table, and the versus c
   assert.strictEqual(r.worst, 0, 'every damage number stayed on the table');
   assert.ok(r.introSeen && r.introFrames > 0, 'a versus card shows before fights');
   assert.ok(r.skipped, 'a tap skips the versus card');
+});
+
+// ---------- the upgrade after PR #24 ----------
+// helpers inside the sandbox: heroes by role or element, a board from keys, and a battle run to its end
+vm.runInContext(`var wtH=(f,n)=>WT.heroes().filter(f).slice(0,n||9).map(d=>d.key);
+  var wtBoard=(keys,star,row)=>keys.map((k,i)=>({id:900+i,key:k,star:star||1,c:i%7,r:row==null?(WT.def(k).rng>2?2:0):row}));
+  var wtRun=(B,max)=>{let n=0,ev=[];while(!B.over&&n++<(max||4000)){WT.step(B,WT.DT);ev.push(...WT.drain(B))}return ev};`, ctx);
+
+test('lobby size: 3, 5 or 7 rivals, and every size plays to one winner', () => {
+  const r = run(`(()=>{const out={lobby:WT.LOBBY};out.games=WT.LOBBY.map(n=>{const R=WT.simulate({n,seed:23});return{n,players:R.G.players.length,rounds:R.rounds,places:R.players.map(p=>p.place).sort((a,b)=>a-b)}});
+    innerWidth=390;innerHeight=844;wartableUI.start(6,'normal',5);out.ui=wartableUI.state().players.length;wartableUI.stop();return out})()`);
+  assert.deepStrictEqual(r.lobby, [4, 6, 8], 'you plus 3, 5 or 7 rivals');
+  for (const g of r.games) {
+    assert.strictEqual(g.players, g.n);
+    assert.deepStrictEqual(g.places, Array.from({ length: g.n }, (_, i) => i + 1), g.n + ' commanders: every place handed out');
+    assert.ok(g.rounds >= 15 && g.rounds <= 45, g.n + ' commanders: the game lasts ' + g.rounds + ' rounds');
+  }
+  assert.strictEqual(r.ui, 6, 'the screen starts a game of the chosen size');
+});
+
+test('the battle log lists every round newest first, with who fought who, the winner and the health lost', () => {
+  const r = run(`(()=>{const G=WT.newGame({n:6,seed:8,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+    for(let i=0;i<9&&!G.over&&me.alive;i++){WT.beginFight(G);WT.endRound(G)}
+    const log=WT.battleLog(G,me);WT.beginFight(G);const live=WT.battleLog(G,me);
+    wartableUI.start(4,'normal',3);const empty=wartableUI.logHtml();wartableUI.stop();
+    return{log,live:live[0],round:G.round,hist:me.history,players:G.players.map(p=>({id:p.id,hist:p.history}))}})()`);
+  const rounds = r.log.map(x => x.r);
+  assert.deepStrictEqual(rounds, rounds.slice().sort((a, b) => b - a), 'newest round on top');
+  assert.strictEqual(rounds[0], r.round - 1, 'the last round played is first');
+  assert.ok(r.live.live && r.live.r === r.round && r.live.fights.every(f => f.winner === null), 'a fight in progress shows on top as live');
+  for (const R of r.log) {
+    assert.ok(R.fights.length > 0, 'round ' + R.r + ' has fights');
+    if (R.fights.some(f => f.mine)) assert.ok(R.fights[0].mine, 'your own fight is listed first');
+    for (const f of R.fights) {
+      const pa = r.players.find(p => p.id === f.a.id), h = pa.hist.find(x => x.r === R.r);
+      assert.ok(h, 'the log matches a round the commander played');
+      if (f.camp) assert.strictEqual(f.winner === 'a', h.won, 'camp result');
+      else {
+        assert.ok(f.b && f.b.name, 'a rival fight names both sides');
+        assert.strictEqual(f.winner === 'a', h.won && !h.draw, 'round ' + R.r + ' winner');
+        assert.strictEqual(f.lostA, h.dmg, 'round ' + R.r + ' health lost matches');
+      }
+    }
+  }
+  assert.ok(r.log.some(R => R.kind === 'bonus' && R.fights.every(f => f.bonus && f.lostA === 0)), 'the bonus round is in the log and costs no health');
+});
+
+test('the boon shop opens after rounds 3, 6, 9..., applies the pick, and the AI picks too', () => {
+  const r = run(`(()=>{const out={rounds:[]};for(let x=1;x<=16;x++)if(WT.isBoonRound(x))out.rounds.push(x);
+    const G=WT.newGame({n:4,seed:12,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+    const total=()=>Object.values(G.pool).reduce((s,x)=>s+x,0)+G.players.reduce((s,p)=>s+WT.allUnits(p).reduce((a,u)=>a+[0,1,3,9][u.star],0)+p.shop.filter(Boolean).length,0);
+    const t0=total();
+    for(let i=0;i<3;i++){WT.beginFight(G);WT.endRound(G)}
+    out.round=G.round;out.offer=me.boonOffer&&me.boonOffer.map(b=>({kind:b.kind,n:b.n,d:b.d}));out.aiPicked=G.players.filter(p=>!p.human&&p.alive).map(p=>p.boons.length);
+    out.planMax=G.planMax;
+    // every kind of boon, one at a time
+    const kinds={};for(const b of [{kind:'gold',amt:7},{kind:'rolls',amt:3},{kind:'relic',id:'warhorn'},{kind:'type',t:'Tank'},{kind:'hero',cost:2}]){
+      const g0=me.gold,f0=me.freeRolls,u0=WT.allUnits(me).length;me.boonOffer=[Object.assign({},b,WT.boonText(b))];WT.chooseBoon(G,me,0);
+      kinds[b.kind]={gold:me.gold-g0,free:me.freeRolls-f0,units:WT.allUnits(me).length-u0,offerGone:me.boonOffer===null}}
+    const gold=me.gold;out.reroll=WT.reroll(G,me)&&me.gold===gold&&me.freeRolls===2;
+    out.mods=WT.modsOf(me);out.kinds=kinds;out.pool=total()===t0;
+    // an offer left open is settled with its first choice when the fight starts
+    me.boonOffer=WT.boonOffer(G,me);const first=me.boonOffer[0].n,n0=me.boons.length;WT.beginFight(G);out.settled=me.boons.length===n0+1&&me.boons[me.boons.length-1].n===first;
+    // a type boon makes that type tougher in battle
+    const tk=wtH(d=>d.role==='Tank',1),plain=WT.battle(wtBoard(tk),wtBoard(tk),{noTraits:true}),mod=WT.battle(wtBoard(tk),wtBoard(tk),{noTraits:true,mods:[WT.modsOf({boons:[{kind:'type',t:'Tank'}]}),null]});
+    out.typeHp=mod.units[0].max/plain.units[0].max;return out})()`);
+  assert.deepStrictEqual(r.rounds, [4, 7, 10, 13, 16], 'the shop opens at the start of rounds 4, 7, 10... (after rounds 3, 6, 9...)');
+  assert.strictEqual(r.round, 4);
+  assert.strictEqual(r.offer.length, 3, 'three choices');
+  assert.ok(r.offer.every(b => b.n && b.d), 'each choice has a name and what it does');
+  assert.ok(r.aiPicked.every(n => n === 1), 'every AI rival picked one');
+  assert.strictEqual(r.planMax, 12 + 8, 'a boon round gives 8 more seconds to plan');
+  assert.strictEqual(r.kinds.gold.gold, 7);
+  assert.strictEqual(r.kinds.rolls.free, 3);
+  assert.strictEqual(r.kinds.hero.units, 1, 'a hero boon puts a hero on the bench');
+  assert.ok(Object.values(r.kinds).every(k => k.offerGone), 'a pick closes the shop');
+  assert.ok(r.reroll, 'a free shop costs no gold');
+  assert.strictEqual(r.mods.all.ad, 0.08, 'the War Horn relic adds damage');
+  assert.ok(r.mods.type.Tank && r.mods.type.Tank.hp > 0, 'Tank training is recorded');
+  assert.ok(r.pool, 'a free hero comes from the shared pool, so no copy is created or lost');
+  assert.ok(r.settled, 'an unpicked shop takes its first choice when the fight starts');
+  assert.ok(Math.abs(r.typeHp - 1.15) < 1e-9, 'Tank training gives Tanks 15% more health');
+});
+
+test('types: every hero has two, and milestones at 2, 4 and 6 give type-specific stats', () => {
+  const r = run(`(()=>{const out={};out.two=WT.heroes().every(d=>WT.ROLES.includes(d.role)&&WT.ELEMENTS.includes(d.el));
+    out.text=Object.keys(WT.TRAITS).every(t=>[1,2,3].every(n=>WT.traitText(t,n).length>10));
+    // Tanks: more health and armour at each milestone
+    const tanks=wtH(d=>d.role==='Tank'&&!WT.SHIFTERS[d.key],6);out.tank=[1,2,4,6].map(n=>{const B=WT.battle(wtBoard(tanks.slice(0,n)),wtBoard(wtH(d=>d.role==='Fighter',1)));const u=B.units[0],base=WT.battle(wtBoard(tanks.slice(0,1)),wtBoard(wtH(d=>d.role==='Fighter',1)),{noTraits:true}).units[0];return{hp:u.max/base.max,arm:+(u.arm-base.arm).toFixed(3)}});
+    // Marksmen attack faster, Assassins crit
+    const mk=wtH(d=>d.role==='Marksman',2),b2=WT.battle(wtBoard(mk),wtBoard(tanks.slice(0,1)));out.mk=WT.traits(wtBoard(mk)).Marksman;
+    // Shadow heroes leave shadow doubles, which never decide the fight
+    const sh=wtH(d=>d.el==='Shadow'&&!WT.CLONERS[d.key],2),B=WT.battle(wtBoard(sh,3),wtBoard(tanks.slice(0,4),1));let ev=[],doubles=0,maxPer=0;
+    for(let i=0;i<4000&&!B.over;i++){WT.step(B,WT.DT);const e=WT.drain(B);doubles+=e.filter(x=>x.k==='double').length;
+      for(const o of B.units)maxPer=Math.max(maxPer,B.units.filter(c=>!c.dead&&c.owner===o.id).length)}
+    out.doubles=doubles;out.maxPer=maxPer;out.cloneKinds=B.units.filter(u=>u.owner).every(u=>u.kind==='clone'&&u.small);
+    out.survNoClone=WT.survivors(B,0).every(u=>!u.owner);
+    // the clone heroes and the transform heroes
+    out.cloners=Object.keys(WT.CLONERS).sort();out.shifters=Object.keys(WT.SHIFTERS).sort();
+    out.clonerText=Object.keys(WT.CLONERS).every(k=>/double/.test(WT.def(k).skill.d));
+    const cb=WT.battle(wtBoard(['reaver'],2),wtBoard(tanks.slice(0,1),1),{noTraits:true});cb.units[0].mana=cb.units[0].maxMana-1;const ce=wtRun(cb,1200);out.clonerDoubles=ce.filter(e=>e.k==='double').length;
+    // 4 Tanks: a hurt Tank transforms once
+    const tb=WT.battle(wtBoard(tanks.slice(0,4),1),wtBoard(wtH(d=>d.cost>=4&&d.role!=='Tank',6),3));const te=wtRun(tb);out.tankT=te.filter(e=>e.k==='transform'&&e.side===0).length;
+    return out})()`);
+  assert.ok(r.two, 'every hero has a role and an element: two types');
+  assert.ok(r.text, 'every type describes all three milestones');
+  assert.deepStrictEqual(r.tank.map(t => t.arm), [0, 0.06, 0.1, 0.16], 'Tank armour at 2/4/6');
+  assert.ok(r.tank[0].hp === 1 && r.tank[1].hp > 1.1 && r.tank[2].hp > r.tank[1].hp && r.tank[3].hp > r.tank[2].hp, 'Tank health grows at 2/4/6');
+  assert.ok(r.mk.tier === 1 && r.mk.v > 0, 'two Marksmen switch on attack speed');
+  assert.ok(r.doubles > 0, 'Shadow heroes left shadow doubles');
+  assert.ok(r.maxPer <= 2, 'at most two doubles each at a time');
+  assert.ok(r.cloneKinds, 'doubles are marked as clones and drawn small');
+  assert.ok(r.survNoClone, 'doubles never count as survivors');
+  assert.deepStrictEqual(r.cloners, ['corvin', 'kitsu', 'nyx', 'reaver'], 'the clone heroes from the main game');
+  assert.deepStrictEqual(r.shifters, ['emberhide', 'grumhorn', 'kestrel'], 'the transform heroes from the main game');
+  assert.ok(r.clonerText, 'clone heroes say they leave a double');
+  assert.ok(r.clonerDoubles > 0, 'Reaver leaves a double when it casts');
+  assert.ok(r.tankT >= 1, 'with 4 Tanks a hurt Tank transforms');
+});
+
+test('the Team Leader: picked at the start, crowned, never sold, and its super switches on at 3 stars', () => {
+  const r = run(`(()=>{const out={};const G=WT.newGame({n:4,seed:31,human:true}),me=G.players[0];const keys=me.offer.slice(0,2);WT.startGame(G,keys,keys[1]);
+    const L=WT.leaderOf(me);out.leadKey=L&&L.key;out.want=keys[1];out.ai=G.players.filter(p=>!p.human).every(p=>WT.leaderOf(p));
+    me.gold=0;out.sold=WT.sell(G,me,L.id);out.still=!!WT.findUnit(me,L.id);
+    // three copies join: the leader keeps its crown as the star hero
+    const k=L.key;for(let i=0;i<2;i++){G.pool[k]--;me.bench[i]={id:G.nid++,key:k,star:1}}WT.combine(G,me);const L2=WT.leaderOf(me);out.joined=L2&&L2.star===2&&L2.key===k;
+    // the leader stays on the table when the AI arranges it
+    out.onBoard=me.board.some(u=>u.id===me.leader);
+    out.superOff=WT.superOn(me);L2.star=3;out.superOn=WT.superOn(me);
+    // every hero has a super of its own, shown on the hero card
+    out.allSup=WT.heroes().every(d=>d.sup&&d.sup.n&&d.sup.d&&WT.SUPER_KINDS[d.sup.kind]);
+    out.kinds=[...new Set(WT.heroes().map(d=>d.sup.kind))].sort();
+    // in battle the super only works for a 3 star leader
+    const key=wtH(d=>d.role==='Mage',1)[0],foe=wtBoard(wtH(d=>d.role==='Tank',4),2);
+    const mk=(star,lead)=>WT.battle([{key,star,c:3,r:2,lead}],foe,{noTraits:true});
+    out.sup2=!!mk(2,1).units[0].sup;out.supNoLead=!!mk(3,0).units[0].sup;const B3=mk(3,1);out.sup3=!!B3.units[0].sup;
+    const ev=wtRun(B3);out.superCast=ev.filter(e=>e.k==='super'&&e.side===0).length;
+    // the screens: the card shows the super, the leader's card has no Sell button
+    wartableUI.start(4,'normal',4);const U=wartableUI,m=U.me();U.pick(m.offer.slice(0,2),m.offer[0]);const ld=WT.leaderOf(m),other=m.board.find(u=>u.id!==ld.id);
+    out.cardLead=U.infoHtml(ld);out.cardOther=U.infoHtml(other);out.supName=WT.def(ld.key).sup.n;out.uiLead=ld.key===m.offer?null:ld.key;out.offer0=null;
+    U.select(ld.id);out.uiSell=U.sell();out.uiStill=!!WT.findUnit(m,ld.id);out.toast=U.toasts().map(t=>t.t);U.stop();return out})()`);
+  assert.strictEqual(r.leadKey, r.want, 'the hero you crowned is the leader');
+  assert.ok(r.ai, 'every AI rival has a leader too');
+  assert.strictEqual(r.sold, 0, 'the leader cannot be sold');
+  assert.ok(r.still);
+  assert.ok(r.joined, 'three copies join into a star leader');
+  assert.ok(r.onBoard, 'the leader stands on the table');
+  assert.ok(!r.superOff && r.superOn, 'the super switches on at 3 stars');
+  assert.ok(r.allSup, 'every hero has its own super');
+  assert.ok(r.kinds.length >= 5, 'supers come in several kinds: ' + r.kinds.join());
+  assert.ok(!r.sup2 && !r.supNoLead && r.sup3, 'in battle only a 3 star leader has its super');
+  assert.ok(r.superCast > 0, 'a 3 star leader casts its super');
+  assert.ok(r.cardLead.includes(r.supName) && r.cardLead.includes('Super') && r.cardLead.includes('♛'), 'the hero card shows the crown and the super');
+  assert.ok(!/id="wtSell"/.test(r.cardLead) && /id="wtSell"/.test(r.cardOther), 'the leader has no Sell button');
+  assert.ok(r.cardOther.includes('Only works for your Team Leader'), 'other heroes say the super is for the leader');
+  assert.strictEqual(r.uiSell, 0);
+  assert.ok(r.uiStill && r.toast.includes('Your Team Leader stays'), 'selling the leader on screen explains why not');
+});
+
+test('fight movement: shooters hold back, tanks lock on to the nearest foe, assassins blink to the backline', () => {
+  const r = run(`(()=>{const out={};const tank=wtH(d=>d.role==='Tank'&&!WT.SHIFTERS[d.key],1)[0],mk=wtH(d=>d.role==='Marksman',2),ass=wtH(d=>d.role==='Assassin'&&!WT.CLONERS[d.key]&&!WT.SHIFTERS[d.key],1)[0],ft=wtH(d=>d.role==='Fighter',3);
+    // side 0: a shooter on the back row and a tank in front; side 1: fighters in front and a weak shooter behind
+    const A=[{key:mk[0],star:1,c:3,r:3},{key:tank,star:1,c:3,r:0},{key:ass,star:1,c:0,r:0}],Bd=[{key:ft[0],star:1,c:3,r:2},{key:ft[1],star:1,c:5,r:2},{key:mk[1],star:1,c:6,r:3}];
+    const B=WT.battle(A,Bd,{noTraits:true,seed:3}),[shoot,tk,as]=B.units,back=B.units[5];back.hp=back.max*.4;
+    const s0={x:shoot.x,y:shoot.y},a0={x:as.x,y:as.y};
+    out.pickTank=WT.pickTarget(B,tk).id;const near=B.units.filter(u=>u.side===1).sort((p,q)=>Math.hypot(p.x-tk.x,p.y-tk.y)-Math.hypot(q.x-tk.x,q.y-tk.y))[0];out.nearest=near.id;
+    out.assTarget=WT.assassinTarget(B,as).id;out.back=back.id;
+    let blinkT=null,early=null;
+    for(let i=0;i<Math.round(1.5/WT.DT);i++){WT.step(B,WT.DT);
+      if(B.t<WT.MOVE.hold-.05)early={shoot:Math.hypot(shoot.x-s0.x,shoot.y-s0.y),tank:tk.y};
+      if(blinkT==null&&as.leapt)blinkT=B.t}
+    out.shootMoved=early.shoot;out.tankY0=4.5;out.tankY=early.tank;out.blinkT=blinkT;out.assDist=Math.hypot(as.x-back.x,as.y-back.y);out.assWalked=a0.y-as.y;
+    out.lock=tk.lock;out.hold=WT.MOVE.hold;out.blink=WT.MOVE.blink;
+    // a tank keeps its target even when another foe walks closer
+    const B2=WT.battle([{key:tank,star:1,c:3,r:0}],[{key:ft[0],star:1,c:3,r:0},{key:ft[1],star:1,c:0,r:3}],{noTraits:true});const t2=B2.units[0];WT.step(B2,WT.DT);const first=t2.lock;
+    const other=B2.units[2];other.x=t2.x+.3;other.y=t2.y-.4;WT.step(B2,WT.DT);out.lockKept=first&&t2.target&&t2.target.id===first;
+    // everyone else attacks the nearest foe
+    const B3=WT.battle([{key:ft[2],star:1,c:3,r:0}],[{key:ft[0],star:1,c:3,r:0},{key:ft[1],star:1,c:0,r:3}],{noTraits:true});out.fNear=WT.pickTarget(B3,B3.units[0]).id===B3.units[1].id;
+    // speeds come from the hero's stats
+    out.speeds=[...new Set(WT.heroes().map(d=>d.spd))].length;
+    return out})()`);
+  assert.ok(r.shootMoved < 0.05, 'the shooter holds its spot while the front lines meet');
+  assert.ok(r.tankY < r.tankY0 - 0.2, 'the tank walks toward the enemy at once');
+  assert.strictEqual(r.pickTank, r.nearest, 'the tank goes for the nearest enemy');
+  assert.ok(r.lock, 'the tank locks on to its target');
+  assert.ok(r.lockKept, 'a locked tank keeps its target');
+  assert.ok(r.fNear, 'a fighter attacks the nearest enemy');
+  assert.strictEqual(r.assTarget, r.back, 'the assassin picks the weakest backline enemy');
+  assert.ok(r.blinkT !== null && r.blinkT >= r.blink - 1e-9 && r.blinkT < r.blink + 0.1, 'the assassin walks forward first, then blinks at ' + r.blink + 's');
+  assert.ok(r.assDist < 1.3, 'after the blink the assassin stands next to its target');
+  assert.ok(r.speeds >= 3, 'heroes move at different speeds');
+});
+
+test('the planning clock counts down 12 seconds, waits for your first pick, and then starts the fight', () => {
+  const r = run(`(()=>{const out={};innerWidth=390;innerHeight=844;const U=wartableUI;U.start(4,'normal',9);const G=U.state(),me=U.me();
+    for(let i=0;i<300;i++)U.frame(1/20);out.waitPick=G.phase!=='fight'&&!!me.offer&&U.planClock()===-1;
+    U.pick(me.offer.slice(0,2));out.t0=G.planT;out.max=G.planMax;out.label=U.roundLabel();
+    for(let i=0;i<100;i++)U.frame(1/20);out.t5=Math.round(G.planT*10)/10;out.label5=U.roundLabel();out.stillPlan=G.phase==='plan';
+    let n=0;while(G.phase==='plan'&&n++<400)U.frame(1/20);out.autoAt=n;out.fought=G.phase==='fight'||G.round>1;
+    // the rules alone
+    const H2=WT.newGame({n:4,seed:2,human:true}),h=H2.players[0];out.preT=WT.tickPlan(H2,99);WT.startGame(H2,h.offer.slice(0,2));out.mid=WT.tickPlan(H2,6);out.end=WT.tickPlan(H2,6.01);
+    WT.beginFight(H2);out.inFight=WT.tickPlan(H2,99);U.stop();return out})()`);
+  assert.ok(r.waitPick, 'the clock waits while you pick your first heroes');
+  assert.strictEqual(r.t0, 12);
+  assert.strictEqual(r.max, 12);
+  assert.strictEqual(r.label, 'Round 1 · 12s', 'the top bar shows the seconds left');
+  assert.strictEqual(r.t5, 7);
+  assert.strictEqual(r.label5, 'Round 1 · 7s');
+  assert.ok(r.stillPlan);
+  assert.ok(r.autoAt >= 135 && r.autoAt <= 145 && r.fought, 'the fight started on its own when time ran out (' + r.autoAt + ' frames)');
+  assert.ok(!r.preT && !r.mid && r.end && !r.inFight, 'tickPlan says time is up only at the end of planning');
+});
+
+test('the bonus round: many weak monsters, 1 coin each, never more than 20, and no health lost', () => {
+  const r = run(`(()=>{const out={};out.cap=[0,1,19,20,21,24,99].map(WT.bonusCoins);const w=WT.bonusWave();out.n=w.length;out.weak=w.every(u=>u.mult<=.25);
+    out.fits=new Set(w.map(u=>u.c+','+u.r)).size===w.length&&w.every(u=>u.c>=0&&u.c<WT.COLS&&u.r>=0&&u.r<WT.ROWS);
+    // a strong team clears all 24 but collects only 20
+    const strong=wtBoard(wtH(d=>d.cost>=4,7),3,null),B=WT.battle(strong,WT.bonusWave(),{camp:true,bonus:true});const ev=wtRun(B);
+    out.kills=B.kills;out.coins=B.coins;out.coinEv=ev.filter(e=>e.k==='coin').length;out.lastN=Math.max(...ev.filter(e=>e.k==='coin').map(e=>e.n));out.endCoins=ev.find(e=>e.k==='end').coins;
+    // a whole round 5
+    const G=WT.newGame({n:4,seed:14,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));for(let i=0;i<4;i++){WT.beginFight(G);WT.endRound(G)}
+    out.r=G.round;const before=G.players.map(p=>({hp:p.hp,gold:p.gold,streak:p.streak}));WT.beginFight(G);out.allBonus=G.fights.every(f=>f.bonus&&f.camp);WT.endRound(G);
+    out.res=G.last.res.map((x,i)=>({coins:x.coins,dA:x.dA}));out.hpSame=G.players.every((p,i)=>p.hp===before[i].hp);out.lr=me.lastResult;
+    out.round5=WT.roundInfo(5);return out})()`);
+  assert.deepStrictEqual(r.cap, [0, 1, 19, 20, 20, 20, 20], 'one coin a monster, capped at 20');
+  assert.ok(r.n >= 20 && r.weak && r.fits, r.n + ' weak monsters that fit on the table');
+  assert.strictEqual(r.kills, 24, 'the strong team felled all 24');
+  assert.strictEqual(r.coins, 20, 'but collected only 20 coins');
+  assert.strictEqual(r.coinEv, 20, 'a coin pops for each of the first 20');
+  assert.strictEqual(r.lastN, 20);
+  assert.strictEqual(r.endCoins, 20, 'the fight ends with the total');
+  assert.strictEqual(r.r, 5);
+  assert.ok(r.allBonus, 'every commander fights the bonus wave');
+  assert.ok(r.res.every(x => x.coins >= 0 && x.coins <= 20 && x.dA === 0), 'each commander gets up to 20 coins and loses no health');
+  assert.ok(r.hpSame, 'nobody loses health in the bonus round');
+  assert.ok(r.lr.bonus && r.lr.coins >= 0, 'your result records the coins');
+  assert.ok(r.round5.bonus && r.round5.kind === 'bonus' && /up to 20/.test(r.round5.label));
+});
+
+test('after a knockout the top bar stays on the round you went out in', () => {
+  const r = run(`(()=>{const G=WT.newGame({n:4,seed:9,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+    for(let i=0;i<80&&!G.over;i++){WT.beginFight(G);WT.endRound(G)}
+    return{out:me.outRound,round:G.round,shown:WT.displayRound(G,me),alive:WT.displayRound({round:7,over:false},{alive:true})}})()`);
+  assert.ok(r.round > r.out + 2, `the rivals played on to round ${r.round} after you went out in round ${r.out}`);
+  assert.strictEqual(r.shown, r.out, 'the top bar shows the round you went out in');
+  assert.strictEqual(r.alive, 7, 'while you play it shows the current round');
+});
+
+test('toasts, the battle log and the hero card keep off the rival, on desktop and iPhone', () => {
+  const r = run(`(()=>{const U=wartableUI,safe={t:47,r:0,b:34,l:0},sizes={desk:[1280,800],deskF:[1280,800,{fight:true}],deskI:[1280,800,{info:true}],phone:[390,844,{safe}],phoneF:[390,844,{safe,fight:true}],small:[320,568],wide:[1920,1080],ipadL:[1366,1024]},out={};
+    for(const k in sizes){const[W,H,o]=sizes[k],L=U.layoutFor(W,H,o),riv=U.rivalRect(L),tbl={x:L.board.ox,y:L.board.oy,w:L.board.w,h:L.board.h};
+      out[k]={toastRiv:U.overlaps(L.toast,riv),toastTable:U.overlaps(L.toast,tbl),logB:U.overlaps(L.logB,L.track)||U.overlaps(L.logB,L.next)||U.overlaps(L.logB,tbl),
+        logIn:L.log.x>=0&&L.log.y>=L.top.y+L.top.h&&L.log.x+L.log.w<=W&&L.log.y+L.log.h<=H,logW:L.log.w,logH:L.log.h,
+        infoSide:L.land&&o&&o.info?U.overlaps(L.info,L.side):false,sideH:L.side.h,land:L.land}}
+    // the screens: a star upgrade and a fight result go to a toast
+    innerWidth=390;innerHeight=844;U.start(4,'easy',7);const me=U.me();U.pick(me.offer.slice(0,2));const t1=U.toasts().length;
+    U.fight();for(let i=0;i<600&&U.state().phase!=='plan';i++)U.frame(1/20);out.result=U.toasts().map(q=>q.t);
+    out.logOpen=U.toggleLog();out.logHtml=U.logHtml();U.toggleLog(false);U.stop();out.t1=t1;return out})()`);
+  for (const k of ['desk', 'deskF', 'deskI', 'phone', 'phoneF', 'small', 'wide', 'ipadL']) {
+    const x = r[k];
+    assert.ok(!x.toastRiv && !x.toastTable, k + ': toasts never cover the table');
+    assert.ok(!x.logB, k + ': the log button has its own place');
+    assert.ok(x.logIn && x.logW >= 280 && x.logH >= 160, k + ': the log panel fits on screen (' + x.logW + 'x' + x.logH + ')');
+  }
+  assert.ok(!r.deskI.infoSide, 'on desktop the hero card no longer covers the Bonuses and Commanders lists');
+  assert.ok(r.deskI.sideH < r.desk.sideH, 'the side panel shrinks to make room for the hero card');
+  assert.ok(r.phone.logW >= 370, 'on iPhone the log uses the full width');
+  assert.ok(r.t1 >= 1, 'the first round opens with a toast');
+  assert.ok(r.result.some(t => /Camp cleared|The camp held/.test(t)), 'the fight result shows as a toast: ' + r.result.join(' | '));
+  assert.ok(r.logOpen && /Round 1/.test(r.logHtml) && /Battle log/.test(r.logHtml), 'the log opens and lists round 1');
+});
+
+test('the boon shop and tier pips on screen', () => {
+  const r = run(`(()=>{innerWidth=1280;innerHeight=800;const U=wartableUI;U.start(4,'normal',17);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
+    for(let i=0;i<3;i++){U.fight();for(let j=0;j<900&&G.phase!=='plan'&&!G.over;j++)U.frame(1/20)}
+    const out={round:G.round,offer:!!me.boonOffer,alive:me.alive};const g0=me.gold,b=U.boon(0);out.took=!!b&&!me.boonOffer&&me.boons.length===1;out.toast=U.toasts().some(t=>b&&t.t===b.n);
+    out.pips=U.pipsHtml({tier:2,n:4,next:6});U.stop();return out})()`);
+  assert.strictEqual(r.round, 4);
+  assert.ok(!r.alive || r.offer, 'the boon shop opens at round 4');
+  if (r.alive) assert.ok(r.took && r.toast, 'tapping a boon takes it and says so in a toast');
+  assert.strictEqual((r.pips.match(/class="on"/g) || []).length, 2, 'two of three pips lit at tier 2');
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1) }
