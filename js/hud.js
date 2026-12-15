@@ -59,6 +59,9 @@ $('setBody').addEventListener('click',e=>{const b=e.target.closest('[data-act=la
 $('setReset').onclick=()=>{Object.assign(SET,SET_DEF);saveSet();renderSettings()};
 
 // ---------- phone polish: fullscreen and rotate prompt (#49) ----------
+// the iOS app and a Home Screen install are already full screen, and iPhone has no fullscreen API
+{const app=window.AA_APP||(window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone;
+ if(app||!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)for(const b of document.querySelectorAll('[data-fs]'))b.hidden=true}
 for(const b of document.querySelectorAll('[data-fs]'))b.onclick=()=>{try{const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else(d.requestFullscreen||d.webkitRequestFullscreen).call(d).catch?.(()=>UI.flash('Fullscreen is not available here'))}catch(e){UI.flash('Fullscreen is not available here')}};
 $('rotOk').onclick=()=>{document.body.classList.add('rotok')};
 if(!SET.hide){SET.hide={};SET.hudMode='full'}applyHud();applySet();

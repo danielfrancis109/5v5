@@ -28,6 +28,13 @@ cd server && npm install && npm start
 
 Tap **Quick match** to join an open lobby with other players, or create a lobby of your own and send its link to friends. Open lobbies start on a short countdown, and AI heroes play the empty seats. [docs/ONLINE.md](docs/ONLINE.md) explains how it works and how to put it on a VPS with HTTPS.
 
+## iPhone and iPad
+
+- **Add to Home Screen:** open the game's web address in Safari, tap Share, then Add to Home Screen. It opens full screen with its own icon and plays offline after the first visit.
+- **App Store app:** a Capacitor project wraps the game in a native iOS app. On a Mac with Xcode: `npm install`, `npm run ios:init`, then `npm run ios` to open it in Xcode.
+
+[docs/IOS.md](docs/IOS.md) has every step, including signing, TestFlight, the App Store, and pointing the app at your online server.
+
 ## Controls
 
 | Action | Touch | Keyboard |
@@ -122,6 +129,9 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `tools/balance_sim.js` | The duel simulation used to tune hero damage and health |
 | `tools/cards_balance.js` | Measures, refits and simulates Hero Cards balance (see `docs/HERO_CARDS_BALANCE.md`) |
 | `tools/wartable_balance.js` | Measures, refits and simulates War Table balance (see `docs/WAR_TABLE.md`) |
+| `manifest.webmanifest`, `sw.js`, `precache.json`, `icons/` | Home Screen install: app name and icons, and the offline file cache (`node tools/precache.js` refreshes the list) |
+| `package.json`, `capacitor.config.json`, `app/` | The iOS app: Capacitor setup, `app/build-web.js` (copies the game into `www/`), `app/patch-ios.js` (landscape, icon, launch screen), `app/config.json` (online server address) |
+| `.github/workflows/ios.yml` | Manual check that the iOS app builds, on a cloud Mac (see `docs/IOS.md`) |
 
 ## Common changes
 

@@ -47,7 +47,8 @@ function onMsg(m) {
 setInterval(() => { if (NET.ws && NET.code) send({t: 'ping', c: performance.now()}) }, 3000);
 NET.send = send; NET.connect = connect;   // also used by the tests
 function setRoomUrl(code) { try { const u = new URL(location.href); if (code) u.searchParams.set('room', code); else u.searchParams.delete('room'); history.replaceState(null, '', u) } catch (e) {} }
-const roomLink = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', NET.code); return u.toString() };
+// inside the iOS app the page lives at capacitor://localhost, so a shared link points at the server instead
+const roomLink = () => { const u = new URL(/^https?:$/.test(location.protocol) ? location.href : SERVER + '/'); u.search = ''; u.hash = ''; u.searchParams.set('room', NET.code); return u.toString() };
 function leaveRoom() { send({t: 'leave'}); NET.code = null; NET.room = null; NET.err = ''; if (NET.ws) { const w = NET.ws; NET.ws = null; w.onclose = null; w.close() } setRoomUrl(null); endNet() }
 function endNet() { G.net = false; NET.started = false; NET.U.clear(); for (const k in NET.T) NET.T[k].clear(); clearWallRocks() }
 

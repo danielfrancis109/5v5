@@ -1,0 +1,27 @@
+# Builds the iOS app for the simulator on a cloud Mac, to check the Xcode project compiles.
+# Manual (Actions -> iOS build -> Run workflow): Mac minutes cost more on private repositories.
+name: iOS build
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Copy the game into www/
+        run: node app/build-web.js
+      - name: Make or update the Xcode project
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; else npx cap sync ios; fi
+          node app/patch-ios.js
+      - name: Build for the simulator
+        shell: bash   # -eo pipefail, so a failed build fails the step
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40

@@ -1,0 +1,13 @@
+{
+  "appId": "com.danielfrancis.ascentarena",
+  "appName": "Ascent Arena",
+  "webDir": "www",
+  "backgroundColor": "#15110e",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#15110e",
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

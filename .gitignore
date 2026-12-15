@@ -8,3 +8,8 @@ Thumbs.db
 node_modules/
 screenshots/
 *.log
+# iOS app build output (made by npm run web / npx cap sync)
+www/
+ios/App/App/public/
+ios/App/Pods/
+ios/DerivedData/

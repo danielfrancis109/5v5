@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 // only the game itself is public: never the server code, tools or git data
-const PUBLIC = p => p === '/index.html' || /^\/(js|assets|img|icons|fonts)\//.test(p) || /^\/[\w-]+\.(png|ico|svg|webmanifest|json)$/.test(p) && !/package(-lock)?\.json$/.test(p);
+const PUBLIC = p => p === '/index.html' || p === '/sw.js' || /^\/(js|assets|img|icons|fonts)\//.test(p) || /^\/[\w-]+\.(png|ico|svg|webmanifest|json)$/.test(p) && !/package(-lock)?\.json$/.test(p);
 
 const rooms = new Map();
 
@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
     if (err) { res.writeHead(404); return res.end('Not found') }
     const ext = path.extname(file).toLowerCase();
     // Painted hero art under /assets/ is content-addressed by hero key and safe to cache for a week.
-    const cache = p === '/index.html' || ext === '.html' ? 'no-cache' : p.startsWith('/assets/') ? 'public, max-age=604800' : 'public, max-age=300';
+    const cache = p === '/index.html' || p === '/sw.js' || ext === '.html' ? 'no-cache' : p.startsWith('/assets/') ? 'public, max-age=604800' : 'public, max-age=300';
     res.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': cache });
     res.end(data);
   });
