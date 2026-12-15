@@ -10,6 +10,10 @@
 //  - shows who you face next while you plan, and a versus card before every fight
 //  - tap a shop card to buy; tap a hero, then a square or bench slot, to move it; or drag it there
 //  - drag a hero onto the shop to sell it, or tap it and press Sell
+//  - the opening pick also names your Team Leader (a crown on the table; its super shows in the hero card)
+//  - the boon shop after every third round, the 12 second planning clock on the Fight button and the top bar,
+//    coins popping in the round 5 bonus round, the battle log dropdown, and toasts on the round strip
+//    (messages never sit over the rival's half of the table)
 // Wrapped in a function so none of its names leak into the game's shared global scope.
 (()=>{
 const $=id=>document.getElementById(id);
@@ -31,7 +35,7 @@ const ordinal=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
 // a loss costs), a round medallion for a jungle camp (the glyph shows the camp's leading monster), and a spiked
 // crimson crest for a boss camp. Done rounds fade and carry your result; the current round glows.
 const METAL=[['#e8d7ae','#7a6a48'],['#f0b277','#7a4421'],['#f4f7fa','#76808f'],['#ffe593','#a8701c'],['#ff9d8c','#8a1f22'],['#e2bcff','#5b2a8f'],['#ffc06a','#2a1a14']];
-const CAMPC=['#b6e39a','#2f5b2a'],BOSSC=['#ffd76a','#8a1616'];
+const CAMPC=['#b6e39a','#2f5b2a'],BOSSC=['#ffd76a','#8a1616'],BONUSC=['#ffe48a','#8a5a10'];
 const GLYPH={
   swords:'<path d="M15 33 32 13M33 33 16 13" stroke="#fff8e6" stroke-width="3.2" stroke-linecap="round"/><path d="M13 29l6 6M35 29l-6 6M30 11l4 4M18 11l-4 4" stroke="#fff8e6" stroke-width="2.4" stroke-linecap="round"/>',
   claw:'<path d="M15 14c4 6 4 13 1 20M22 12c4 7 4 15 1 22M29 14c4 6 4 13 1 20" stroke="#fffbe8" stroke-width="3" fill="none" stroke-linecap="round"/>',
@@ -43,7 +47,7 @@ const LEAD_GLYPH={c_wolf:'claw',c_raptor:'talon',c_golem:'gem',c_brute:'gem',c_s
 let bseq=0;
 // info is WT.roundInfo(r) (plus state and result from WT.roundTrack); o.size sets the pixel size
 function badge(info,o){o=o||{};const id='wtb'+(++bseq),size=o.size||40,k=info.kind,st=info.state||'next',res=info.result;
-  const [c1,c2]=k==='boss'?BOSSC:k==='camp'?CAMPC:METAL[Math.min(6,info.stage)];
+  const [c1,c2]=k==='boss'?BOSSC:k==='camp'?CAMPC:k==='bonus'?BONUSC:METAL[Math.min(6,info.stage)];
   const grad=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`+
     `<radialGradient id="${id}i" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="${c2}" stop-opacity=".55"/><stop offset="1" stop-color="#0d0a08" stop-opacity=".92"/></radialGradient></defs>`;
   let frame,field,glyph,num;
@@ -53,11 +57,11 @@ function badge(info,o){o=o||{};const id='wtb'+(++bseq),size=o.size||40,k=info.ki
     field=`<circle cx="24" cy="24" r="14.5" fill="url(#${id}i)" stroke="#ffe3a0" stroke-opacity=".7" stroke-width="1"/>`;
     glyph=`<g transform="translate(24 23) scale(.62) translate(-24 -24)">${GLYPH[LEAD_GLYPH[info.lead]||'crown']}</g>`;
     num=`<text x="24" y="44.5" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="11" fill="#fff4d2" stroke="#3a0a0a" stroke-width="2.6" paint-order="stroke">${info.r}</text>`}
-  else if(k==='camp'){
+  else if(k==='camp'||k==='bonus'){
     let notches='';for(let i=0;i<12;i++){const a=Math.PI*2*i/12;notches+=`<circle cx="${(24+Math.cos(a)*20.5).toFixed(1)}" cy="${(24+Math.sin(a)*20.5).toFixed(1)}" r="1.3" fill="#203a1c" fill-opacity=".7"/>`}
     frame=`<circle cx="24" cy="24" r="22" fill="url(#${id})" stroke="#16260f" stroke-width="1.2"/>${notches}`;
     field=`<circle cx="24" cy="24" r="16" fill="url(#${id}i)" stroke="#e6f5c8" stroke-opacity=".55" stroke-width="1"/>`;
-    glyph=`<g transform="translate(24 22) scale(.6) translate(-24 -24)">${GLYPH[LEAD_GLYPH[info.lead]||'claw']}</g>`;
+    glyph=`<g transform="translate(24 22) scale(.6) translate(-24 -24)">${GLYPH[k==='bonus'?'gem':LEAD_GLYPH[info.lead]||'claw']}</g>`;
     num=`<text x="24" y="36.5" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="10.5" fill="#f4ffe6" stroke="#122010" stroke-width="2.4" paint-order="stroke">${info.r}</text>`}
   else{
     frame=`<path d="M24 3 42 9v13c0 11-7.5 19-18 23C13.5 41 6 33 6 22V9z" fill="url(#${id})" stroke="#1b130b" stroke-width="1.2"/>`;
@@ -83,31 +87,36 @@ function layoutFor(W,H,o){o=o||{};const sf=Object.assign({t:0,r:0,b:0,l:0},o.saf
     const sw=clamp(W*.19,200,290),dw=clamp(W*.235,250,340);
     L.top=R(l,t,r-l-dw-10,topH);L.next=R(r-dw,t,dw,topH);
     L.side=R(l,y1,sw,b-y1);L.dock=R(r-dw,y1,dw,b-y1);
-    const cx0=l+sw+12,cx1=r-dw-12;
-    L.track=R(cx0,y1,cx1-cx0,46);L.area=R(cx0,y1+54,cx1-cx0,b-(y1+54));
+    const cx0=l+sw+12,cx1=r-dw-12,lbw=104;
+    L.track=R(cx0,y1,cx1-cx0-lbw-8,46);L.logB=R(cx1-lbw,y1,lbw,46);L.toast=Object.assign({},L.track);
+    L.area=R(cx0,y1+54,cx1-cx0,b-(y1+54));
+    // the hero card takes the bottom of the side panel, and the bonuses and commanders above it shrink to make room
     const ih=Math.min(250,L.side.h*.55);L.info=R(L.side.x,L.side.y+L.side.h-ih,L.side.w,ih);
+    if(o.info)L.side=R(l,y1,sw,L.info.y-8-y1);
+    const lw=Math.min(420,cx1-cx0);L.log=R(cx1-lw,y1+54,lw,Math.min(560,b-(y1+54)));
     L.drawer=false}
   else{const pad=6,l=sf.l+pad,r=W-sf.r-pad,t=sf.t+6,topH=46,ty=t+topH+4,trH=40,nw=Math.min(158,(r-l)*.4);
-    L.top=R(l,t,r-l,topH);L.track=R(l,ty,r-l-nw-6,trH);L.next=R(r-nw,ty,nw,trH);
+    const lbw=50;L.top=R(l,t,r-l,topH);L.track=R(l,ty,r-l-nw-lbw-12,trH);L.logB=R(r-nw-lbw-6,ty,lbw,trH);L.next=R(r-nw,ty,nw,trH);L.toast=R(l,ty,r-l,trH);
     const cw=((r-l)-4*6)/5,cardH=cw+(cw<64?24:30);L.cardH=Math.round(cardH);
     const dockH=fight?6+44+8+sf.b:6+44+6+cardH+8+sf.b;L.dock=R(0,H-dockH,W,dockH);
     const ay=ty+trH+6;L.area=R(l,ay,r-l,L.dock.y-6-ay);
     L.side=R(l,ay,Math.min(300,(r-l)*.84),L.area.h);L.drawer=true;
-    const ih=fight?150:Math.max(150,Math.min(210,dockH-sf.b-6));L.info=R(l,H-sf.b-6-ih,r-l,ih)}
+    const ih=fight?150:Math.max(150,Math.min(210,dockH-sf.b-6));L.info=R(l,H-sf.b-6-ih,r-l,ih);
+    L.log=R(l,ay,r-l,Math.max(160,Math.min(H*.62,H-sf.b-8-ay)))}
   const bench=land||!fight,rows=WT.ROWS*2+(bench?BENCH_GAP+BENCH_H:0),a=L.area,m=land?14:7;
   const sx0=(a.w-m*2)/WT.COLS,sy0=(a.h-m*2)/rows;let sx=Math.min(sx0,sy0*1.45);const sy=Math.max(8,Math.min(sy0,sx*(land?1.05:1.3)));sx=Math.max(8,sx);
   const w=sx*WT.COLS,h=sy*rows;
   L.board={sx,sy,s:Math.min(sx,sy),ox:a.x+(a.w-w)/2,oy:a.y+(a.h-h)/2,w,h,rows,bench,m};
-  L.nudge=R(a.x,a.y+4,a.w,0);
   return L}
 // where the rival's half sits on screen (the tests check no panel covers it)
 const rivalRect=Lo=>({x:Lo.board.ox,y:Lo.board.oy,w:Lo.board.w,h:Lo.board.sy*WT.ROWS});
 const overlaps=(A,B)=>!!(A&&B&&A.x<B.x+B.w&&B.x<A.x+A.w&&A.y<B.y+B.h&&B.y<A.y+A.h);
 
 // ---------- setup screen ----------
-let size=store.get('wtn',4),level=store.get('wtlv','normal');
+// lobby size: you plus 3, 5 or 7 AI rivals (saved as the number of commanders)
+let size=store.get('wtn',4),level=store.get('wtlv','normal');if(!WT.LOBBY.includes(size))size=4;
 function openSetup(){showScreen('wt');
-  $('wtSize').innerHTML=[4,8].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n===size}">${n} commanders</button>`).join('');
+  $('wtSize').innerHTML=WT.LOBBY.map(n=>`<button type="button" data-n="${n}" aria-pressed="${n===size}">${n-1} rivals</button>`).join('');
   $('wtLv').innerHTML=['easy','normal','hard'].map(l=>`<button type="button" data-l="${l}" aria-pressed="${l===level}">${l[0].toUpperCase()+l.slice(1)} AI</button>`).join('');
   const r=store.get('wtrec',{games:0,wins:0,top:0,best:0});
   $('wtRec').textContent=r.games?`${r.games} played · ${r.wins} won · best place ${r.best||'-'} · top half ${r.top} times`:'No games played yet.'}
@@ -119,27 +128,44 @@ function wireSetup(){
 
 // ---------- a game ----------
 // G is the game; me is your commander; sel is the hero you tapped; view is where the table is drawn (it glides to L.board)
-let G=null,me=null,sel=null,drag=null,raf=0,last=0,view=null,L=null,laySig='',pops=[],banner=null,fightWait=0,speed=1,shopSig='',infoSig='',
-  intro=null,peek=false,nudgeSeen='',nudgeT=0,trackSig='',nextSig='',clockSig='';
+let G=null,me=null,sel=null,drag=null,raf=0,last=0,view=null,L=null,laySig='',pops=[],toasts=[],toastSig='',fightWait=0,speed=1,shopSig='',infoSig='',
+  intro=null,peek=false,nudgeSeen='',trackSig='',nextSig='',clockSig='',logOpen=false,logSig='',boonSig='',coinN=0;
 const cv=$('wtc'),g=cv?cv.getContext('2d'):null,dpr=Math.min(2,window.devicePixelRatio||1);
 function start(n,lv,seed){try{if(typeof Snd!=='undefined')Snd.init()}catch(e){}
   G=WT.newGame({n:n||size,level:lv||level,human:true,seed:seed||((Date.now()%1e9)||7)});me=G.players.find(p=>p.human);
-  sel=null;drag=null;pops=[];banner=null;speed=1;shopSig='';infoSig='';intro=null;peek=false;nudgeSeen='';nudgeT=0;trackSig=nextSig=clockSig='';laySig='';view=null;
-  showScreen('wtplay');$('wtOver').hidden=true;$('wtVs').hidden=true;$('wtNudge').hidden=true;$('wtplay').classList.remove('showside');
+  sel=null;drag=null;pops=[];toasts=[];toastSig='';speed=1;shopSig='';infoSig='';intro=null;peek=false;nudgeSeen='';trackSig=nextSig=clockSig='';laySig='';view=null;
+  logOpen=false;logSig='';boonSig='';coinN=0;
+  showScreen('wtplay');$('wtOver').hidden=true;$('wtVs').hidden=true;$('wtToast').hidden=true;$('wtLog').hidden=true;$('wtBoon').hidden=true;$('wtplay').classList.remove('showside');
   showPick();layout(true);cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
 function stop(){cancelAnimationFrame(raf);raf=0;G=null}
 function quit(){stop();showScreen('mini');if(typeof window.renderMini==='function')window.renderMini()}
-// the opening pick: two of five 1-cost heroes
-let picks=[];
-function showPick(){const bx=$('wtPick');if(!me||!me.offer){bx.hidden=true;return}picks=[];bx.hidden=false;renderPick()}
-function renderPick(){const bx=$('wtPick');
-  bx.innerHTML=`<div class="wtmodal wtglass"><h2>Choose two heroes to start</h2><p class="cbmeta">They stand on your table for the first round. More come from the shop.</p>
-  <div class="wtoffer">${me.offer.map((k,i)=>card(k,`data-o="${i}" aria-pressed="${picks.includes(i)}"`)).join('')}</div>
-  <button class="cta" type="button" id="wtPickGo" ${picks.length===2?'':'disabled'}>Start</button></div>`}
-function pickStarters(keys){if(!G||!me.offer)return;WT.startGame(G,keys);$('wtPick').hidden=true;banner={t:'Round 1 · Jungle camp',s:'Buy heroes, place them, then press Fight',T:2.6};hud()}
-function card(k,attr){const d=WT.def(k);if(!d)return`<span class="wtcard empty"></span>`;
+// the opening pick: two of five 1-cost heroes, then which of the two is your Team Leader
+let picks=[],leadPick=-1;
+function showPick(){const bx=$('wtPick');if(!me||!me.offer){bx.hidden=true;return}picks=[];leadPick=-1;bx.hidden=false;renderPick()}
+function renderPick(){const bx=$('wtPick'),two=picks.length===2;if(two&&!picks.includes(leadPick))leadPick=picks[0];
+  bx.innerHTML=`<div class="wtmodal wtglass"><h2>${two?'Crown your Team Leader':'Choose two heroes to start'}</h2>
+  <p class="cbmeta">${two?'Your leader wears a crown and can never be sold. Its super switches on when it reaches ★★★.':'They stand on your table for the first round. More come from the shop.'}</p>
+  <div class="wtoffer">${me.offer.map((k,i)=>card(k,`data-o="${i}" aria-pressed="${picks.includes(i)}"`,two&&i===leadPick)).join('')}</div>
+  ${two?`<div class="wtlead">${picks.map(i=>{const d=WT.def(me.offer[i]);return`<button type="button" class="wtlead-b" data-lead="${i}" aria-pressed="${i===leadPick}"><b><span class="wtcrown">♛</span> ${esc(d.name)}</b><small>Super: ${esc(d.sup.n)}. ${esc(d.sup.d)}.</small></button>`}).join('')}</div>`:''}
+  <button class="cta" type="button" id="wtPickGo" ${two?'':'disabled'}>Start</button></div>`}
+function pickStarters(keys,lead){if(!G||!me.offer)return;WT.startGame(G,keys,lead);$('wtPick').hidden=true;
+  toast('Round 1 · Jungle camp',`Buy heroes and place them. The fight starts in ${WT.PLAN_TIME}s, or press Fight`,{T:3.2});hud()}
+function card(k,attr,crown){const d=WT.def(k);if(!d)return`<span class="wtcard empty"></span>`;
   return`<button class="wtcard" type="button" ${attr||''} style="--rc:${RC(d.role)};--cc:${COSTC[d.cost]};--ec:${WT.EL_COL[d.el]||'#999'}" aria-label="${esc(d.name)}, ${d.role}, ${d.el}, costs ${d.cost} gold">
-  <span class="wtc-art">${portraitImg(k)}</span><i class="wtc-cost">${d.cost}</i><span class="wtc-name"><b>${esc(d.name)}</b><small>${d.role} · ${d.el}</small></span></button>`}
+  <span class="wtc-art">${portraitImg(k)}</span><i class="wtc-cost">${d.cost}</i>${crown?'<i class="wtc-crown">♛</i>':''}<span class="wtc-name"><b>${esc(d.name)}</b><small>${d.role} · ${d.el}</small></span></button>`}
+// the boon shop after rounds 3, 6, 9...: one of three. The clock keeps running, and the first is taken if it runs out.
+const BOON_ICON={type:'⚔',relic:'✦',gold:'●',rolls:'⟳',hero:'★'};
+function renderBoon(){const el=$('wtBoon');if(!el)return;const o=G&&G.phase==='plan'&&me&&me.alive&&!me.offer?me.boonOffer:null,sig=o?G.round+':'+o.map(b=>b.n).join():'';
+  if(sig===boonSig)return;boonSig=sig;if(!o){el.hidden=true;el.innerHTML='';return}
+  el.innerHTML=`<div class="wtmodal wtglass wtboonc"><h2>Boon shop</h2><p class="cbmeta">Pick one to empower your fighters. Every rival picks one too.</p>
+  <div class="wtboons">${o.map((b,i)=>`<button type="button" class="wtboon-b k-${b.kind}" data-b="${i}"><i>${BOON_ICON[b.kind]||'✦'}</i><b>${esc(b.n)}</b><small>${esc(b.d)}</small></button>`).join('')}</div></div>`;el.hidden=false}
+function takeBoon(i){if(!G||!me||!me.boonOffer)return null;const b=WT.chooseBoon(G,me,i);if(b){snd('gold',.08);toast(b.n,b.d,{T:2.6,kind:'boon'})}shopSig='';renderBoon();return b}
+// toasts: short notes (fight results, star upgrades, the gold nudge) shown on the round strip above the table,
+// never over the rival's half. The newest shows; a tap hides it.
+function toast(t,s,o){o=o||{};const q={t,s:s||'',T:o.T||2.4,kind:o.kind||'',key:o.key||''};if(q.key)toasts=toasts.filter(x=>x.key!==q.key);toasts.push(q);if(toasts.length>4)toasts.shift();return q}
+function renderToast(dt){for(const q of toasts)q.T-=dt||0;toasts=toasts.filter(q=>q.T>0);const q=toasts[toasts.length-1],el=$('wtToast');if(!el)return;
+  const sig=q?q.t+'|'+q.s+'|'+q.kind:'';if(sig===toastSig)return;toastSig=sig;if(!q){el.hidden=true;el.innerHTML='';return}
+  el.innerHTML=`<span class="wttoast wtglass k-${q.kind}">${q.kind==='gold'?'<i class="gd">●</i>':''}<b>${esc(q.t)}</b>${q.s?`<small>${esc(q.s)}</small>`:''}</span>`;el.hidden=false}
 
 // ---------- the loop ----------
 function loop(ts){if(!G||$('wtplay').hidden){raf=0;return}const dt=Math.min(.05,(ts-last)/1000||0);last=ts;frame(dt);raf=requestAnimationFrame(loop)}
@@ -150,21 +176,26 @@ function frame(dt){if(!G)return;
     else{fightWait-=dt;if(fightWait<=0)finishRound()}
     if(G&&G.mine)events(G.mine.B)}
   else if(G.phase==='fight')finishRound();
+  else if(G.phase==='plan'&&!G.over&&WT.tickPlan(G,dt))fight();// time is up: the fight starts on its own
   if(!G)return;
   hud(dt);layout();glide(dt);draw(dt)}
 function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=null;peek=false;
   const f=WT.beginFight(G);fightWait=1.1;speed=1;
   if(f){const pre=WT.nextOpponent(G,me);intro={T:1.9,pre};showVs(pre,'intro');snd('cast',.1)}
   layout();hud(0);return true}
-function endIntro(){intro=null;$('wtVs').hidden=true;const f=G&&G.mine;if(!f)return;
+function endIntro(){intro=null;$('wtVs').hidden=true;const f=G&&G.mine;if(!f)return;coinN=0;
   const opp=f.camp?null:G.players[mineSide()===0?f.b:f.a];
-  banner={t:f.camp?WT.roundInfo(G.round).name:'Against '+(opp?opp.name:'a rival'),s:f.ghost&&mineSide()===1?'They fight a copy of your table':'',T:1.2}}
+  if(f.bonus)toast('Bonus round','1 coin for every monster felled, up to '+WT.BONUS_CAP,{T:2.2,kind:'gold'});
+  else toast(f.camp?WT.roundInfo(G.round).name:'Against '+(opp?opp.name:'a rival'),f.ghost&&mineSide()===1?'They fight a copy of your table':'',{T:1.4})}
 function finishRound(){const r=G.round,res=WT.endRound(G);if(!res)return;
   const lr=me.lastResult;sel=null;pops=[];
   if(G.over){layout();over();return}
-  if(lr)banner={t:lr.won?(lr.camp?'Camp cleared':'Victory'):lr.draw?'A draw':(lr.camp?'The camp held':'Defeat'),s:lr.won?(lr.camp?'+2 gold'+(r>=9?' and a hero':''):'+1 gold · streak '+Math.max(0,me.streak)):`-${lr.dmg} health`,T:2.2};
-  snd(lr&&lr.won?'gold':'death',.1);
-  const nx=WT.roundInfo(G.round);if(nx.camp&&banner)banner.s+=` · Round ${G.round}: ${nx.boss?'boss':'jungle camp'}`;
+  let q=null;
+  if(lr&&lr.bonus)q=toast('Bonus round over',`${lr.coins} ${lr.coins===1?'coin':'coins'} collected: +${lr.coins} gold`,{T:3,kind:'gold'});
+  else if(lr)q=toast(lr.won?(lr.camp?'Camp cleared':'Victory'):lr.draw?'A draw':(lr.camp?'The camp held':'Defeat'),lr.won?(lr.camp?'+2 gold'+(r>=9?' and a hero':''):'+1 gold · streak '+Math.max(0,me.streak)):`-${lr.dmg} health`,{T:2.4});
+  snd(lr&&(lr.won||lr.bonus)?'gold':'death',.1);
+  const nx=WT.roundInfo(G.round);if(q&&nx.camp)q.s+=` · Round ${G.round}: ${nx.bonus?'bonus round':nx.boss?'boss':'jungle camp'}`;
+  if(q&&me.boonOffer)q.s+=' · Boon shop open';
   layout()}
 // which side of the fight on screen is yours (you are drawn at the bottom either way)
 function mineSide(){const f=G&&G.mine;return f&&!f.camp&&G.players[f.b]&&G.players[f.b].human&&!G.players[f.a].human?1:0}
@@ -176,7 +207,7 @@ function over(){const p=me,rec=store.get('wtrec',{games:0,wins:0,top:0,best:0});
   snd(p.place===1?'kill':'death');
   $('wtOT').textContent=p.place===1?'You win the table':`${ordinal(p.place)} place`;
   $('wtOP').textContent=overSummary(G,p);
-  $('wtOver').hidden=false;$('wtVs').hidden=true;$('wtNudge').hidden=true}
+  $('wtOver').hidden=false;$('wtVs').hidden=true;$('wtToast').hidden=true;$('wtBoon').hidden=true}
 
 // ---------- events from the fight on screen ----------
 // damage numbers start over the hero that was hit, in table squares as you see them (the fight is turned round
@@ -185,12 +216,14 @@ const POP_T=.8;
 function popPos(x,y){return[clamp(x,.35,WT.COLS-.35),clamp(y,.55,WT.ROWS*2-.05)]}
 function addPop(id,x,y,amt,kind){const[fx,fy]=fpos({x,y});
   const prev=pops.find(q=>q.id===id&&q.kind===kind&&q.t>POP_T-.15);if(prev){prev.a+=amt;prev.txt=(kind==='heal'?'+':'')+prev.a;return prev}
-  const col={foe:'#fff3d6',mine:'#ff6a76',crit:'#ffd24a',skill:'#e3c8ff',heal:'#7dffa0'}[kind];
-  const q={id,kind,a:amt,x:fx+((id*37)%7-3)*.05,y:fy,t:POP_T,txt:(kind==='heal'?'+':'')+amt,col,big:kind==='crit'||kind==='skill'};pops.push(q);return q}
+  const col={foe:'#fff3d6',mine:'#ff6a76',crit:'#ffd24a',skill:'#e3c8ff',heal:'#7dffa0',coin:'#ffcf5a'}[kind];
+  const q={id,kind,a:amt,x:fx+((id*37)%7-3)*.05,y:fy,t:kind==='coin'?POP_T*1.4:POP_T,txt:kind==='coin'?'+1 ●':(kind==='heal'?'+':'')+amt,col,big:kind==='crit'||kind==='skill'||kind==='coin'};pops.push(q);return q}
 function events(B){const mine=mineSide();for(const e of WT.drain(B)){
   if(e.k==='hit'&&e.a>0){const u=B.units.find(q=>q.id===e.id);if(u)addPop(e.id,e.x,e.y,e.a,e.crit?'crit':e.sk?'skill':u.side===mine?'mine':'foe')}
   else if(e.k==='heal'&&e.a>0)addPop(e.id,e.x,e.y,e.a,'heal');
-  else if(e.k==='cast')snd('cast',.05);
+  else if(e.k==='coin'){coinN=e.n;addPop(e.id,e.x,e.y,1,'coin');snd('gold',.04)}
+  else if(e.k==='super'){snd('kill',.08)}
+  else if(e.k==='cast'||e.k==='transform'||e.k==='double')snd('cast',.05);
   else if(e.k==='die')snd('death',.06)}
   if(pops.length>48)pops.splice(0,pops.length-48)}
 
@@ -198,13 +231,13 @@ function events(B){const mine=mineSide();for(const e of WT.drain(B)){
 function safeArea(){const el=$('wtSafe');let cs=null;try{cs=el&&getComputedStyle(el)}catch(e){}const n=k=>{const v=cs?parseFloat(cs[k]):0;return isFinite(v)?v:0};
   return{t:n('paddingTop'),r:n('paddingRight'),b:n('paddingBottom'),l:n('paddingLeft')}}
 const place=(el,b)=>{if(!el||!el.style)return;if(!b){el.style.display='none';return}el.style.display='';el.style.left=b.x+'px';el.style.top=b.y+'px';el.style.width=b.w+'px';if(b.h)el.style.height=b.h+'px'};
-function layout(snap){if(!cv)return;const W=innerWidth,H=innerHeight,fightNow=!!(G&&G.phase==='fight'),side=$('wtplay').classList.contains('showside');
-  const sig=[W,H,fightNow,side].join();if(sig===laySig&&!snap)return;laySig=sig;
+function layout(snap){if(!cv)return;const W=innerWidth,H=innerHeight,fightNow=!!(G&&G.phase==='fight'),side=$('wtplay').classList.contains('showside'),infoOpen=!!(sel&&me&&WT.findUnit(me,sel));
+  const sig=[W,H,fightNow,side,infoOpen].join();if(sig===laySig&&!snap)return;laySig=sig;
   cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
-  L=layoutFor(W,H,{fight:fightNow,safe:safeArea()});const wp=$('wtplay');wp.classList.toggle('land',L.land);wp.classList.toggle('fight',fightNow);
+  L=layoutFor(W,H,{fight:fightNow,safe:safeArea(),info:infoOpen});const wp=$('wtplay');wp.classList.toggle('land',L.land);wp.classList.toggle('fight',fightNow);
   place($('wtTop'),L.top);place($('wtTrack'),L.track);place($('wtNext'),L.next);place($('wtDock'),L.dock);place($('wtInfo'),L.info);
   const sd=$('wtSide');place(sd,L.side);if(L.drawer&&!side&&sd&&sd.style)sd.style.display='none';
-  const nd=$('wtNudge');if(nd&&nd.style){nd.style.left=L.nudge.x+'px';nd.style.top=L.nudge.y+'px';nd.style.width=L.nudge.w+'px'}
+  place($('wtToast'),L.toast);place($('wtLogB'),L.logB);place($('wtLog'),L.log);
   if(L.cardH&&wp.style&&wp.style.setProperty)wp.style.setProperty('--wtcardh',L.cardH+'px');
   if(!view||snap)view=Object.assign({},L.board);trackSig=nextSig='';tableKey='';infoSig=''}
 addEventListener('resize',()=>{if(G)layout()});
@@ -227,14 +260,14 @@ function unitAt(spot){if(!spot||!me)return null;if(spot.bench!=null)return me.be
 
 // ---------- input ----------
 function planning(){return G&&G.phase==='plan'&&!me.offer&&me.alive}
-function say(t,s){banner={t,s:s||'',T:1.3}}
+function say(t,s){toast(t,s,{T:2})}
 function tapSpot(spot){if(!G||!spot)return false;const u=unitAt(spot);
   if(sel&&WT.findUnit(me,sel)){if(u&&u.id===sel){sel=null;return true}
     if(!planning()){sel=u?u.id:null;return true}
     if(spot.bench==null&&!u&&me.bench.some(b=>b&&b.id===sel)&&me.board.length>=me.lvl){say('Your table is full',`Level ${me.lvl} holds ${me.lvl} heroes. Buy XP to raise it.`);return false}
     const ok=WT.move(G,me,sel,spot);if(ok){snd('slash',.05);sel=null}return ok}
   sel=u?u.id:null;return true}
-function sellSel(){if(!planning()||!sel)return 0;const u=WT.findUnit(me,sel);if(!u)return 0;const v=WT.sell(G,me,sel);if(v){snd('gold',.08);say(`Sold ${WT.def(u.key).name}`,`+${v} gold`)}sel=null;return v}
+function sellSel(){if(!planning()||!sel)return 0;const u=WT.findUnit(me,sel);if(!u)return 0;if(WT.isLeader(me,u)){say('Your Team Leader stays',"The leader can't be sold");sel=null;return 0}const v=WT.sell(G,me,sel);if(v){snd('gold',.08);say(`Sold ${WT.def(u.key).name}`,`+${v} gold`)}sel=null;return v}
 function buyAt(i){if(!planning())return null;const k=me.shop[i];if(!k)return null;const d=WT.def(k);
   if(me.gold<d.cost){say('Not enough gold',`${d.name} costs ${d.cost}`);return null}
   const u=WT.buy(G,me,i);
@@ -256,23 +289,29 @@ addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pid)return;const d
 addEventListener('pointercancel',()=>{drag=null});
 addEventListener('keydown',e=>{if(!G||$('wtplay').hidden)return;const k=e.key.toLowerCase();
   if(k==='d'&&planning())WT.reroll(G,me);else if(k==='f'&&planning())WT.buyXp(G,me);else if(k==='e')sellSel();
+  else if(me&&me.boonOffer&&k>='1'&&k<='3')takeBoon(+k-1);
+  else if(k==='l')toggleLog();
   else if(k===' '){e.preventDefault();if(intro)endIntro();else if(planning())fight();else if(G.phase==='fight')speed=speed>1?1:6}
   else if(k>='1'&&k<='5')buyAt(+k-1);else if(k==='escape'){sel=null;if(peek)closePeek()}});
 function closePeek(){peek=false;$('wtVs').hidden=true}
 function wirePlay(){
   $('wtShop').onclick=e=>{const b=e.target.closest('[data-s]');if(b)buyAt(+b.dataset.s)};
   $('wtReroll').onclick=()=>{if(planning()&&!WT.reroll(G,me))say('Not enough gold','A new shop costs 2')};
+  $('wtBoon').onclick=e=>{const b=e.target.closest('[data-b]');if(b)takeBoon(+b.dataset.b)};
+  $('wtLogB').onclick=()=>toggleLog();
+  $('wtLog').onclick=e=>{if(e.target.closest('#wtLogX'))toggleLog(false)};
   $('wtXp').onclick=()=>{if(planning()&&!WT.buyXp(G,me))say(me.lvl>=WT.MAXLV?'Top level':'Not enough gold',me.lvl>=WT.MAXLV?'':'4 XP costs 4 gold')};
   $('wtLock').onclick=()=>{if(planning())WT.lock(G,me)};
   $('wtFight').onclick=()=>{if(intro)endIntro();else if(planning())fight();else if(G&&G.phase==='fight')speed=speed>1?1:6};
   $('wtExit').onclick=()=>quit();$('wtAgain').onclick=()=>start();$('wtBack').onclick=()=>{stop();openSetup()};
   $('wtInfo').onclick=e=>{if(e.target.closest('#wtSell'))sellSel();else if(e.target.closest('#wtClose'))sel=null};
   $('wtPick').onclick=e=>{const b=e.target.closest('[data-o]');if(b){const i=+b.dataset.o;picks=picks.includes(i)?picks.filter(x=>x!==i):picks.concat(i).slice(-2);renderPick();return}
-    if(e.target.closest('#wtPickGo')&&picks.length===2)pickStarters(picks.map(i=>me.offer[i]))};
+    const lb=e.target.closest('[data-lead]');if(lb){leadPick=+lb.dataset.lead;renderPick();return}
+    if(e.target.closest('#wtPickGo')&&picks.length===2)pickStarters(picks.map(i=>me.offer[i]),me.offer[leadPick])};
   $('wtTraitsB').onclick=()=>{$('wtplay').classList.toggle('showside');layout()};
   $('wtNext').onclick=()=>{if(!G||intro)return;if(peek){closePeek();return}const pre=WT.nextOpponent(G,me);if(pre){peek=true;showVs(pre,'peek')}};
   $('wtVs').onclick=()=>{if(intro)endIntro();else closePeek()};
-  $('wtNudge').onclick=()=>{$('wtNudge').hidden=true;nudgeT=0}}
+  $('wtToast').onclick=()=>{toasts.pop();toastSig='-'}}
 
 // ---------- the panels around the table ----------
 // a small portrait of a hero (or a camp's monster), framed in its role's colour
@@ -282,10 +321,10 @@ const traitChips=tr=>tr&&tr.length?`<span class="wtvs-tr">${tr.map(t=>`<b style=
 // the versus card: before every fight (intro), and when you tap the next-opponent chip while planning (peek)
 function showVs(pre,mode){const el=$('wtVs');if(!el)return;if(!pre){el.hidden=true;return}const info=pre.info,myTeam=me.board.map(u=>({key:u.key,star:u.star})).sort((a,b)=>WT.power(b)-WT.power(a));
   const myCarry=myTeam[0]&&myTeam[0].key;
-  const foeStats=pre.camp?`<span class="wtvs-hp">${pre.lineup.length} monsters</span><small>${pre.kind==='boss'?'A boss camp hits hard. Bring your strongest table.':'Clear it for 2 gold'+(G.round>=9?' and a hero':'')}</small>`:
+  const foeStats=pre.camp?`<span class="wtvs-hp">${pre.lineup.length} monsters</span><small>${pre.kind==='bonus'?`Weak monsters: 1 coin for each one felled, up to ${WT.BONUS_CAP}. No health lost.`:pre.kind==='boss'?'A boss camp hits hard. Bring your strongest table.':'Clear it for 2 gold'+(G.round>=9?' and a hero':'')}</small>`:
     `<span class="wtvs-hp"><i class="hp">♥</i> ${pre.hp} · Level ${pre.lvl}</span><small>${pre.ghost?'A copy of their table':pre.streak>=2?`On a ${pre.streak} win streak`:pre.streak<=-2?`Lost ${-pre.streak} in a row`:'&nbsp;'}</small>`+traitChips(pre.traits);
   el.innerHTML=`<div class="wtvsc wtglass k-${pre.kind}" role="dialog" aria-label="${esc(info.label)}">
-  <div class="wtvs-head">${badge(Object.assign({},info,{state:'now'}),{size:58})}<p><small>${mode==='peek'?'Next fight · round '+info.r:'Round '+info.r}</small><b>${pre.kind==='boss'?'Boss round':pre.camp?'Jungle camp':'Rival fight'}</b></p></div>
+  <div class="wtvs-head">${badge(Object.assign({},info,{state:'now'}),{size:58})}<p><small>${mode==='peek'?'Next fight · round '+info.r:'Round '+info.r}</small><b>${pre.kind==='bonus'?'Bonus round':pre.kind==='boss'?'Boss round':pre.camp?'Jungle camp':'Rival fight'}</b></p></div>
   <div class="wtvs-row">
     <div class="wtvs-side me"><span class="wtvs-p" style="--rc:${TEAM[0]}">${myCarry?portraitImg(myCarry):''}</span><b>You</b><span class="wtvs-hp"><i class="hp">♥</i> ${Math.max(0,me.hp)} · Level ${me.lvl}</span><div class="wtvs-team">${lineupHtml(myTeam,9)}</div></div>
     <i class="wtvs-x">VS</i>
@@ -296,7 +335,7 @@ function showVs(pre,mode){const el=$('wtVs');if(!el)return;if(!pre){el.hidden=tr
 function nextChip(pre){if(!pre)return'';const k=pre.kind;
   return`<span class="wtn-p k-${k}">${pre.carry?portraitImg(pre.carry):''}</span><span class="wtn-t"><small>${G.phase==='fight'?'Fighting':'Next'}${k==='boss'?' · Boss':''}</small><b>${esc(pre.name)}</b></span>${pre.camp?'':`<i class="wtn-hp">♥${pre.hp}</i>`}`}
 function oppCard(pre){if(!pre)return'';const info=pre.info;
-  return`<h3>${G.phase==='fight'?'Fighting now':'Next opponent'}</h3><div class="wtopp-h k-${pre.kind}">${badge(Object.assign({},info,{state:'now'}),{size:40})}<div><b>${esc(pre.name)}</b><small>${pre.camp?(pre.kind==='boss'?'Boss camp':'Jungle camp')+` · ${pre.lineup.length} monsters`:`♥ ${pre.hp} · Level ${pre.lvl}${pre.ghost?' · copy of their table':''}`}</small></div></div>
+  return`<h3>${G.phase==='fight'?'Fighting now':'Next opponent'}</h3><div class="wtopp-h k-${pre.kind}">${badge(Object.assign({},info,{state:'now'}),{size:40})}<div><b>${esc(pre.name)}</b><small>${pre.camp?(pre.kind==='bonus'?'Bonus round':pre.kind==='boss'?'Boss camp':'Jungle camp')+` · ${pre.lineup.length} monsters`:`♥ ${pre.hp} · Level ${pre.lvl}${pre.ghost?' · copy of their table':''}`}</small></div></div>
   <div class="wtvs-team">${lineupHtml(pre.lineup,9)}</div>${traitChips(pre.traits)}`}
 function renderTrack(){const el=$('wtTrack');if(!el||!L)return;const n=Math.max(4,Math.floor((L.track.w-(L.land?150:8))/(L.land?46:39)));
   const before=Math.min(3,Math.floor((n-1)/3)),tk=WT.roundTrack(G,me,before,n-1-before),sig=JSON.stringify([tk.current,n,me.history.length,G.over,G.phase==='fight']);
@@ -304,17 +343,20 @@ function renderTrack(){const el=$('wtTrack');if(!el||!L)return;const n=Math.max(
   el.innerHTML=`<ol>${tk.rounds.map(x=>`<li class="wtr s-${x.state} k-${x.kind}" title="${esc(x.label)}${x.result?' · '+(x.result==='win'?'won':x.result==='loss'?'lost':'draw'):''}">${badge(x,{size:sz})}</li>`).join('')}</ol>`+
     (boss&&L.land?`<span class="wtr-more">Next boss: round ${boss}</span>`:'')}
 function hud(dt){if(!G||!me)return;const plan=planning();
-  $('wtRound').textContent=`Round ${G.round}`;
+  const ptime=planClock();$('wtRound').textContent=roundLabel();
   $('wtHp').textContent=Math.max(0,me.hp);$('wtGold').textContent=me.gold;
   const need=WT.XPN[me.lvl];$('wtLvl').textContent=`Level ${me.lvl}`;$('wtXpF').style.width=(need?me.xp/need*100:100)+'%';
   $('wtCount').textContent=`${me.board.length}/${me.lvl} on the table`;
   $('wtIncome').textContent=plan?`Next round +${WT.BASE(G.round+1)+WT.interest(me.gold)+WT.streakGold(me.streak)} gold`:'';
-  $('wtReroll').disabled=!plan||me.gold<WT.REROLL;$('wtXp').disabled=!plan||me.gold<WT.XP_COST||me.lvl>=WT.MAXLV;
+  const rr=$('wtReroll'),rt=me.freeRolls>0?`New shop · free ×${me.freeRolls}`:`New shop · ${WT.REROLL}`;if(rr.textContent!==rt)rr.textContent=rt;
+  rr.disabled=!plan||(me.gold<WT.REROLL&&!(me.freeRolls>0));$('wtXp').disabled=!plan||me.gold<WT.XP_COST||me.lvl>=WT.MAXLV;
   $('wtLock').setAttribute('aria-pressed',!!me.locked);$('wtLock').disabled=!plan;
-  $('wtFight').textContent=plan?'Fight':G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';$('wtFight').disabled=!(plan||G.phase==='fight');
-  // the fight clock
-  const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,csig=B?(ot?'o':'')+left:'';
-  if(csig!==clockSig){clockSig=csig;$('wtClock').textContent=B?(ot?`Overtime ${left}s`:`${left}s`):''}
+  // the Fight button shows the planning clock: seconds left and a bar that drains, red for the last 3 seconds
+  const fb=$('wtFight'),ft=plan?`Fight · ${ptime}`:G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';if(fb.textContent!==ft)fb.textContent=ft;fb.disabled=!(plan||G.phase==='fight');
+  if(fb.classList){fb.classList.toggle('timed',plan);fb.classList.toggle('hurry',plan&&ptime<=3);if(fb.style&&fb.style.setProperty)fb.style.setProperty('--tf',plan&&G.planMax?(G.planT/G.planMax).toFixed(3):'0')}
+  // the fight clock, with the coins so far in the bonus round
+  const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,coins=B&&B.bonus?B.coins:-1,csig=B?(ot?'o':'')+left+'|'+coins:'';
+  if(csig!==clockSig){clockSig=csig;$('wtClock').textContent=B?(coins>=0?`● ${coins}/${WT.BONUS_CAP} · `:'')+(ot?`Overtime ${left}s`:`${left}s`):''}
   const sig=me.shop.join()+'|'+me.gold+'|'+plan+'|'+(drag&&drag.moved?1:0);
   if(sig!==shopSig){shopSig=sig;
     $('wtShop').innerHTML=me.shop.map((k,i)=>k?card(k,`data-s="${i}" ${me.gold<WT.def(k).cost||!plan?'aria-disabled="true"':''}`):'<span class="wtcard empty"></span>').join('');
@@ -324,7 +366,7 @@ function hud(dt){if(!G||!me)return;const plan=planning();
   const tr=WT.traits(me.board),rows=Object.entries(tr).sort((a,b)=>b[1].tier-a[1].tier||b[1].n-a[1].n);
   const tsig=JSON.stringify(rows.map(([t,v])=>[t,v.n]));
   if($('wtTraits').dataset.sig!==tsig){$('wtTraits').dataset.sig=tsig;
-    $('wtTraits').innerHTML=rows.length?rows.map(([t,v])=>`<li class="${v.tier?'on':''}" style="--tc:${WT.EL_COL[t]||RC(t)}"><b>${t}</b><span>${v.n}/${v.next||WT.TIERS[v.tier-1]}</span><small>${esc(v.tier?WT.traitText(t,v.tier):'At 2: '+WT.traitText(t,1))}</small></li>`).join(''):'<li><small>Two different heroes that share a role or an element switch on a bonus.</small></li>'}
+    $('wtTraits').innerHTML=rows.length?rows.map(([t,v])=>`<li class="${v.tier?'on':''}" style="--tc:${WT.EL_COL[t]||RC(t)}"><b>${t}</b>${pipsHtml(v)}<span>${v.n}${v.next?'/'+v.next:''}</span><small>${esc(v.tier?WT.traitText(t,v.tier):'At 2: '+WT.traitText(t,1))}${v.tier&&v.next?esc(` · At ${v.next}: `+WT.traitText(t,v.tier+1)):''}</small></li>`).join(''):'<li><small>Two different heroes that share a type (a role or an element) switch on a bonus, stronger at 4 and 6.</small></li>'}
   // commanders' health, with your next opponent marked
   const pre=me.alive&&!G.over?WT.nextOpponent(G,me):null;
   const psig=G.players.map(p=>p.hp+'/'+p.alive).join()+'|'+(pre&&pre.id);
@@ -335,16 +377,43 @@ function hud(dt){if(!G||!me)return;const plan=planning();
   if(nsig!==nextSig){nextSig=nsig;$('wtNext').innerHTML=nextChip(pre);$('wtNext').disabled=!pre;$('wtNext').setAttribute('aria-label',pre?`Next opponent: ${pre.name}. Show their table`:'No opponent');
     $('wtOpp').innerHTML=oppCard(pre)}
   renderTrack();
-  // a gentle word when gold piles up, once a round for each reason; it fades after a few seconds or on a tap
+  // a gentle word when gold piles up, once a round for each reason, as a toast that fades after a few seconds or on a tap
   const nu=WT.goldNudge(G,me),gs=$('wtGoldS');if(gs&&gs.classList)gs.classList.toggle('rich',!!nu);
-  if(nu){const key=G.round+nu.kind;if(key!==nudgeSeen){nudgeSeen=key;nudgeT=7;$('wtNudge').innerHTML=`<span class="wtnudge wtglass"><i class="gd">●</i> ${esc(nu.text)}</span>`;$('wtNudge').hidden=false}}
-  if(nudgeT>0){nudgeT-=dt||0;if(nudgeT<=0||!nu){nudgeT=0;$('wtNudge').hidden=true}}
-  info()}
-function info(){const bx=$('wtInfo'),u=sel&&me?WT.findUnit(me,sel):null;const sig=u?u.id+'.'+u.star+'.'+planning():'';if(sig===infoSig)return;infoSig=sig;
-  if(!u){bx.hidden=true;bx.innerHTML='';return}const d=WT.def(u.key),s=WT.stats(u.key,u.star);bx.hidden=false;
-  bx.innerHTML=`<div class="wti wtglass" style="--rc:${RC(d.role)}"><span class="wtc-art">${portraitImg(u.key)}</span><div><b>${esc(d.name)} ${'★'.repeat(u.star)}</b><small>${d.role} · ${d.el} · ${d.cost} gold</small>
-  <p>Health ${Math.round(s.hp)} · Damage ${Math.round(s.ad)} · ${s.rng>2?'Ranged':'Melee'}</p><p><b>${esc(d.skill.n)}</b>: ${esc(d.skill.d)}</p></div>
-  <div class="wtib">${planning()?`<button class="back" type="button" id="wtSell">Sell for ${WT.sellValue(u)}</button>`:''}<button class="back" type="button" id="wtClose">Close</button></div></div>`}
+  if(nu){const key=G.round+nu.kind;if(key!==nudgeSeen){nudgeSeen=key;toast('Gold',nu.text,{T:7,kind:'gold',key:'nudge'})}}
+  else if(toasts.some(q=>q.key==='nudge'))toasts=toasts.filter(q=>q.key!=='nudge');
+  renderToast(dt);renderBoon();renderLog();info()}
+// seconds left to plan (-1 when the clock isn't running), and the top bar's round, which stays on the round
+// you went out in after a knockout
+function planClock(){return G&&me&&G.phase==='plan'&&me.alive&&!me.offer&&!G.over?Math.max(0,Math.ceil(G.planT||0)):-1}
+function roundLabel(){if(!G)return'';const t=planClock();return`Round ${WT.displayRound(G,me)}`+(t>=0?` · ${t}s`:'')}
+// tier pips: one for each of 2, 4 and 6 heroes of a type, lit when reached
+const pipsHtml=v=>`<i class="wtpips" aria-label="Tier ${v.tier} of 3">${WT.TIERS.map((n,i)=>`<em class="${v.tier>i?'on':''}">${n}</em>`).join('')}</i>`;
+// ---------- the battle log: every round's pairings, newest first ----------
+function toggleLog(on){logOpen=on==null?!logOpen:!!on;logSig='';renderLog();return logOpen}
+const who=x=>!x?'?':x.human?'You':esc(x.name);
+function logRow(f){let res,cls='',lost='';
+  if(f.camp){res=f.winner==null?'Fighting':f.bonus?`+${f.coins} gold`:f.winner==='a'?'Cleared':'Held';cls=f.winner==null?'live':f.bonus||f.winner==='a'?'win':'loss';
+    if(f.lostA)lost=`${who(f.a)} lost ${f.lostA} ♥`}
+  else{res=f.winner==null?'Fighting':f.winner==='draw'?'Draw':`${f.winner==='a'?who(f.a):who(f.b)} won`;cls=f.winner==null?'live':f.winner==='draw'?'draw':'done';
+    if(f.winner!=null)lost=`${who(f.a)} −${f.lostA} ♥ · ${who(f.b)}${f.ghost?' (copy)':''} −${f.lostB} ♥`}
+  return`<li class="${f.mine?'mine':''} ${cls}"><span class="wtlog-p">${who(f.a)} <i>vs</i> ${f.camp?esc(f.b.name):who(f.b)+(f.ghost?' (copy)':'')}</span><b class="wtlog-r">${res}</b>${lost?`<small>${lost}</small>`:''}</li>`}
+const kindName=R=>R.live?'Fighting now':R.kind==='bonus'?'Bonus round':R.kind==='boss'?'Boss camp':R.kind==='camp'?'Jungle camp':'Rival fights';
+function renderLog(){const el=$('wtLog'),bt=$('wtLogB');if(!el||!G)return;if(bt&&bt.setAttribute)bt.setAttribute('aria-expanded',String(logOpen));
+  if(!logOpen){el.hidden=true;logSig='';return}
+  const B=G.phase==='fight'&&G.mine?G.mine.B:null,sig=[G.log.length,G.phase,B?B.over:'',G.round].join('|');if(sig===logSig&&!el.hidden)return;logSig=sig;
+  el.hidden=false;el.innerHTML=logHtml()}
+function logHtml(){const rows=G?WT.battleLog(G,me):[];
+  return`<div class="wtlog-h"><h3>Battle log</h3><button class="back" type="button" id="wtLogX">Close</button></div><div class="wtlog-b">`+
+    (rows.length?rows.map((R,i)=>`<details class="k-${R.kind}" ${i===0?'open':''}><summary><b>Round ${R.r}</b><small>${kindName(R)}</small></summary><ul>${R.fights.map(logRow).join('')}</ul></details>`).join('')
+      :`<p class="cbmeta">No fights yet. Every round's pairings show here, newest on top.</p>`)+'</div>'}
+function info(){const bx=$('wtInfo'),u=sel&&me?WT.findUnit(me,sel):null,lead=!!u&&WT.isLeader(me,u);const sig=u?u.id+'.'+u.star+'.'+planning()+'.'+lead:'';if(sig===infoSig)return;infoSig=sig;
+  if(!u){bx.hidden=true;bx.innerHTML='';return}bx.hidden=false;bx.innerHTML=infoHtml(u)}
+function infoHtml(u){const lead=WT.isLeader(me,u),d=WT.def(u.key),s=WT.stats(u.key,u.star),S=d.sup,on=lead&&u.star>=3;
+  const supNote=lead?(on?'Switched on.':`Switches on at ★★★ (now ${'★'.repeat(u.star)}).`):'Only works for your Team Leader, at ★★★.';
+  return`<div class="wti wtglass${lead?' lead':''}" style="--rc:${RC(d.role)}"><span class="wtc-art">${portraitImg(u.key)}</span><div><b>${lead?'<span class="wtcrown">♛</span> ':''}${esc(d.name)} ${'★'.repeat(u.star)}</b><small>${d.role} · ${d.el} · ${d.cost} gold${lead?' · Team Leader':''}</small>
+  <p>Health ${Math.round(s.hp)} · Damage ${Math.round(s.ad)} · ${s.rng>2?'Ranged':'Melee'}</p><p><b>${esc(d.skill.n)}</b>: ${esc(d.skill.d)}</p>
+  <p class="wtsuper${on?' on':''}"><b>♛ Super · ${esc(S.n)}</b>: ${esc(S.d)}. <em>${supNote}</em></p></div>
+  <div class="wtib">${planning()?(lead?`<span class="wtnosell">The leader can't be sold</span>`:`<button class="back" type="button" id="wtSell">Sell for ${WT.sellValue(u)}</button>`):''}<button class="back" type="button" id="wtClose">Close</button></div></div>`}
 
 // ---------- drawing ----------
 const IMG={};
@@ -397,25 +466,19 @@ function draw(dt){if(!g||!view)return;const W=innerWidth,H=innerHeight;g.setTran
     g.globalAlpha=Math.min(1,q.t/.22);g.font=`800 ${fs}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.lineJoin='round';g.lineWidth=Math.max(3,fs*.22);g.strokeStyle='rgba(10,6,4,.92)';
     const txt=q.txt+(q.kind==='crit'?'!':'');g.strokeText(txt,a,b);g.fillStyle=q.col;g.fillText(txt,a,b);g.globalAlpha=1}
   pops=pops.filter(q=>q.t>0);
-  if(drag&&drag.moved){const u=WT.findUnit(me,drag.id);if(u){g.globalAlpha=.85;hero(u.key,u.star,drag.x,drag.y+us*.35,us,0,{ring:TEAM[0]});g.globalAlpha=1}}
-  if(banner){banner.T-=dt;if(banner.T<=0)banner=null;else{const a=Math.min(1,banner.T*2),cx=view.ox+view.w/2,cy=view.oy+view.sy*WT.ROWS;g.globalAlpha=a;
-    const bw=Math.min(view.w*.96,460),bh=banner.s?62:44,gr=g.createLinearGradient(0,cy-bh/2,0,cy+bh/2);gr.addColorStop(0,'rgba(40,30,20,.94)');gr.addColorStop(1,'rgba(12,9,7,.94)');
-    g.fillStyle=gr;rrect(g,cx-bw/2,cy-bh/2,bw,bh,12);g.fill();g.strokeStyle='rgba(255,207,90,.6)';g.lineWidth=1.5;g.stroke();
-    g.textAlign='center';g.fillStyle='#ffe7ad';g.font='800 20px Cinzel,serif';g.fillText(banner.t,cx,cy+(banner.s?-4:7));
-    if(banner.s){g.fillStyle='#ecdcc0';g.font='600 15px "Barlow Condensed",sans-serif';g.fillText(banner.s,cx,cy+19)}g.globalAlpha=1}}}
+  if(drag&&drag.moved){const u=WT.findUnit(me,drag.id);if(u){g.globalAlpha=.85;hero(u.key,u.star,drag.x,drag.y+us*.35,us,0,{ring:TEAM[0],crown:u.id===me.leader});g.globalAlpha=1}}}
 function planLayer(){const plan=planning(),us=Math.min(view.sx,view.sy*1.1);
   // where the selected hero could go
   if(plan&&sel){const room=me.board.length<me.lvl||me.board.some(u=>u.id===sel);g.fillStyle='rgba(255,207,90,.16)';
     for(let r=0;r<WT.ROWS;r++)for(let c=0;c<WT.COLS;c++){const taken=me.board.some(u=>u.c===c&&u.r===r);if(!taken&&!room)continue;const[x,y]=P(c,WT.ROWS+r);rrect(g,x+4,y+4,view.sx-8,view.sy-8,6);g.fill()}}
-  // scouting: your next opponent's table, faint, where it will stand when the fight starts
+  // scouting: your next opponent's table, faint, where it will stand when the fight starts (the chip on top names them)
   const pre=G.over||!me.alive?null:WT.nextOpponent(G,me);
-  if(pre&&pre.lineup.length){g.globalAlpha=.42;for(const u of pre.lineup.slice().sort((a,b)=>b.r-a.r)){const[x,y]=P(WT.COLS-u.c-.5,WT.ROWS-u.r-.5+.28);hero(u.key,u.star,x,y,us*.92,-1,{ring:pre.kind==='boss'?'#ff8a3a':TEAM[1],noCost:1})}g.globalAlpha=1;
-    const[tx,ty]=P(WT.COLS/2,.42);g.textAlign='center';g.fillStyle='rgba(255,231,173,.75)';g.font=`700 ${Math.max(12,us*.24)|0}px Cinzel,serif`;g.fillText((pre.camp?pre.name:pre.name+(pre.ghost?' (copy)':''))+' · scouting',tx,ty)}
+  if(pre&&pre.lineup.length){g.globalAlpha=.42;for(const u of pre.lineup.slice().sort((a,b)=>b.r-a.r)){const[x,y]=P(WT.COLS-u.c-.5,WT.ROWS-u.r-.5+.28);hero(u.key,u.star,x,y,us*.92,-1,{ring:pre.kind==='boss'?'#ff8a3a':pre.kind==='bonus'?'#ffcf5a':TEAM[1],noCost:1})}g.globalAlpha=1}
   else{const[tx,ty]=P(WT.COLS/2,WT.ROWS/2);g.textAlign='center';g.fillStyle='rgba(255,231,173,.35)';g.font=`700 ${Math.max(12,us*.3)|0}px Cinzel,serif`;g.fillText('Your rival sets up here',tx,ty)}
   const list=me.board.slice().sort((a,b)=>a.r-b.r);
-  for(const u of list){if(drag&&drag.moved&&drag.id===u.id)continue;const[x,y]=P(u.c+.5,WT.ROWS+u.r+.8);hero(u.key,u.star,x,y,us,0,{ring:TEAM[0],sel:u.id===sel})}}
+  for(const u of list){if(drag&&drag.moved&&drag.id===u.id)continue;const[x,y]=P(u.c+.5,WT.ROWS+u.r+.8);hero(u.key,u.star,x,y,us,0,{ring:TEAM[0],sel:u.id===sel,crown:u.id===me.leader})}}
 function bench(){const us=Math.min(view.sx*BW,view.sy*BENCH_H)*.92;
-  for(let i=0;i<WT.BENCH;i++){const u=me.bench[i];if(!u||(drag&&drag.moved&&drag.id===u.id))continue;const[hx,hy]=P((i+.5)*BW,BENCH_Y+BENCH_H*.86);hero(u.key,u.star,hx,hy,us,0,{ring:TEAM[0],sel:u.id===sel})}}
+  for(let i=0;i<WT.BENCH;i++){const u=me.bench[i];if(!u||(drag&&drag.moved&&drag.id===u.id))continue;const[hx,hy]=P((i+.5)*BW,BENCH_Y+BENCH_H*.86);hero(u.key,u.star,hx,hy,us,0,{ring:TEAM[0],sel:u.id===sel,crown:u.id===me.leader})}}
 // one hero standing at screen point x,y (its feet), size s
 function hero(key,star,x,y,s,face,o){o=o||{};const d=WT.def(key),img=sprite(key,d&&d.art),sz=s*(o.small?.75:o.fight?1:1.1),a0=g.globalAlpha;
   // a dark base under the hero, ringed in its side's colour
@@ -425,11 +488,17 @@ function hero(key,star,x,y,s,face,o){o=o||{};const d=WT.def(key),img=sprite(key,
   if(img){g.save();g.translate(x,y);if(face<0)g.scale(-1,1);g.drawImage(img,-sz/2,-sz*.84,sz,sz);g.restore()}
   else{g.fillStyle=d?d.c1:'#999';circ(g,x,y-sz*.3,sz*.24);g.fill();g.fillStyle='#fff';g.font=`800 ${sz*.22|0}px sans-serif`;g.textAlign='center';g.fillText(d?d.name[0]:'?',x,y-sz*.24)}
   if(star>1&&!o.fight){g.fillStyle='#ffcf5a';g.font=`900 ${Math.max(10,s*.22)|0}px sans-serif`;g.textAlign='center';g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=3;const t='★'.repeat(star);g.strokeText(t,x,y-sz*.88);g.fillText(t,x,y-sz*.88)}
-  if(d&&!d.creep&&!o.noCost){g.fillStyle=COSTC[d.cost];g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=1;circ(g,x+sz*.3,y-sz*.04,Math.max(3,s*.075));g.fill();g.stroke()}}
+  if(d&&!d.creep&&!o.noCost){g.fillStyle=COSTC[d.cost];g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=1;circ(g,x+sz*.3,y-sz*.04,Math.max(3,s*.075));g.fill();g.stroke()}
+  // the Team Leader's crown, glowing once its super is on
+  if(o.crown){const fs=Math.max(12,s*.3)|0,cx=x-sz*.3,cy=y-sz*(o.fight?.78:.7);g.font=`900 ${fs}px sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(20,10,0,.85)';
+    if(o.supOn){g.shadowColor='#ffcf5a';g.shadowBlur=10}g.strokeText('♛',cx,cy);g.fillStyle='#ffd24a';g.fillText('♛',cx,cy);g.shadowBlur=0}}
 function fightLayer(B,dt){const mine=mineSide(),us=Math.min(view.sx,view.sy*1.1);
   const list=B.units.filter(u=>!u.dead).slice().sort((a,b)=>fpos(a)[1]-fpos(b)[1]);
-  for(const u of list){const[fx,fy]=fpos(u),[x,y]=P(fx,fy+.28),face=(mine===1?-u.face:u.face),s=us*(u.small?.7:.94);
-    hero(u.key,u.star,x,y,s,face,{ring:TEAM[u.side===mine?0:1],noCost:1,small:u.small,fight:1});
+  for(const u of list){const[fx,fy]=fpos(u),[x,y]=P(fx,fy+.28),face=(mine===1?-u.face:u.face),s=us*(u.small?.7:.94)*(u.bigT>0?1.3:1),dbl=u.kind==='clone';
+    // shadow doubles are drawn faint, and a transformed hero is drawn bigger
+    if(dbl)g.globalAlpha=.55;
+    hero(u.key,u.star,x,y,s,face,{ring:dbl?'#9a7cff':TEAM[u.side===mine?0:1],noCost:1,small:u.small,fight:1,crown:u.lead,supOn:!!u.sup});
+    g.globalAlpha=1;
     if(u.stunT>0){g.fillStyle='#ffe07a';g.font=`700 ${s*.26|0}px sans-serif`;g.textAlign='center';g.fillText('✦',x,y-s*1.02)}
     if(u.sh>0){g.strokeStyle='rgba(200,230,255,.8)';g.lineWidth=2;circ(g,x,y-s*.4,s*.44);g.stroke()}
     if(u.stealthT>0){g.fillStyle='rgba(10,10,20,.5)';circ(g,x,y-s*.4,s*.38);g.fill()}
@@ -441,7 +510,9 @@ function fightLayer(B,dt){const mine=mineSide(),us=Math.min(view.sx,view.sy*1.1)
     if(u.star>1){g.fillStyle='#ffcf5a';g.font=`900 ${Math.max(9,s*.17)|0}px sans-serif`;g.textAlign='center';g.fillText('★'.repeat(u.star),x,by-3)}}
   for(const p of B.proj){const[ax,ay]=fpos(p),[x,y]=P(ax,ay);g.fillStyle=p.col||'#fff';g.shadowColor=p.col||'#fff';g.shadowBlur=10;circ(g,x,y,Math.max(2.5,us*(p.big?.12:.07)));g.fill();g.shadowBlur=0}
   for(const f of B.fx){const[ax,ay]=fpos(f),[x,y]=P(ax,ay),k=Math.max(0,f.t/f.T),col=f.col||'#fff';g.globalAlpha=k;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=2.5;
-    if(f.k==='boom'||f.k==='heal'||f.k==='shield'||f.k==='ring'||f.k==='buff'||f.k==='deploy'){g.beginPath();g.ellipse(x,y,(f.r||1)*view.sx*(1.1-k*.4),(f.r||1)*view.sy*(1.1-k*.4),0,0,7);g.stroke();g.globalAlpha=k*.25;g.fill()}
+    if(f.k==='super'){const[cx,cy]=P(...popPos(ax,ay-1.3-(1-k)*.5));g.beginPath();g.ellipse(x,y,(f.r||1.5)*view.sx*(1.2-k*.5),(f.r||1.5)*view.sy*(1.2-k*.5),0,0,7);g.lineWidth=4;g.stroke();
+      g.font=`900 ${Math.max(14,us*.32)|0}px Cinzel,serif`;g.textAlign='center';g.lineWidth=3.5;g.strokeStyle='rgba(10,6,4,.9)';g.strokeText('♛ '+(f.n||''),cx,cy);g.fillStyle='#ffd24a';g.fillText('♛ '+(f.n||''),cx,cy)}
+    else if(f.k==='boom'||f.k==='heal'||f.k==='shield'||f.k==='ring'||f.k==='buff'||f.k==='deploy'||f.k==='grow'){g.beginPath();g.ellipse(x,y,(f.r||1)*view.sx*(1.1-k*.4),(f.r||1)*view.sy*(1.1-k*.4),0,0,7);g.stroke();g.globalAlpha=k*.25;g.fill()}
     else if(f.k==='line'){const dx=mine===1?-f.dx:f.dx,dy=mine===1?-f.dy:f.dy;g.lineWidth=us*.25;g.beginPath();g.moveTo(x,y);g.lineTo(x+dx*f.len*view.sx,y+dy*f.len*view.sy);g.stroke()}
     else if(f.k==='bolt'){g.beginPath();g.moveTo(x,y-us*2);g.lineTo(x+us*.15,y-us);g.lineTo(x-us*.1,y-us*.8);g.lineTo(x,y);g.stroke()}
     else if(f.k==='arc'||f.k==='dash'||f.k==='blink'){const[bx2,by2]=fpos({x:f.x2,y:f.y2}),[x2,y2]=P(bx2,by2);g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke()}
@@ -459,5 +530,6 @@ window.wartableOpen=openSetup;
 window.wartableUI={open:openSetup,start,stop,frame:dt=>G&&frame(dt),state:()=>G,me:()=>me,pick:pickStarters,buy:buyAt,tap:tapSpot,sell:sellSel,fight,
   skip:()=>{speed=6;if(intro)endIntro()},select:id=>{sel=id},selected:()=>sel,view:()=>view,layout:()=>L,P,spotAt,mineSide,
   layoutFor,rivalRect,overlaps,badge,overSummary,popPos,intro:()=>intro,
+  boon:takeBoon,logHtml,infoHtml,roundLabel,planClock,pipsHtml,toasts:()=>toasts.map(q=>({t:q.t,s:q.s,kind:q.kind,key:q.key})),toggleLog,logOpen:()=>logOpen,
   pops:()=>pops.map(q=>({x:q.x,y:q.y,t:q.t,a:q.a,kind:q.kind,drawn:popPos(q.x,q.y-.62-(POP_T-q.t)*.55)}))};
 })();

@@ -11,11 +11,25 @@ It follows the rules most auto-battlers share (a shared hero pool, a five-card s
 
 ## How a game goes
 
-1. **Start.** 4 or 8 commanders (you plus AI rivals at Easy, Normal or Hard). Everyone has 100 health and picks 2 of 5 offered 1-cost heroes.
-2. **Plan.** Buy from your five-card shop, place heroes on your 7 x 4 half of the table, keep spares on an 8-slot bench. You can buy a new shop, buy XP, lock the shop, and sell heroes.
-3. **Fight.** Heroes walk, attack and cast on their own for 30 seconds, then 10 seconds of overtime where every hit does 50% more. You face a rival (or, with an odd number left, a copy of a rival's table). Pairings are drawn when planning starts (`G.next`, from their own random stream), so the screen can show who you face next; `beginFight` uses them unless someone went out in between.
+1. **Start.** 4, 6 or 8 commanders: you plus 3, 5 or 7 AI rivals (`WT.LOBBY`) at Easy, Normal or Hard. Everyone has 100 health and picks 2 of 5 offered 1-cost heroes, then crowns one of the two as **Team Leader** (see below).
+2. **Plan.** Buy from your five-card shop, place heroes on your 7 x 4 half of the table, keep spares on an 8-slot bench. You can buy a new shop, buy XP, lock the shop, and sell heroes. A **12 second clock** (`WT.PLAN_TIME`) runs while you plan; when it reaches 0 the fight starts on its own. It waits while you pick your first heroes, and a boon round adds 8 seconds (`BOON_TIME`). `WT.tickPlan(G, dt)` counts it down and says when time is up.
+3. **Fight.** Heroes move, attack and cast on their own for 30 seconds, then 10 seconds of overtime where every hit does 50% more. You face a rival (or, with an odd number left, a copy of a rival's table). Pairings are drawn when planning starts (`G.next`, from their own random stream), so the screen can show who you face next; `beginFight` uses them unless someone went out in between.
 4. **Damage.** The loser takes the stage damage plus damage for each enemy hero still standing. A draw costs both sides the stage damage.
 5. **Out.** At 0 health you are out and your heroes go back to the pool. The last one standing wins; everyone else gets a place.
+
+**Boon shop.** At the start of rounds 4, 7, 10 and every third round after (so after rounds 3, 6, 9...), every commander is offered three boons and picks one (`WT.boonOffer`, `WT.chooseBoon`). The AI picks straight away (`WT.aiBoon`: training for a type it already runs, gold for an economy commander, free shops for a reroller); a choice you leave open is settled with the first one when the fight starts.
+
+| Boon | Effect |
+|---|---|
+| Type training | Your heroes of one type (offered from the types on your table) get 15% more health and 10% more damage. Stacks. |
+| Relic (each once) | War Horn: +8% damage. Bulwark: +10% health. Swift Quiver: +8% attack speed. Mana Font: +30 mana at the start of every fight. |
+| Gold | 4 + 1 per 3 rounds, up to 10 |
+| Free shops | Your next 3 new shops cost nothing |
+| Free hero | A hero of cost (your level / 2, rounded up) from the shared pool joins your bench |
+
+Boons are kept on the commander (`p.boons`) and turned into battle modifiers by `WT.modsOf(p)`.
+
+**Bonus round.** Round 5 (`WT.BONUS_ROUND`) is a bonus level: every commander fights a wave of 24 weak monsters (wolves and raptors at 20% strength, `WT.bonusWave()`). Each monster felled drops 1 coin, up to 20 (`WT.bonusCoins`, `BONUS_CAP`), paid as gold when the round ends. Nobody loses health or a streak in it. The screen pops "+1 ●" over each monster that falls, counts the coins next to the fight clock, and shows the total in a toast at the end.
 
 Rounds 1, 2, 9, 15, 21 and every sixth round after are **jungle camps** built from the game's own monsters (wolves, raptors, golems, brutes, sentinels, drakes, the stone titan). A cleared camp pays 2 gold, and from round 9 also a hero one cost tier above your level's usual. A camp that holds costs a little health and no streak.
 
@@ -60,11 +74,13 @@ All 50 heroes take part. Each has a cost (11 / 12 / 11 / 8 / 8 heroes at cost 1 
 - **Own kit.** Each hero keeps its basic attack style (cleave, splash, bounce, chain, pierce, lifesteal, frost, heal and the rest), its finisher, and one of its three skills turned into a table skill (strike, line, blast, storm, heal, shield, boost, taunt, summon or vanish). Skills fire when mana is full; mana fills from attacking and from taking damage.
 - **`TUNE`** is a per-hero multiplier on health, damage and skill power fitted by the balance tool so every hero sits near 50% against the others of its cost.
 
-## Bonuses (2 / 4 / 6 different heroes)
+## Types and bonuses (2 / 4 / 6 different heroes)
+
+Every hero has two types: its role and its element. Two, four or six different heroes of a type switch on that type's bonus, each milestone with stats specific to the type. The side panel lists every type on your table with three pips (2, 4, 6) lit for the milestones reached, the count toward the next one and what the next one adds.
 
 | Bonus | Effect at 2 / 4 / 6 |
 |---|---|
-| Tank | Tanks gain 14 / 30 / 55% health |
+| Tank | Tanks gain 12 / 25 / 45% health and 6 / 10 / 16% armour. From 4 Tanks, a Tank that drops below half health transforms once (grows, shields up for 25% of its health, hits 25% harder and cleaves for 4 seconds). |
 | Fighter | Fighters heal 15 / 25 / 40% of the damage they deal |
 | Assassin | Assassins crit 25 / 40 / 60% of the time for 1.6x damage |
 | Mage | Mages' skills are 40 / 75 / 120% stronger |
@@ -74,9 +90,36 @@ All 50 heroes take part. Each has a cost (11 / 12 / 11 / 8 / 8 heroes at cost 1 
 | Flame | Flame heroes' hits burn for 8 / 16 / 28% extra |
 | Frost | Every enemy attacks 7 / 14 / 24% slower |
 | Storm | Storm heroes fill mana 30 / 60 / 110% faster |
-| Shadow | Shadow heroes deal 30 / 55 / 90% more to foes under half health |
+| Shadow | Every 8 / 6 / 4.5 seconds each Shadow hero leaves a shadow double with 30 / 40 / 50% of its health and damage, which lasts 5 seconds |
 
-Two copies of the same hero count once. Apart from bonuses, every Assassin leaps to the enemy's back line once at the start of a fight.
+Two copies of the same hero count once.
+
+**Clones and transforms from the main game.** The heroes whose kit spawns clones (Reaver, Nyx, Kitsu, Corvin: `WT.CLONERS`) also leave a shadow double whenever they cast their table skill. The heroes that transform in the main game (Grumhorn, Kestrel, Emberhide: `WT.SHIFTERS`) cast a transform: they grow huge, shield up, attack faster and cleave. Doubles are drawn faint and small, at most two per hero at a time, and never count toward winning a fight or toward the damage the loser takes.
+
+## Team Leader and supers
+
+At the start you crown one of your two starters as Team Leader (`p.leader`). The leader wears a crown on the table, on the bench and in fights, and can never be sold (`WT.sell` refuses it; the AI keeps it on its table). When three copies join into a star hero, the star hero keeps the crown.
+
+Every hero has one super of its own (`def(key).sup`, from `WT.superFor`), named after its ultimate in the main game and shaped by what that ultimate does. It only works for the leader, once the leader reaches ★★★ (`WT.superOn(p)`): the leader's first skill of every fight becomes the super, and so does every third skill after that. The hero card shows every hero's super with a note on whether it is switched on.
+
+| Ultimate in the main game | Super on the table |
+|---|---|
+| On one target | Assassinate: appears beside the weakest foe, 3.2x skill power (more the more health it has lost), 1.5s stun |
+| On a point | Quake: 2.2x skill power in a wide ring and a 1.2s stun |
+| Along a line | Rampage: charges through a line for 2.4x skill power and a 1s stun |
+| On itself (Tank, Support) | Rally: shields every ally for 30% of its health and heals 21% |
+| On itself (Mage, Marksman) | Barrage: 1.3x skill power on every foe |
+| On itself (Fighter, Assassin) | Fury: grows huge for 6 seconds, attacks 60% faster, hits 40% harder, cleaves and heals 25% of the damage it deals |
+
+## How heroes move in a fight
+
+Each hero moves at its role's speed (`spd`) and picks its target by role (`WT.pickTarget`, which the tests call directly):
+
+- **Shooters** (any hero with range over 2) hold their spot for the first 1.2 seconds (`MOVE.hold`) while the front lines meet, then fire from range at the nearest foe.
+- **Assassins** walk forward, and after 0.8 seconds (`MOVE.blink`) pick a target with `WT.assassinTarget`: the enemy backline hero with the lowest health share, or the weakest foe if there is no backline. They blink to appear beside it and attack.
+- **Tanks** walk to the nearest enemy and lock on, keeping that target until it falls even if another foe comes closer.
+- **Everyone else** attacks the nearest enemy.
+- A taunt overrides all of these.
 
 ## Player damage
 
@@ -108,7 +151,7 @@ Each AI has a style and a level.
 
 **Stars against cost.** A 2 star 1-cost beats a 1 star 3-cost 92% of the time, and a 2 star 2-cost beats a 1 star 4-cost 81%. A 3 star 1-cost against a 2 star 4-cost is 63%, close enough to even that saving for a 3 star is a real choice. A 2 star 3-cost beats a 1 star 5-cost 72%.
 
-**Bonuses.** A 4-hero team holding a 2-piece bonus fights the same rival with its bonuses off and on, 80 fights each (about 8 points of noise). Each 2-piece bonus is worth **+13 to +34 points**. Marksman (+34) and Tank (+29) are the strongest at 2; both were cut twice from +37 and +36.
+**Bonuses.** A 4-hero team holding a 2-piece bonus fights the same rival with its bonuses off and on, 80 fights each (about 8 points of noise). Each 2-piece bonus is worth **+13 to +34 points**. Marksman (+34) and Tank (+29) are the strongest at 2; both were cut twice from +37 and +36. After the types upgrade (Tank armour, Shadow doubles, movement by role) the same report reads +16 to +30: Tank +30, Marksman +29, Storm +28, Frost +26, Assassin +22, Shadow +21, Support +21, Stone +21, Flame +17, Fighter +16, Mage +16. Every hero still scores 48% to 56% inside its cost.
 
 **Lobbies (100 AI-only games each).**
 
@@ -116,6 +159,9 @@ Each AI has a style and a level.
 |---|---|---|
 | 4 commanders (Normal, Easy, Normal, Hard) | 25.1 (19-30) | Hard places 2.12 on average and wins 39%, Normal 2.24 / 28%, Easy 3.40 / 4% |
 | 8 commanders (all Normal) | 29.0 (25-35) | Tempo places 4.08, Econ 4.26, Reroll 5.13 (4.5 is even) |
+| After the upgrade: 4 commanders | 24.3 (20-29) | Hard 1.98 / 40%, Normal 2.25 / 28%, Easy 3.52 / 3% |
+| After the upgrade: 6 commanders (40 games) | 26.7 (23-31) | The AI took type training most, then gold, free shops, relics and heroes |
+| After the upgrade: 8 commanders | 28.4 (25-34) | Tempo 3.13, Econ 4.52, Reroll 5.83 |
 
 The three styles are within half a place of each other in a lobby of 4. In a lobby of 8 the reroll style is the weakest, because eight commanders share the cheap copies it hunts; this matches the genre, where rerolling pays off when few rivals want the same heroes.
 
@@ -123,14 +169,20 @@ The three styles are within half a place of each other in a lobby of 4. In a lob
 
 - The War Table tile sits under the Hero Cards tile on the Mini games screen and opens the setup screen (lobby size, AI level, your record, the rules).
 - The table is drawn on a canvas with your half at the bottom, the rival's half on top, and your bench under it. In a fight where you are the second side, the fight is turned round so you are still at the bottom.
-- The layout is worked out from the window size by `layoutFor(W, H, {fight, safe})`, which touches no DOM so the tests check it at any size. Squares may be up to 45% wider than tall on a wide screen (30% taller than wide on a phone), so the table fills its space instead of sitting in a small square.
-- **Wide screen (desktop 1280 x 800):** stats bar and the next-opponent chip on top, the round track over the table, the table in the middle (about 660 x 640), the side panel on the left (next opponent, bonuses, commanders; a tapped hero's card sits at its bottom), the shop on the right as a column of rows with the buttons under it.
-- **Phone held upright (iPhone 390 x 844):** stats bar, round track and next-opponent chip on top, the table across the full width, the shop and buttons along the bottom; bonuses and commanders behind the Bonuses button. In a fight the shop and bench fold away and the table glides down into their room, so the squares grow by about a third. A tapped hero's card rises over the shop, never over the rival's half. Notch and home bar room come from `env(safe-area-inset-*)`, read through the `#wtSafe` element.
+- The layout is worked out from the window size by `layoutFor(W, H, {fight, safe, info})`, which touches no DOM so the tests check it at any size. Squares may be up to 45% wider than tall on a wide screen (30% taller than wide on a phone), so the table fills its space instead of sitting in a small square.
+- **Wide screen (desktop 1280 x 800):** stats bar and the next-opponent chip on top, the round track and the Log button over the table, the table in the middle (about 660 x 640), the side panel on the left (next opponent, bonuses, commanders), the shop on the right as a column of rows with the buttons under it. A tapped hero's card takes the bottom of the left column and the side panel shrinks above it (it used to cover the Bonuses and Commanders lists).
+- **Phone held upright (iPhone 390 x 844):** stats bar, round track, Log button and next-opponent chip on top, the table across the full width, the shop and buttons along the bottom; bonuses and commanders behind the Bonuses button. In a fight the shop and bench fold away and the table glides down into their room, so the squares grow by about a third. A tapped hero's card rises over the shop, never over the rival's half. Notch and home bar room come from `env(safe-area-inset-*)`, read through the `#wtSafe` element.
 - **Round track:** a badge for every round, drawn as SVG by `badge()` from `WT.roundInfo(r)`: a shield for a rival fight (its metal and pips show the stage), a green medallion for a jungle camp (the glyph is its leading monster), a spiked crimson crest for a boss camp (a camp led by a 4 or 5 cost monster: drakes, the stone titan). A triangle marks a new stage. Done rounds fade and carry your result; the current round glows. On a wide screen it also says when the next boss comes. Data: `WT.roundTrack(G, p)`.
-- **Next opponent:** `WT.nextOpponent(G, p)` gives the rival (or camp) you face next: name, health, level, streak, lineup sorted strongest first, top bonuses. It shows as a chip on top (tap it for their whole table), as a card in the side panel, marked in the commanders list, and faintly on the rival's half of the table while you plan. Before every fight a versus card shows both sides for about 2 seconds (tap, Space or Fight skips it).
-- **Gold nudge:** `WT.goldNudge(G, p)` returns a short line when gold piles up: at 60 gold or more (interest stops at 50), at 50 gold or more with 40 health or less, or with 30 gold and room on the table from round 6. It shows once a round under the track, fades after 7 seconds, and the gold counter glows while it holds.
+- **Next opponent:** `WT.nextOpponent(G, p)` gives the rival (or camp) you face next: name, health, level, streak, lineup sorted strongest first, top bonuses. It shows as a chip on top (tap it for their whole table), as a card in the side panel, marked in the commanders list, and faintly on the rival's half of the table while you plan (without the old "scouting" label over their units). Before every fight a versus card shows both sides for about 2 seconds (tap, Space or Fight skips it).
+- **Gold nudge:** `WT.goldNudge(G, p)` returns a short line when gold piles up: at 60 gold or more (interest stops at 50), at 50 gold or more with 40 health or less, or with 30 gold and room on the table from round 6. It shows once a round as a toast, fades after 7 seconds, and the gold counter glows while it holds.
+- **Toasts:** fight results, star upgrades, the gold nudge, boon picks and other short notes show in a toast on the round strip above the table (`L.toast`), never over the rival's units. The newest shows; a tap hides it. They replace the old banner drawn across the middle of the table.
+- **Battle log:** the Log button opens a panel (`L.log`; the full width on a phone, 420 px wide at the right of the table on desktop) listing every round's pairings from `WT.battleLog(G, p)`, newest first with a fight in progress on top: who fought who, who won, and the health each side lost (coins in the bonus round). Your own fight comes first in each round, and each round folds open or shut. L toggles it from the keyboard.
+- **Planning clock:** the Fight button shows the seconds left ("Fight · 9") with a bar along its bottom that drains, and turns red for the last 3 seconds; the top bar shows it too ("Round 4 · 9s").
+- **Boon shop:** three cards over the table at the start of a boon round; tap one (or press 1 to 3).
+- **Top bar round:** `WT.displayRound(G, p)`. After a knockout it stays on the round you went out in; it used to keep counting while the rivals played on (Round 26 after going out in round 14).
 - **End screen:** "You lasted N rounds" comes from `WT.roundsSurvived(G, p)`, the round you went out in (players keep `outRound` and a `history` of every round). It used to count every round in the log, including the rounds the rivals played after you were out.
 - **Damage numbers** start over the hero that was hit (turned round with the fight when you are the second side), rise a little and are kept inside the table; hits on one hero within 0.15 seconds add up into one number.
+- **Team Leader:** after picking your two starters, tap the one to crown (its super is shown). A crown marks it on the table; its card says "The leader can't be sold" instead of a Sell button.
 - **Buy:** tap a shop card. **Move:** tap a hero, then a square or bench slot (tapping a hero swaps them), or drag it there. **Sell:** drag a hero onto the shop, or tap it and press Sell. **Fight:** press Fight; during a fight the same button skips ahead.
-- Keys: 1-5 buy, D new shop, F buy XP, E sell, Space fight, skip the versus card or skip ahead, Escape deselect or close the opponent's table.
+- Keys: 1-5 buy (1-3 pick a boon while the boon shop is open), D new shop, F buy XP, E sell, L battle log, Space fight, skip the versus card or skip ahead, Escape deselect or close the opponent's table.
 - Saved: lobby size `aa_wtn`, AI level `aa_wtlv`, record `aa_wtrec`.
