@@ -7,6 +7,9 @@
 // 5. fights: every hero fights and casts its skill, nothing goes NaN, traits switch on at 2/4/6, camps can be cleared
 // 6. AI lobbies of 4 and 8 finish with one winner and every place handed out
 // 7. the setup and table screens play a whole game in a browser-less sandbox, buying and moving by "touch"
+// 8. round badges and the round track, the opponent preview (it always names the rival you then fight),
+//    the rounds-lasted count on the end screen, the gold nudge, the layout at desktop and iPhone sizes,
+//    damage numbers staying on the table and the skippable versus card
 'use strict';
 const assert = require('assert');
 const vm = require('vm');
@@ -137,7 +140,7 @@ test('the War Table screens play a whole game by touch', () => {
       for(let i=0;i<30;i++)wartableUI.frame(1/20)}
     const v=wartableUI.view(),[sx,sy]=wartableUI.P(3.5,5.5);
     out.over=G.over;out.rounds=rounds;out.bought=bought;out.moved=moved;out.sold=sold;out.place=me.place;out.rec=uiStore.get('wtrec');
-    out.spot=wartableUI.spotAt(sx,sy);out.portrait=!v.land;wartableUI.stop();return out})()`);
+    out.spot=wartableUI.spotAt(sx,sy);out.portrait=!wartableUI.layout().land;wartableUI.stop();return out})()`);
   assert.strictEqual(r.offer, 5, 'five heroes are offered at the start');
   assert.strictEqual(r.board, 2, 'the two picked heroes stand on the table');
   assert.strictEqual(r.phase, 'plan');
@@ -147,6 +150,137 @@ test('the War Table screens play a whole game by touch', () => {
   assert.strictEqual(r.rec.games, 1, 'the record counts the game');
   assert.deepStrictEqual(r.spot, { c: 3, r: 1 }, 'a tap lands on the square under it');
   assert.ok(r.portrait, 'a phone held upright gets the upright layout');
+});
+
+test('every round has a kind, a badge and a name: rival fights, jungle camps and bosses', () => {
+  const r = run(`(()=>{const info=[];for(let x=1;x<=40;x++)info.push(WT.roundInfo(x));
+    const svg=info.map(i=>wartableUI.badge(Object.assign({},i,{state:'next'})));
+    return{info,kinds:svg.map(s=>(s.match(/data-kind="(\\w+)"/)||[])[1]),plain:svg.map(s=>s.replace(/wtb\\d+/g,'')),
+      states:['done','now','next'].map(st=>wartableUI.badge(Object.assign({},info[4],{state:st,result:'win'})))}})()`);
+  const camps = r.info.filter(i => i.camp).map(i => i.r);
+  assert.deepStrictEqual(camps.slice(0, 7), [1, 2, 9, 15, 21, 27, 33], 'camps come on the camp rounds');
+  for (const i of r.info) {
+    assert.strictEqual(i.kind, i.boss ? 'boss' : i.camp ? 'camp' : 'pvp', 'round ' + i.r + ' kind');
+    assert.ok(i.label && i.label.includes(String(i.r)), 'round ' + i.r + ' has a label');
+    assert.strictEqual(r.kinds[i.r - 1], i.kind, 'the badge carries the round kind');
+  }
+  assert.ok(r.info.some(i => i.boss) && r.info.filter(i => i.boss).every(i => i.camp), 'bosses are camps with a big monster');
+  assert.ok(r.info.find(i => i.r === 21).boss && !r.info.find(i => i.r === 9).boss, 'round 21 is a boss, round 9 a plain camp');
+  assert.strictEqual(new Set(r.plain.slice(0, 30)).size, 30, 'every round from 1 to 30 gets its own badge');
+  const stages = r.info.filter(i => !i.camp).map(i => i.stage);
+  assert.ok(stages.every((s, k) => k === 0 || s >= stages[k - 1]), 'the stage never goes down');
+  assert.ok(r.info.find(i => i.r === 3).stageUp && r.info.find(i => i.r === 9).stageUp && !r.info.find(i => i.r === 4).stageUp, 'a new stage starts every 6 rounds from round 3');
+  assert.ok(/data-state="done"/.test(r.states[0]) && /<circle r="6.4" fill="#2f8f45"/.test(r.states[0]), 'a won round shows its mark');
+  assert.ok(/stroke-dasharray/.test(r.states[1]) && !/stroke-dasharray/.test(r.states[2]), 'only the current round is ringed');
+});
+
+test('the round track shows past results, the current round and what is coming', () => {
+  const r = run(`(()=>{const G=WT.newGame({n:4,seed:3,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+    for(let i=0;i<7&&!G.over&&me.alive;i++){WT.beginFight(G);WT.endRound(G)}
+    const t=WT.roundTrack(G,me,2,6);return{t,round:G.round,hist:me.history}})()`);
+  const cur = r.t.rounds.find(x => x.state === 'now');
+  assert.strictEqual(cur.r, r.round, 'the current round is marked now');
+  assert.strictEqual(r.t.current, r.round);
+  assert.strictEqual(r.t.rounds.length, 9, 'two before, the current one and six after');
+  for (const x of r.t.rounds) {
+    assert.strictEqual(x.state, x.r < r.round ? 'done' : x.r === r.round ? 'now' : 'next', 'round ' + x.r + ' state');
+    if (x.state === 'done') {
+      const h = r.hist.find(q => q.r === x.r);
+      assert.strictEqual(x.result, h.draw ? 'draw' : h.won ? 'win' : 'loss', 'round ' + x.r + ' result matches what happened');
+    }
+  }
+  assert.ok(r.t.nextBoss > r.round, 'the next boss round is ahead');
+  assert.strictEqual(r.hist.length, r.round - 1, 'every round played is in your history');
+});
+
+test('the opponent preview names the rival you then fight, ghosts and camps included', () => {
+  const r = run(`(()=>{let checks=0,match=0,ghost=0,camp=0;const bad=[];
+    for(const n of [3,4,5,8])for(let seed=1;seed<=4;seed++){const G=WT.newGame({n,seed,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+      for(let i=0;i<40&&!G.over&&me.alive;i++){const pre=WT.nextOpponent(G,me);WT.beginFight(G);const f=G.mine;checks++;
+        if(pre.camp){if(f.camp&&pre.lineup.length===f.B.units.filter(u=>u.side===1&&!u.small).length)match++,camp++;else bad.push(n+'/'+seed+'/'+G.round+' camp')}
+        else{const opp=f.a===me.id?f.b:f.a;if(!f.camp&&opp===pre.id&&!!f.ghost===!!pre.ghost)match++;else bad.push(n+'/'+seed+'/'+G.round+' '+pre.id+' vs '+opp);if(pre.ghost)ghost++}
+        const during=WT.nextOpponent(G,me);if(!pre.camp&&during.id!==pre.id)bad.push('during '+G.round);
+        WT.endRound(G)}}
+    const G=WT.newGame({n:4,seed:2,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));WT.beginFight(G);WT.endRound(G);WT.beginFight(G);WT.endRound(G);WT.beginFight(G);WT.endRound(G);
+    const p=WT.nextOpponent(G,me);return{checks,match,ghost,camp,bad:bad.slice(0,5),p}})()`);
+  assert.deepStrictEqual(r.bad, []);
+  assert.strictEqual(r.match, r.checks, `${r.match}/${r.checks} previews matched the fight`);
+  assert.ok(r.ghost > 0 && r.camp > 0, 'ghost fights and camps were both checked');
+  const p = r.p;
+  assert.strictEqual(p.kind, 'pvp');
+  assert.ok(p.name && p.hp > 0 && p.lvl >= 1 && Array.isArray(p.lineup) && p.lineup.length > 0, 'the preview has a name, health, level and lineup');
+  assert.ok(p.carry === p.lineup[0].key, 'the portrait is their strongest hero');
+});
+
+test('the end screen counts the rounds you lasted, not the rounds played after you went out', () => {
+  const r = run(`(()=>{const G=WT.newGame({n:4,seed:9,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+    for(let i=0;i<80&&!G.over;i++){WT.beginFight(G);WT.endRound(G)}
+    const won=WT.newGame({n:3,seed:4,human:true});const w=won.players[0];
+    return{out:me.outRound,n:WT.roundsSurvived(G,me),logRounds:G.log.filter(l=>l.k==='round').length,place:me.place,
+      text:wartableUI.overSummary(G,me),one:wartableUI.overSummary({players:[{place:1,name:'X'},{place:2,alive:false,outRound:1,lvl:2,history:[]}]},{place:2,alive:false,outRound:1,lvl:2,history:[]}),
+      fresh:WT.roundsSurvived(won,w)}})()`);
+  assert.ok(r.place > 1, 'the human went out in this game');
+  assert.strictEqual(r.n, r.out, 'rounds lasted is the round you went out in');
+  assert.ok(r.logRounds > r.n, `the old count (${r.logRounds}) ran past the knockout (${r.n})`);
+  assert.ok(r.text.includes(`You lasted ${r.n} rounds`), r.text);
+  assert.ok(r.one.includes('You lasted 1 round and'), r.one);
+  assert.strictEqual(r.fresh, 0, 'a game not started yet has lasted 0 rounds');
+});
+
+test('the gold nudge comes when gold piles up and stays quiet otherwise', () => {
+  const r = run(`(()=>{const G=WT.newGame({n:4,seed:6,human:true}),me=G.players[0];const before=WT.goldNudge(G,me);WT.startGame(G,me.offer.slice(0,2));
+    const at=(gold,hp,round,board)=>{me.gold=gold;me.hp=hp;G.round=round;me.board.length=Math.min(me.board.length,board==null?me.board.length:board);const n=WT.goldNudge(G,me);return n&&n.kind};
+    const res={before,cap:WT.NUDGE.cap,rich:at(WT.NUDGE.cap,100,10),under:at(WT.NUDGE.cap-1,100,10),low:at(WT.NUDGE.lowGold,WT.NUDGE.lowHp,10),lowUnder:at(WT.NUDGE.lowGold-1,WT.NUDGE.lowHp,10),
+      healthy:at(WT.NUDGE.lowGold,WT.NUDGE.lowHp+1,10)};
+    me.gold=30;me.hp=100;G.round=8;me.board.length=0;res.room=WT.goldNudge(G,me);G.round=3;res.roomEarly=WT.goldNudge(G,me);
+    me.gold=90;G.round=10;WT.beginFight(G);res.fight=WT.goldNudge(G,me);return res})()`);
+  assert.strictEqual(r.before, null, 'no nudge while you pick your first heroes');
+  assert.strictEqual(r.rich, 'cap', `${r.cap} gold earns no more interest, so it nudges`);
+  assert.strictEqual(r.under, null, 'one gold under the cap is quiet');
+  assert.strictEqual(r.low, 'low', 'low health with gold banked nudges to spend');
+  assert.strictEqual(r.lowUnder, null);
+  assert.strictEqual(r.healthy, null);
+  assert.ok(r.room && r.room.kind === 'room' && r.room.text, 'room on the table with gold to spend nudges from round 6');
+  assert.strictEqual(r.roomEarly, null, 'not before round 6');
+  assert.strictEqual(r.fight, null, 'never during a fight');
+});
+
+test('the table fills the screen on desktop and iPhone, and no panel covers the rival', () => {
+  const r = run(`(()=>{const U=wartableUI,f=(W,H,o)=>{const L=U.layoutFor(W,H,o);return{L,riv:U.rivalRect(L),
+      hit:['top','track','next','side','dock'].filter(k=>!(k==='side'&&L.drawer)&&U.overlaps(L[k],{x:L.board.ox,y:L.board.oy,w:L.board.w,h:L.board.h})),
+      infoRiv:U.overlaps(L.info,U.rivalRect(L)),inside:L.board.ox>=0&&L.board.oy>=0&&L.board.ox+L.board.w<=W&&L.board.oy+L.board.h<=H}};
+    const safe={t:47,r:0,b:34,l:0};
+    return{desk:f(1280,800),deskF:f(1280,800,{fight:true}),phone:f(390,844,{safe}),phoneF:f(390,844,{safe,fight:true}),ipad:f(1024,1366),ipadL:f(1366,1024),small:f(320,568),wide:f(1920,1080)}})()`);
+  const d = r.desk.L.board, p = r.phone.L.board, pf = r.phoneF.L.board;
+  assert.ok(r.desk.L.land && !r.phone.L.land, 'desktop is wide, the phone upright');
+  assert.ok(d.w >= 1280 * 0.5 && d.h >= 800 * 0.8, `desktop table ${d.w | 0}x${d.h | 0} fills the middle`);
+  assert.ok(d.sx > d.sy * 1.05 && d.sx <= d.sy * 1.46, 'desktop squares widen a little rather than leave empty bars');
+  assert.ok(p.w >= 390 * 0.93, `phone table ${p.w | 0} wide fills the width`);
+  assert.ok(pf.sy > p.sy * 1.08 && !pf.bench, 'in a phone fight the shop folds away and the squares grow');
+  for (const k of ['desk', 'deskF', 'phone', 'phoneF', 'ipad', 'ipadL', 'small', 'wide']) {
+    assert.deepStrictEqual(r[k].hit, [], k + ': no panel overlaps the table');
+    assert.ok(!r[k].infoRiv, k + ': the hero card never covers the rival half');
+    assert.ok(r[k].inside, k + ': the table stays on screen');
+  }
+  assert.ok(r.phone.L.top.y >= 47 && r.phone.L.dock.y + r.phone.L.dock.h <= 844 && r.phone.L.board.oy + r.phone.L.board.h <= r.phone.L.dock.y, 'the phone layout keeps clear of the notch and home bar');
+  assert.ok(r.desk.L.info.x === r.desk.L.side.x && r.desk.L.info.y >= r.desk.L.side.y, 'on desktop the hero card sits in the side panel');
+});
+
+test('damage numbers start over the hero and stay on the table, and the versus card can be skipped', () => {
+  const r = run(`(()=>{innerWidth=1280;innerHeight=800;const U=wartableUI;U.open();U.start(4,'normal',21);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
+    let worst=0,seen=0,introSeen=false,introFrames=0,skipped=false;
+    for(let guard=0;guard<4000&&!G.over&&me.alive;guard++){
+      if(G.phase==='plan'){for(let i=0;i<5;i++)if(me.gold>=4)U.buy(i);
+        for(const u of me.bench.filter(Boolean)){if(me.board.length>=me.lvl)break;U.select(u.id);for(let c=0;c<7;c++)if(!me.board.some(b=>b.c===c&&b.r===0)){U.tap({c,r:0});break}}
+        U.fight();if(U.intro()){introSeen=true;if(!skipped&&G.round>3){U.skip();skipped=!U.intro()}}}
+      U.frame(1/30);if(U.intro())introFrames++;
+      for(const q of U.pops()){seen++;const[x,y]=q.drawn;if(x<0.3||x>6.7||y<0.5||y>16)worst++}}
+    const L=U.layout();U.stop();return{seen,worst,introSeen,introFrames,skipped,land:L.land}})()`);
+  assert.ok(r.land, 'a 1280x800 window gets the wide layout');
+  assert.ok(r.seen > 50, `${r.seen} damage numbers were drawn`);
+  assert.strictEqual(r.worst, 0, 'every damage number stayed on the table');
+  assert.ok(r.introSeen && r.introFrames > 0, 'a versus card shows before fights');
+  assert.ok(r.skipped, 'a tap skips the versus card');
 });
 
 if (failed) { console.log(`\n${failed} test(s) failed`); process.exit(1) }

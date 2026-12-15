@@ -152,55 +152,116 @@ h1,h2,h3{text-wrap:balance}
 .cbf-txt b{display:block;font:700 26px Cinzel,serif;color:var(--gold);margin:4px 0}.cbf-txt span{color:#e2d4b8;display:block;max-width:52ch}
 .cbf-art{display:flex}.cbf-c{position:relative;width:64px;aspect-ratio:5/6;border-radius:10px;overflow:hidden;border:2px solid var(--rc);margin-left:-14px;transform:rotate(-6deg);box-shadow:0 6px 14px rgba(0,0,0,.5);background:#120e0b}
 .cbf-c:nth-child(2){transform:translateY(-6px)}.cbf-c:nth-child(3){transform:rotate(6deg)}.cbf-c .hart,.cbf-c svg{width:100%;height:100%}
+.cbf-c>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 16%;filter:brightness(1.18) saturate(1.12)}
 @media(max-width:520px){.cbf-art{display:none}}
 /* ---------- War Table (js/wartable.js rules, js/wartableui.js screens) ---------- */
 .wtfeat{background:linear-gradient(120deg,#14202e,#1a1310 55%,#3a2614)}
 .wtsetup{max-width:760px}.wtrules{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
 .wtrules li{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(16,14,12,.7)}
 .wtrules b{color:var(--gold);font-family:Cinzel,serif}.wtrules span{color:#e2d4b8}
-#wtplay{background:#0b0a0c;padding:0;overflow:hidden;touch-action:none}#wtplay::before{display:none}
-#wtc{position:fixed;inset:0;display:block}
-.wtbar{position:fixed;top:max(6px,env(safe-area-inset-top));left:8px;right:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;z-index:2}
+#wtplay{background:linear-gradient(180deg,rgba(8,6,5,.72),rgba(8,6,5,.9)),url("assets/ui/lobby-bg.webp") center/cover no-repeat,#0b0a0c;padding:0;overflow:hidden;touch-action:none}#wtplay::before{display:none}
+#wtSafe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#wtc{position:fixed;left:0;top:0;display:block;z-index:0}
+.wtglass{background:linear-gradient(180deg,rgba(42,31,20,.9),rgba(14,11,8,.95));border:1px solid rgba(214,176,96,.42);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,236,196,.16),0 10px 26px rgba(0,0,0,.45)}
+#wtplay .wtbar,#wtTrack,#wtNext,#wtSide,#wtDock,#wtInfo,#wtNudge{position:fixed;box-sizing:border-box;z-index:2}
+.wtbar{display:flex;align-items:center;gap:8px;padding:4px 8px}
 .wtbar .back{min-height:38px;padding:4px 12px}#wtTraitsB{margin-left:auto}
-.wtstat{display:flex;flex-direction:column;align-items:center;line-height:1.05;padding:3px 10px;border-radius:10px;background:rgba(12,10,8,.78);border:1px solid var(--line)}
+.wtstat{display:flex;flex-direction:column;align-items:center;line-height:1.05;padding:3px 10px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(214,176,96,.2)}
 .wtstat small{color:var(--mute);font-size:12px}.wtstat b{font:800 20px "Barlow Condensed",sans-serif;display:flex;gap:4px;align-items:center}.wtstat em{font-style:normal}
-.wtstat .hp{color:#ff6b78;font-style:normal}.wtstat .gd{color:var(--gold);font-style:normal}
+.wtstat .hp{color:#ff6b78;font-style:normal}.wtstat .gd,.wtnudge .gd{color:var(--gold);font-style:normal}
+#wtGoldS.rich{border-color:var(--gold);animation:wtRich 1.6s ease-in-out infinite}
+@keyframes wtRich{50%{box-shadow:0 0 14px rgba(255,207,90,.55)}}
 .wtxp{display:block;width:84px;height:6px;border-radius:3px;background:#2a2520;overflow:hidden;margin:3px 0}.wtxp i{display:block;height:100%;width:0;background:#5aa8ff}
-.wtside{position:fixed;left:8px;top:64px;width:min(240px,70vw);max-height:calc(100vh - 300px);overflow-y:auto;padding:8px;border-radius:12px;background:rgba(12,10,8,.94);border:1px solid var(--line);display:none;z-index:3}
-#wtplay.showside .wtside{display:block}
-.wtside h3{font:700 15px Cinzel,serif;color:var(--gold);margin:4px 0}
+/* the round track: a badge for every round, done rounds faded, the current one glowing */
+#wtTrack{display:flex;align-items:center;gap:8px;padding:0 8px;overflow:hidden}
+#wtTrack ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:4px;min-width:0}
+.wtr{display:block;line-height:0;transition:transform .25s}.wtr.s-done{opacity:.6}.wtr.s-next{opacity:.92}
+.wtr.s-now{transform:scale(1.14);filter:drop-shadow(0 0 6px rgba(255,207,90,.75));animation:wtNow 2s ease-in-out infinite}
+@keyframes wtNow{50%{filter:drop-shadow(0 0 11px rgba(255,207,90,.95))}}
+.wtr.k-boss.s-next{filter:drop-shadow(0 0 4px rgba(255,90,60,.6))}
+.wtr-more{margin-left:auto;white-space:nowrap;color:#ffb38a;font:700 14px "Barlow Condensed",sans-serif}
+.wtbadge{display:block;overflow:visible}
+/* the next-opponent chip */
+#wtNext{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;min-height:0;text-align:left;color:inherit;font:inherit}
+#wtNext:disabled{opacity:.6}
+.wtn-p{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;border:2px solid #ff5a64;background:#120e0b}.wtn-p.k-camp{border-color:#8fd06a}.wtn-p.k-boss{border-color:#ff8a3a;box-shadow:0 0 8px rgba(255,120,60,.7)}
+.wtn-p img,.wtmini img,.wtvs-p img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
+.wtn-t{min-width:0;flex:1;line-height:1.1}.wtn-t small{display:block;color:var(--mute);font-size:12px}.wtn-t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtn-hp{font-style:normal;font:800 16px "Barlow Condensed",sans-serif;color:#ff8b95}
+#wtplay.land #wtNext{padding:6px 12px 6px 8px}#wtplay.land .wtn-p{width:38px;height:38px}
+/* the side panel: next opponent, bonuses, commanders (a drawer on phones) */
+#wtSide{overflow-y:auto;padding:10px;z-index:3}
+#wtplay:not(.land) #wtSide{z-index:4;background:linear-gradient(180deg,#2a1f14,#0e0b08)}
+.wtside h3{font:700 15px Cinzel,serif;color:var(--gold);margin:4px 0 6px}
+.wtopp{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.wtopp-h{display:flex;gap:10px;align-items:center;margin-bottom:6px}.wtopp-h b{display:block;font:700 17px Cinzel,serif}.wtopp-h small{display:block;color:var(--mute)}.wtopp-h.k-boss b{color:#ffab7a}
+.wtvs-team{display:flex;flex-wrap:wrap;gap:4px}
+.wtmini{position:relative;width:32px;height:32px;border-radius:8px;overflow:hidden;border:2px solid var(--rc);background:#120e0b;flex:none}
+.wtmini i{position:absolute;left:0;right:0;bottom:0;font-style:normal;font-size:9px;line-height:1.2;text-align:center;color:#ffcf5a;background:rgba(0,0,0,.6)}
+.wtmini.more{display:grid;place-items:center;border-color:var(--line);font:700 13px "Barlow Condensed",sans-serif;color:var(--mute)}
+.wtvs-tr{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.wtvs-tr b{padding:1px 7px;border-radius:8px;border:1px solid var(--tc);color:var(--tc);font:700 13px "Barlow Condensed",sans-serif}
 .wttraits,.wtplayers{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
 .wttraits li{display:grid;grid-template-columns:1fr auto;gap:0 6px;padding:4px 6px;border-radius:8px;border-left:3px solid #555;background:rgba(255,255,255,.03);opacity:.7}
 .wttraits li.on{border-left-color:var(--tc);opacity:1}.wttraits b{font-size:14px}.wttraits span{font-weight:700;color:var(--tc)}.wttraits small{grid-column:1/-1;color:var(--mute);font-size:12px}
-.wtplayers li{display:grid;grid-template-columns:1fr 60px 34px;gap:6px;align-items:center;font-size:13px}.wtplayers li.me b{color:#7fc0ff}.wtplayers li.out{opacity:.45}
+.wtplayers li{display:grid;grid-template-columns:1fr 60px 34px;gap:6px;align-items:center;font-size:13px;padding:2px 4px;border-radius:6px}.wtplayers li.me b{color:#7fc0ff}.wtplayers li.out{opacity:.45}
+.wtplayers li.next{background:rgba(255,90,100,.14);box-shadow:inset 3px 0 0 #ff5a64}.wtplayers li.next b::after{content:" · next";color:#ff8b95;font-weight:600}
 .wtplayers span{height:6px;border-radius:3px;background:#2a2520;overflow:hidden}.wtplayers span i{display:block;height:100%;background:#5fd36e}.wtplayers small{text-align:right}
-.wtdock{position:fixed;left:0;right:0;bottom:0;padding:6px 8px max(8px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(28,22,16,.8),rgba(10,8,6,.97));border-top:1px solid rgba(214,176,96,.45);z-index:2}
-.wtdock.sell{outline:3px dashed var(--gold);outline-offset:-4px}.wtsellhint{display:none;margin:4px 0 0;text-align:center;color:var(--gold);font-weight:700}.wtdock.sell .wtsellhint{display:block}
-.wtrow{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}.wtrow .back{min-height:40px;padding:4px 10px;font-size:14px}.wtrow small{color:var(--mute);margin-left:auto}
-.wtrow .cta{min-height:44px;padding:4px 18px}.wtrow .back[aria-pressed=true]{background:var(--gold);color:#1b140c}.wtrow button:disabled{opacity:.5}
+/* the shop */
+#wtDock{display:flex;flex-direction:column;gap:6px;padding:6px 8px}
+#wtplay:not(.land) #wtDock{border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.wtdh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.wtdh h3{font:700 17px Cinzel,serif;color:var(--gold);margin:0}.wtdh small{color:var(--mute)}
+#wtplay:not(.land) .wtdh{display:none}
+#wtDock.sell{outline:3px dashed var(--gold);outline-offset:-4px}.wtsellhint{display:none;margin:0;text-align:center;color:var(--gold);font-weight:700}#wtDock.sell .wtsellhint{display:block}
+.wtrow{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.wtrow .back{min-height:44px;padding:4px 9px;font-size:14px;white-space:nowrap}
+.wtrow .cta{min-height:44px;padding:4px 14px;flex:1;white-space:nowrap}.wtrow .back[aria-pressed=true]{background:var(--gold);color:#1b140c}.wtrow button:disabled{opacity:.5}
+#wtClock{font:800 20px "Barlow Condensed",sans-serif;color:var(--gold);white-space:nowrap}#wtClock:empty{display:none}
+#wtplay.fight #wtXp,#wtplay.fight #wtReroll,#wtplay.fight #wtLock{display:none}
+#wtplay.fight:not(.land) .wtshop,#wtplay.fight:not(.land) .wtsellhint{display:none}
 .wtshop{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#wtplay:not(.land) .wtshop .wtcard{height:var(--wtcardh,auto)}
 .wtcard{position:relative;display:flex;flex-direction:column;padding:0;border-radius:10px;overflow:hidden;border:2px solid var(--cc);background:#120e0b;text-align:left;min-height:0;color:inherit}
-.wtcard[aria-disabled=true]{filter:grayscale(.7) brightness(.7)}.wtcard.empty{border:1px dashed var(--line);background:transparent;min-height:84px}
+.wtcard[aria-disabled=true]{filter:grayscale(.7) brightness(.7)}.wtcard.empty{border:1px dashed var(--line);background:transparent;min-height:60px}
 .wtc-art{display:block;aspect-ratio:1/1;overflow:hidden;background:radial-gradient(circle at 50% 30%,var(--rc),#120e0b 75%)}
 .wtc-art img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
 .wtc-cost{position:absolute;top:3px;right:3px;min-width:20px;padding:0 4px;border-radius:8px;background:var(--cc);color:#120e0b;font:800 14px "Barlow Condensed",sans-serif;font-style:normal;text-align:center}
-.wtc-name{display:block;padding:2px 5px 4px;border-top:2px solid var(--ec)}.wtc-name b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtc-name{display:block;padding:2px 5px 4px;border-top:2px solid var(--ec);min-width:0}.wtc-name b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wtc-name small{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wtinfo{position:fixed;left:8px;right:8px;top:64px;z-index:3;display:flex;justify-content:center;pointer-events:none}
-.wti{pointer-events:auto;display:grid;grid-template-columns:64px 1fr;gap:8px 10px;max-width:440px;width:100%;padding:8px;border-radius:12px;border:1px solid var(--rc);background:rgba(12,10,8,.95)}
+/* wide screens: the shop is a column of rows */
+#wtplay.land .wtshop{display:flex;flex-direction:column;flex:1;min-height:0}
+#wtplay.land .wtshop .wtcard{flex:1 1 0;max-height:112px;flex-direction:row;align-items:stretch}
+#wtplay.land .wtshop .wtc-art{aspect-ratio:auto;width:84px;flex:none}
+#wtplay.land .wtshop .wtc-name{flex:1;border-top:0;border-left:3px solid var(--ec);padding:8px 10px;display:flex;flex-direction:column;justify-content:center}
+#wtplay.land .wtshop .wtc-name b{font:700 17px Cinzel,serif}#wtplay.land .wtshop .wtc-name small{font-size:13px}
+#wtplay.land .wtshop .wtc-cost{top:auto;bottom:6px;right:8px;font-size:16px}
+#wtplay.land .wtrow{flex-wrap:wrap}#wtplay.land .wtrow .cta{flex:1 1 100%;min-height:52px;font-size:21px}#wtplay.land #wtTraitsB{display:none}
+/* the hero card when you tap a hero */
+#wtInfo{z-index:4;display:flex}
+.wti{display:grid;grid-template-columns:64px 1fr;gap:6px 10px;width:100%;align-content:start;padding:10px;box-sizing:border-box;overflow-y:auto;border-color:var(--rc)}
 .wti .wtc-art{width:64px;border-radius:8px}.wti b{font-size:16px}.wti small{display:block;color:var(--mute)}.wti p{margin:3px 0;font-size:13px;color:#e2d4b8}
-.wtib{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}.wtib .back{min-height:36px;padding:3px 12px}
-.wtpick{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:rgba(10,8,6,.78);padding:16px}
-.wtmodal{max-width:560px;width:100%;text-align:center;padding:16px;border-radius:16px;border:1px solid var(--line);background:#16120e}
+.wtib{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}.wtib .back{min-height:40px;padding:3px 12px}
+/* the gold nudge */
+#wtNudge{display:flex;justify-content:center;pointer-events:none;z-index:3}
+.wtnudge{pointer-events:auto;display:inline-flex;gap:6px;align-items:center;max-width:100%;padding:6px 12px;border-radius:999px;border-color:var(--gold);font-size:14px;color:#f3ead8;animation:wtIn .35s ease-out}
+/* the versus card before every fight, and when you tap the next-opponent chip */
+#wtVs{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:12px;background:radial-gradient(circle at 50% 45%,rgba(40,20,14,.55),rgba(6,4,3,.82))}
+.wtvsc{width:min(560px,100%);box-sizing:border-box;padding:14px;animation:wtIn .35s ease-out}
+.wtvs-head{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.wtvs-head p{margin:0;line-height:1.1}.wtvs-head small{display:block;color:var(--mute)}
+.wtvs-head b{font:800 24px Cinzel,serif;color:var(--gold)}.wtvsc.k-boss .wtvs-head b{color:#ff9a6a}.wtvsc.k-camp .wtvs-head b{color:#b6e39a}
+.wtvs-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start}
+.wtvs-side{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}.wtvs-side>b{font:700 18px Cinzel,serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wtvs-side small{color:var(--mute)}.wtvs-side .wtvs-team,.wtvs-side .wtvs-tr{justify-content:center}
+.wtvs-p{width:68px;height:68px;border-radius:50%;overflow:hidden;border:3px solid var(--rc);background:#120e0b;box-shadow:0 0 16px color-mix(in srgb,var(--rc) 50%,transparent)}
+.wtvs-hp{font:800 18px "Barlow Condensed",sans-serif}.wtvs-hp .hp{color:#ff6b78;font-style:normal}
+.wtvs-x{align-self:center;font:900 30px Cinzel,serif;font-style:normal;color:var(--gold);text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.wtvs-tip{margin:10px 0 0;text-align:center;color:var(--mute);font-size:13px}
+@keyframes wtIn{from{opacity:0;transform:scale(.94)}}
+.wtpick{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(10,8,6,.78);padding:16px}
+.wtmodal{max-width:560px;width:100%;text-align:center;padding:16px}
 .wtmodal h2{font:700 22px Cinzel,serif;color:var(--gold);margin:0 0 6px}
 .wtoffer{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 14px}.wtoffer .wtcard[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px}
-#wtOver{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(10,8,6,.82);text-align:center;padding:16px}
+#wtOver{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(10,8,6,.82);text-align:center;padding:16px}
 #wtOver h2{font:900 clamp(32px,7vw,52px)/1 Cinzel,serif;color:var(--gold);margin:0 0 8px}#wtOver p{font-size:18px;color:#e2d4b8;max-width:44ch;margin:0 auto 14px}
-#wtplay.land .wtdock{left:auto;top:0;width:min(300px,36vw);display:flex;flex-direction:column;justify-content:center;border-top:0;border-left:1px solid var(--line);padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 8px 8px}
-#wtplay.land .wtshop{grid-template-columns:repeat(3,minmax(0,1fr))}#wtplay.land .wtbar{right:min(308px,calc(36vw + 8px))}
-#wtplay.land .wtside{display:block;max-height:calc(100vh - 76px);width:min(220px,22vw)}#wtplay.land #wtTraitsB{display:none}
-#wtplay.land .wtinfo{right:min(308px,calc(36vw + 8px))}
-@media(max-width:420px){.wtstat b{font-size:17px}.wtxp{width:60px}.wtc-name small{display:none}}
+@media(max-width:420px){.wtbar{gap:5px;padding:4px 6px}.wtstat{padding:3px 7px}.wtstat b{font-size:17px}.wtxp{width:54px}.wtbar .back{padding:4px 9px}.wtc-name small{display:none}.wtrow .back{padding:4px 7px;font-size:13px}.wtvs-p{width:56px;height:56px}.wtvs-head b{font-size:20px}}
 .cbtop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;max-width:1100px}
 .cbh2{font:700 22px Cinzel,serif;color:var(--gold);margin:0}.cbmeta{color:var(--mute);margin:2px 0 8px}
 .cbact{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.cbact .cta{min-height:44px;padding:6px 26px}
@@ -354,18 +415,23 @@ h1,h2,h3{text-wrap:balance}
     </ul>
   </div>
 </div>
-<div id="wtplay" class="screen" hidden><canvas id="wtc"></canvas>
-  <div class="wtbar" id="wtTop"><button class="back" id="wtExit" type="button">Exit</button>
+<div id="wtplay" class="screen" hidden><canvas id="wtc"></canvas><div id="wtSafe" aria-hidden="true"></div>
+  <div class="wtbar wtglass" id="wtTop"><button class="back" id="wtExit" type="button">Exit</button>
     <span class="wtstat"><small id="wtRound">Round 1</small><b><i class="hp">♥</i><em id="wtHp">100</em></b></span>
-    <span class="wtstat"><small>Gold</small><b><i class="gd">●</i><em id="wtGold">0</em></b></span>
+    <span class="wtstat" id="wtGoldS"><small>Gold</small><b><i class="gd">●</i><em id="wtGold">0</em></b></span>
     <span class="wtstat wtlv"><small id="wtLvl">Level 2</small><span class="wtxp"><i id="wtXpF"></i></span><small id="wtCount"></small></span>
     <button class="back" id="wtTraitsB" type="button">Bonuses</button></div>
-  <aside class="wtside" id="wtSide"><h3>Bonuses</h3><ul id="wtTraits" class="wttraits"></ul><h3>Commanders</h3><ul id="wtPlayers" class="wtplayers"></ul></aside>
-  <div class="wtdock" id="wtDock">
-    <div class="wtrow"><button class="back" id="wtXp" type="button">Buy 4 XP · 4</button><button class="back" id="wtReroll" type="button">New shop · 2</button><button class="back" id="wtLock" type="button" aria-pressed="false">Lock</button><small id="wtIncome"></small><button class="cta" id="wtFight" type="button">Fight</button></div>
+  <nav class="wtglass" id="wtTrack" aria-label="Rounds"></nav>
+  <button class="wtglass" id="wtNext" type="button" aria-label="Next opponent"></button>
+  <aside class="wtside wtglass" id="wtSide"><section class="wtopp" id="wtOpp"></section><h3>Bonuses</h3><ul id="wtTraits" class="wttraits"></ul><h3>Commanders</h3><ul id="wtPlayers" class="wtplayers"></ul></aside>
+  <div class="wtdock wtglass" id="wtDock">
+    <div class="wtdh"><h3>Shop</h3><small id="wtIncome"></small></div>
     <div class="wtshop" id="wtShop"></div><p class="wtsellhint" id="wtSellHint"></p>
+    <div class="wtrow"><button class="back" id="wtXp" type="button">Buy 4 XP · 4</button><button class="back" id="wtReroll" type="button">New shop · 2</button><button class="back" id="wtLock" type="button" aria-pressed="false">Lock</button><span id="wtClock" aria-live="off"></span><button class="cta" id="wtFight" type="button">Fight</button></div>
   </div>
+  <div id="wtNudge" role="status" hidden></div>
   <div class="wtinfo" id="wtInfo" hidden></div>
+  <div id="wtVs" hidden></div>
   <div class="wtpick" id="wtPick" hidden></div>
   <div id="wtOver" hidden><div><h2 id="wtOT"></h2><p id="wtOP"></p><div class="cbact"><button class="cta" id="wtAgain" type="button">Play again</button><button class="back" id="wtBack" type="button">Setup</button></div></div></div>
 </div>
