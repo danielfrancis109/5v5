@@ -535,6 +535,27 @@ test('ready flags: bots are ready after their turn, you press Ready, and the fig
   assert.ok(r.started, 'pressing Ready started the fight with the clock still running');
 });
 
+test('units walk at half their stat speed, attacks are paced slower, and fights still finish inside the longer time cap', () => {
+  const r = run(`(()=>{const out={};out.walk=WT.MOVE.walk;out.pace=WT.MOVE.pace;out.fight=WT.FIGHT;out.ot=WT.OVERTIME;
+    const speeds=[];for(const role of['Tank','Fighter','Assassin','Mage','Marksman','Support']){
+      const h=wtH(d=>d.role===role&&!WT.CLONERS[d.key]&&!WT.SHIFTERS[d.key],1)[0];
+      const foe=wtH(d=>d.role==='Tank'&&!WT.SHIFTERS[d.key],1)[0];
+      const B=WT.battle(wtBoard([h]),wtBoard([foe]),{noTraits:true});const u=B.units.find(q=>q.side===0&&q.key===h.key)||B.units.find(q=>q.side===0);
+      // the Assassin's blink and the shooters' hold are timed; measure a stretch after them where nobody has met yet
+      const x0=u.x,y0=u.y;let steps=0,t0=0;for(let i=0;i<8&&!B.over;i++)WT.step(B,WT.DT);
+      const a={x:u.x,y:u.y};if(role!=='Assassin'&&!(u.rng>2)){for(let i=0;i<20&&!B.over;i++)WT.step(B,WT.DT);speeds.push({role,v:Math.hypot(u.x-a.x,u.y-a.y),spd:u.spd})}}
+    out.speeds=speeds;
+    // many whole fights end inside the cap, and none of them stalls
+    let worst=0,n=0;for(let s=1;s<=3;s++){const G=WT.newGame({n:6,seed:s*11});let g=0;while(!G.over&&g++<60){WT.beginFight(G);const FS=G.fights.slice();WT.endRound(G);for(const f of FS){worst=Math.max(worst,f.B.t);n++}}}
+    out.worst=worst;out.n=n;return out})()`);
+  assert.strictEqual(r.walk, 0.5, 'heroes walk at half the speed their stats give');
+  assert.ok(r.pace > 1, 'attacks come a little slower');
+  assert.ok(r.fight >= 45 && r.ot >= 15, 'the fight cap grew with the slower pace');
+  assert.ok(r.speeds.length >= 2);
+  for (const s of r.speeds) assert.ok(Math.abs(s.v - s.spd * 0.5) < 0.12, s.role + ' covered ' + s.v.toFixed(2) + ' cells in a second, wanted ' + (s.spd * 0.5).toFixed(2));
+  assert.ok(r.n > 50 && r.worst <= r.fight + r.ot + 0.1, 'every fight ended within the cap (longest ' + r.worst + ' s)');
+});
+
 test('the bonus round: many weak monsters, 1 coin each, never more than 20, and no health lost', () => {
   const r = run(`(()=>{const out={};out.cap=[0,1,19,20,21,24,99].map(WT.bonusCoins);const w=WT.bonusWave();out.n=w.length;out.weak=w.every(u=>u.mult<=.25);
     out.fits=new Set(w.map(u=>u.c+','+u.r)).size===w.length&&w.every(u=>u.c>=0&&u.c<WT.COLS&&u.r>=0&&u.r<WT.ROWS);
