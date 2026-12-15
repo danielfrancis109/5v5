@@ -12,7 +12,7 @@
 // Storm, Shadow, the five Seal Guardian powers) with each other: 2, 4 and 6 of a kind give the team a bonus.
 // Every hero has two types, its role and its element; the types have their own bonuses at 2, 4 and 6 heroes.
 // Also: a Team Leader you pick at the start (its super switches on at 3 stars), a boon shop after every third round,
-// a 12 second planning clock, and round 5 as a bonus round where every monster you fell drops a coin.
+// a 30 second planning clock with Ready flags, and round 5 as a bonus round where every monster you fell drops a coin.
 // The numbers follow the ratios of the auto-battle genre; docs/WAR_TABLE.md explains them and the simulations.
 const WT=(()=>{
 // ---------- the table ----------
@@ -20,7 +20,7 @@ const COLS=7,ROWS=4,BENCH=8,SHOP=5,MAXLV=9,START_HP=100,FIGHT=30,OVERTIME=10,DT=
 // lobby sizes the setup screen offers (you plus 3, 5 or 7 rivals)
 const LOBBY=[4,6,8];
 // the planning clock: seconds to buy and place before the fight starts by itself (more when a boon waits)
-const PLAN_TIME=12,BOON_TIME=8;
+const PLAN_TIME=30,BOON_TIME=8;
 // the bonus round: many weak monsters, 1 coin for each one felled, up to 20
 const BONUS_ROUND=5,BONUS_CAP=20,BONUS_N=24;
 // ---------- economy ----------
@@ -242,8 +242,9 @@ function beginPlan(G){G.phase='plan';G.fights=[];const r=G.round;
     if(!p.locked||!p.shop.length)rollShop(G,p);p.locked=false}
   // the boon shop after every third round: everyone gets three choices, the AI picks straight away
   if(isBoonRound(r))for(const p of G.players)if(p.alive)p.boonOffer=boonOffer(G,p);
-  for(const p of G.players)if(p.alive&&!p.human)aiTurn(G,p);
-  // the planning clock: 12 seconds, more when a boon waits for you
+  for(const p of G.players)if(p.alive)p.ready=false;
+  for(const p of G.players)if(p.alive&&!p.human){aiTurn(G,p);p.ready=true}// a bot is ready once its turn is done
+  // the planning clock: 30 seconds (PLAN_TIME), more when a boon waits for you
   const me=G.players.find(p=>p.human&&p.alive);G.planMax=PLAN_TIME+(me&&me.boonOffer?BOON_TIME:0);G.planT=G.planMax;
   // who fights whom this round is settled now, so the planning screen can show your next opponent;
   // it has its own random stream so the shops and AI turns play out as before
@@ -676,7 +677,13 @@ function battleLog(G,p){if(!G)return[];const nm=id=>{const q=G.players[id];retur
   return out}
 // the planning clock: counts down while you plan (not while you pick your first heroes) and says when time is up
 function tickPlan(G,dt){if(!G||G.phase!=='plan'||G.over)return false;const p=G.players.find(q=>q.human);if(!p||!p.alive||p.offer)return false;
-  G.planT=Math.max(0,(G.planT||0)-dt);return G.planT<=0}
+  G.planT=Math.max(0,(G.planT||0)-dt);return G.planT<=0||allReady(G)}
+// ready flags: every living commander is ready or not while planning. Bots are ready when their turn is done,
+// a person is ready when they press Ready; once every living commander is ready the fight starts without waiting for the clock.
+// (Nobody is ready while still choosing their first heroes.)
+function setReady(G,p,v){if(!G||!p||G.phase!=='plan'||!p.alive||p.offer)return false;p.ready=v!==false;return p.ready}
+function readyCount(G){const alive=G?G.players.filter(p=>p.alive):[];return{n:alive.filter(p=>p.ready).length,of:alive.length}}
+function allReady(G){if(!G||G.phase!=='plan'||G.over)return false;const alive=G.players.filter(p=>p.alive);return alive.some(p=>p.human)&&alive.every(p=>p.ready&&!p.offer)}
 // a gentle word when gold piles up: past the 50 that earns full interest, when health is low and gold is saved,
 // or when the table has empty room and the bench nothing to fill it
 const NUDGE={cap:60,lowHp:40,lowGold:50,room:30,roomFrom:6};
@@ -701,7 +708,7 @@ return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST
   heroes,def,refresh,stats,newGame,startGame,chooseStarters,beginPlan,buy,sell,reroll,buyXp,lock,move,combine,autoFill,traits,traitText,
   battle,step,drain,simBattle,survivors,pairings,beginFight,endRound,aiTurn,arrange,power,simulate,allUnits,findUnit,gainXp,
   roundInfo,roundTrack,nextOpponent,roundsSurvived,goldNudge,NUDGE,CAMP_NAME,nextFits,
-  LOBBY,PLAN_TIME,BOON_TIME,BONUS_ROUND,BONUS_CAP,BONUS_N,isBonusRound,monsterRound,bonusCoins,bonusWave,
+  LOBBY,PLAN_TIME,BOON_TIME,setReady,readyCount,allReady,BONUS_ROUND,BONUS_CAP,BONUS_N,isBonusRound,monsterRound,bonusCoins,bonusWave,
   isBoonRound,RELICS,TYPE_BOON,boonOffer,boonText,chooseBoon,aiBoon,modsOf,boonGold,
   leaderOf,isLeader,superOn,superFor,SUPER_KINDS,CLONERS,SHIFTERS,
   MOVE,pickTarget,assassinTarget,transform,spawnDouble,displayRound,battleLog,tickPlan}})();

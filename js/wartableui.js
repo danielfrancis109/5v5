@@ -11,7 +11,7 @@
 //  - tap a shop card to buy; tap a hero, then a square or bench slot, to move it; or drag it there
 //  - drag a hero onto the shop to sell it, or tap it and press Sell
 //  - the opening pick also names your Team Leader (a crown on the table; its super shows in the hero card)
-//  - the boon shop after every third round, the 12 second planning clock on the Fight button and the top bar,
+//  - the boon shop after every third round, the 30 second planning clock and Ready button and the top bar,
 //    coins popping in the round 5 bonus round, the battle log dropdown, and toasts on the round strip
 //    (messages never sit over the rival's half of the table)
 // Wrapped in a function so none of its names leak into the game's shared global scope.
@@ -149,7 +149,7 @@ function renderPick(){const bx=$('wtPick'),two=picks.length===2;if(two&&!picks.i
   ${two?`<div class="wtlead">${picks.map(i=>{const d=WT.def(me.offer[i]);return`<button type="button" class="wtlead-b" data-lead="${i}" aria-pressed="${i===leadPick}"><b><span class="wtcrown">♛</span> ${esc(d.name)}</b><small>Super: ${esc(d.sup.n)}. ${esc(d.sup.d)}.</small></button>`}).join('')}</div>`:''}
   <button class="cta" type="button" id="wtPickGo" ${two?'':'disabled'}>Start</button></div>`}
 function pickStarters(keys,lead){if(!G||!me.offer)return;WT.startGame(G,keys,lead);$('wtPick').hidden=true;
-  toast('Round 1 · Jungle camp',`Buy heroes and place them. The fight starts in ${WT.PLAN_TIME}s, or press Fight`,{T:3.2});hud()}
+  toast('Round 1 · Jungle camp',`Buy heroes and place them. The fight starts in ${WT.PLAN_TIME}s, or when everyone is ready (press Ready)`,{T:3.2});hud()}
 function card(k,attr,crown){const d=WT.def(k);if(!d)return`<span class="wtcard empty"></span>`;
   return`<button class="wtcard" type="button" ${attr||''} style="--rc:${RC(d.role)};--cc:${COSTC[d.cost]};--ec:${WT.EL_COL[d.el]||'#999'}" aria-label="${esc(d.name)}, ${d.role}, ${d.el}, costs ${d.cost} gold">
   <span class="wtc-art">${portraitImg(k)}</span><i class="wtc-cost">${d.cost}</i>${crown?'<i class="wtc-crown">♛</i>':''}<span class="wtc-name"><b>${esc(d.name)}</b><small>${d.role} · ${d.el}</small></span></button>`}
@@ -179,6 +179,8 @@ function frame(dt){if(!G)return;
   else if(G.phase==='plan'&&!G.over&&WT.tickPlan(G,dt))fight();// time is up: the fight starts on its own
   if(!G)return;
   hud(dt);layout();glide(dt);draw(dt)}
+// the Ready button: mark you ready; the fight starts once every living commander is ready (bots already are)
+function readyUp(){if(!planning())return false;WT.setReady(G,me,true);if(WT.allReady(G))return fight();hud(0);return false}
 function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=null;peek=false;
   const f=WT.beginFight(G);fightWait=1.1;speed=1;
   if(f){const pre=WT.nextOpponent(G,me);intro={T:1.9,pre};showVs(pre,'intro');snd('cast',.1)}
@@ -291,7 +293,7 @@ addEventListener('keydown',e=>{if(!G||$('wtplay').hidden)return;const k=e.key.to
   if(k==='d'&&planning())WT.reroll(G,me);else if(k==='f'&&planning())WT.buyXp(G,me);else if(k==='e')sellSel();
   else if(me&&me.boonOffer&&k>='1'&&k<='3')takeBoon(+k-1);
   else if(k==='l')toggleLog();
-  else if(k===' '){e.preventDefault();if(intro)endIntro();else if(planning())fight();else if(G.phase==='fight')speed=speed>1?1:6}
+  else if(k===' '){e.preventDefault();if(intro)endIntro();else if(planning())readyUp();else if(G.phase==='fight')speed=speed>1?1:6}
   else if(k>='1'&&k<='5')buyAt(+k-1);else if(k==='escape'){sel=null;if(peek)closePeek()}});
 function closePeek(){peek=false;$('wtVs').hidden=true}
 function wirePlay(){
@@ -302,7 +304,7 @@ function wirePlay(){
   $('wtLog').onclick=e=>{if(e.target.closest('#wtLogX'))toggleLog(false)};
   $('wtXp').onclick=()=>{if(planning()&&!WT.buyXp(G,me))say(me.lvl>=WT.MAXLV?'Top level':'Not enough gold',me.lvl>=WT.MAXLV?'':'4 XP costs 4 gold')};
   $('wtLock').onclick=()=>{if(planning())WT.lock(G,me)};
-  $('wtFight').onclick=()=>{if(intro)endIntro();else if(planning())fight();else if(G&&G.phase==='fight')speed=speed>1?1:6};
+  $('wtFight').onclick=()=>{if(intro)endIntro();else if(planning())readyUp();else if(G&&G.phase==='fight')speed=speed>1?1:6};
   $('wtExit').onclick=()=>quit();$('wtAgain').onclick=()=>start();$('wtBack').onclick=()=>{stop();openSetup()};
   $('wtInfo').onclick=e=>{if(e.target.closest('#wtSell'))sellSel();else if(e.target.closest('#wtClose'))sel=null};
   $('wtPick').onclick=e=>{const b=e.target.closest('[data-o]');if(b){const i=+b.dataset.o;picks=picks.includes(i)?picks.filter(x=>x!==i):picks.concat(i).slice(-2);renderPick();return}
@@ -352,7 +354,7 @@ function hud(dt){if(!G||!me)return;const plan=planning();
   rr.disabled=!plan||(me.gold<WT.REROLL&&!(me.freeRolls>0));$('wtXp').disabled=!plan||me.gold<WT.XP_COST||me.lvl>=WT.MAXLV;
   $('wtLock').setAttribute('aria-pressed',!!me.locked);$('wtLock').disabled=!plan;
   // the Fight button shows the planning clock: seconds left and a bar that drains, red for the last 3 seconds
-  const fb=$('wtFight'),ft=plan?`Fight · ${ptime}`:G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';if(fb.textContent!==ft)fb.textContent=ft;fb.disabled=!(plan||G.phase==='fight');
+  const fb=$('wtFight'),ft=plan?`${me.ready?'Waiting':'Ready'} · ${ptime}`:G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';if(fb.textContent!==ft)fb.textContent=ft;fb.disabled=!(plan||G.phase==='fight');const rd=plan?readyText():'';if(fb.getAttribute&&fb.getAttribute('data-rdy')!==rd)fb.setAttribute('data-rdy',rd);
   if(fb.classList){fb.classList.toggle('timed',plan);fb.classList.toggle('hurry',plan&&ptime<=3);if(fb.style&&fb.style.setProperty)fb.style.setProperty('--tf',plan&&G.planMax?(G.planT/G.planMax).toFixed(3):'0')}
   // the fight clock, with the coins so far in the bonus round
   const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,coins=B&&B.bonus?B.coins:-1,csig=B?(ot?'o':'')+left+'|'+coins:'';
@@ -384,6 +386,7 @@ function hud(dt){if(!G||!me)return;const plan=planning();
   renderToast(dt);renderBoon();renderLog();info()}
 // seconds left to plan (-1 when the clock isn't running), and the top bar's round, which stays on the round
 // you went out in after a knockout
+function readyText(){if(!planning())return'';const c=WT.readyCount(G);return c.of?c.n+'/'+c.of+' ready':''}
 function planClock(){return G&&me&&G.phase==='plan'&&me.alive&&!me.offer&&!G.over?Math.max(0,Math.ceil(G.planT||0)):-1}
 function roundLabel(){if(!G)return'';const t=planClock();return`Round ${WT.displayRound(G,me)}`+(t>=0?` · ${t}s`:'')}
 // tier pips: one for each of 2, 4 and 6 heroes of a type, lit when reached
@@ -530,6 +533,6 @@ window.wartableOpen=openSetup;
 window.wartableUI={open:openSetup,start,stop,frame:dt=>G&&frame(dt),state:()=>G,me:()=>me,pick:pickStarters,buy:buyAt,tap:tapSpot,sell:sellSel,fight,
   skip:()=>{speed=6;if(intro)endIntro()},select:id=>{sel=id},selected:()=>sel,view:()=>view,layout:()=>L,P,spotAt,mineSide,
   layoutFor,rivalRect,overlaps,badge,overSummary,popPos,intro:()=>intro,
-  boon:takeBoon,logHtml,infoHtml,roundLabel,planClock,pipsHtml,toasts:()=>toasts.map(q=>({t:q.t,s:q.s,kind:q.kind,key:q.key})),toggleLog,logOpen:()=>logOpen,
+  boon:takeBoon,logHtml,infoHtml,roundLabel,planClock,readyText,ready:readyUp,pipsHtml,toasts:()=>toasts.map(q=>({t:q.t,s:q.s,kind:q.kind,key:q.key})),toggleLog,logOpen:()=>logOpen,
   pops:()=>pops.map(q=>({x:q.x,y:q.y,t:q.t,a:q.a,kind:q.kind,drawn:popPos(q.x,q.y-.62-(POP_T-q.t)*.55)}))};
 })();
