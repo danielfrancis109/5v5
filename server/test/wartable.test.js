@@ -357,7 +357,7 @@ test('the boon shop opens after rounds 3, 6, 9..., applies the pick, and the AI 
   assert.strictEqual(r.offer.length, 3, 'three choices');
   assert.ok(r.offer.every(b => b.n && b.d), 'each choice has a name and what it does');
   assert.ok(r.aiPicked.every(n => n === 1), 'every AI rival picked one');
-  assert.strictEqual(r.planMax, 12 + 8, 'a boon round gives 8 more seconds to plan');
+  assert.strictEqual(r.planMax, 30 + 8, 'a boon round gives 8 more seconds to plan');
   assert.strictEqual(r.kinds.gold.gold, 7);
   assert.strictEqual(r.kinds.rolls.free, 3);
   assert.strictEqual(r.kinds.hero.units, 1, 'a hero boon puts a hero on the bench');
@@ -479,24 +479,60 @@ test('fight movement: shooters hold back, tanks lock on to the nearest foe, assa
   assert.ok(r.speeds >= 3, 'heroes move at different speeds');
 });
 
-test('the planning clock counts down 12 seconds, waits for your first pick, and then starts the fight', () => {
+test('the planning clock counts down 30 seconds, waits for your first pick, and then starts the fight', () => {
   const r = run(`(()=>{const out={};innerWidth=390;innerHeight=844;const U=wartableUI;U.start(4,'normal',9);const G=U.state(),me=U.me();
     for(let i=0;i<300;i++)U.frame(1/20);out.waitPick=G.phase!=='fight'&&!!me.offer&&U.planClock()===-1;
     U.pick(me.offer.slice(0,2));out.t0=G.planT;out.max=G.planMax;out.label=U.roundLabel();
     for(let i=0;i<100;i++)U.frame(1/20);out.t5=Math.round(G.planT*10)/10;out.label5=U.roundLabel();out.stillPlan=G.phase==='plan';
-    let n=0;while(G.phase==='plan'&&n++<400)U.frame(1/20);out.autoAt=n;out.fought=G.phase==='fight'||G.round>1;
+    let n=0;while(G.phase==='plan'&&n++<800)U.frame(1/20);out.autoAt=n;out.fought=G.phase==='fight'||G.round>1;
     // the rules alone
-    const H2=WT.newGame({n:4,seed:2,human:true}),h=H2.players[0];out.preT=WT.tickPlan(H2,99);WT.startGame(H2,h.offer.slice(0,2));out.mid=WT.tickPlan(H2,6);out.end=WT.tickPlan(H2,6.01);
+    const H2=WT.newGame({n:4,seed:2,human:true}),h=H2.players[0];out.preT=WT.tickPlan(H2,99);WT.startGame(H2,h.offer.slice(0,2));out.mid=WT.tickPlan(H2,15);out.end=WT.tickPlan(H2,15.01);
     WT.beginFight(H2);out.inFight=WT.tickPlan(H2,99);U.stop();return out})()`);
   assert.ok(r.waitPick, 'the clock waits while you pick your first heroes');
-  assert.strictEqual(r.t0, 12);
-  assert.strictEqual(r.max, 12);
-  assert.strictEqual(r.label, 'Round 1 · 12s', 'the top bar shows the seconds left');
-  assert.strictEqual(r.t5, 7);
-  assert.strictEqual(r.label5, 'Round 1 · 7s');
+  assert.strictEqual(r.t0, 30);
+  assert.strictEqual(r.max, 30);
+  assert.strictEqual(r.label, 'Round 1 · 30s', 'the top bar shows the seconds left');
+  assert.strictEqual(r.t5, 25);
+  assert.strictEqual(r.label5, 'Round 1 · 25s');
   assert.ok(r.stillPlan);
-  assert.ok(r.autoAt >= 135 && r.autoAt <= 145 && r.fought, 'the fight started on its own when time ran out (' + r.autoAt + ' frames)');
+  assert.ok(r.autoAt >= 495 && r.autoAt <= 505 && r.fought, 'the fight started on its own when time ran out (' + r.autoAt + ' frames)');
   assert.ok(!r.preT && !r.mid && r.end && !r.inFight, 'tickPlan says time is up only at the end of planning');
+});
+
+test('ready flags: bots are ready after their turn, you press Ready, and the fight starts as soon as everyone is', () => {
+  const r = run(`(()=>{const out={};out.plan=WT.PLAN_TIME;
+    const G=WT.newGame({n:6,seed:5,human:true}),me=G.players[0];
+    out.pickBlocks=!WT.setReady(G,me,true)&&!WT.allReady(G);       // nobody is ready while you pick your first heroes
+    WT.startGame(G,me.offer.slice(0,2));
+    const c=WT.readyCount(G);out.n=c.n;out.of=c.of;out.bots=G.players.filter(p=>!p.human).every(p=>p.ready);out.meNot=!me.ready;out.all0=WT.allReady(G);
+    out.tick0=WT.tickPlan(G,1);out.stay=G.phase==='plan';            // bots alone never start the fight
+    out.set=WT.setReady(G,me,true);out.all1=WT.allReady(G);out.cnt=WT.readyCount(G).n;out.tick1=WT.tickPlan(G,0.01); // you are the last one in
+    WT.setReady(G,me,false);out.undo=!me.ready&&!WT.allReady(G);
+    // a bot that is knocked out no longer has to be ready; a second person must press Ready too
+    const H=WT.newGame({n:4,seed:6,human:true}),a=H.players[0];WT.startGame(H,a.offer.slice(0,2));
+    const b=H.players[1];b.human=true;b.ai=null;b.ready=false;WT.setReady(H,a,true);out.waitOther=!WT.allReady(H)&&WT.readyCount(H).n===3&&WT.readyCount(H).of===4;
+    WT.setReady(H,b,true);out.bothReady=WT.allReady(H);
+    // a new round starts everybody off not ready again, bots ready once they have planned
+    WT.beginFight(H);WT.endRound(H);out.reset=H.phase==='plan'&&!H.players[0].ready&&H.players.filter(p=>p.alive&&!p.human).every(p=>p.ready);
+    out.afterFight=!WT.setReady(H,a,true)||H.phase==='plan';
+    // the screens: the Ready button starts the fight at once, with 28 seconds still on the clock
+    innerWidth=390;innerHeight=844;const U=wartableUI;U.start(4,'normal',9);const S=U.state(),m=U.me();
+    out.uiText=U.readyText();U.pick(m.offer.slice(0,2));for(let i=0;i<40;i++)U.frame(1/20);
+    out.uiText2=U.readyText();out.left=Math.ceil(S.planT);out.stillPlan=S.phase==='plan';
+    U.ready();out.started=S.phase==='fight'||S.round>1;out.leftAtStart=out.left;U.stop();return out})()`);
+  assert.strictEqual(r.plan, 30);
+  assert.ok(r.pickBlocks, 'nobody can be ready while picking the first heroes');
+  assert.strictEqual(r.n, 5); assert.strictEqual(r.of, 6);
+  assert.ok(r.bots && r.meNot && !r.all0, 'the five bots are ready, you are not');
+  assert.ok(!r.tick0 && r.stay, 'the bots being ready does not start the fight');
+  assert.ok(r.set && r.all1 && r.cnt === 6 && r.tick1, 'once you are ready too, the planning clock says go');
+  assert.ok(r.undo, 'you can take Ready back');
+  assert.ok(r.waitOther && r.bothReady, 'with two people the fight waits for both');
+  assert.ok(r.reset, 'a new round resets the flags');
+  assert.strictEqual(r.uiText, '', 'no count while picking');
+  assert.strictEqual(r.uiText2, '3/4 ready', 'the screen shows x/y ready');
+  assert.ok(r.stillPlan && r.left === 28, 'the clock was still running (' + r.left + 's left)');
+  assert.ok(r.started, 'pressing Ready started the fight with the clock still running');
 });
 
 test('the bonus round: many weak monsters, 1 coin each, never more than 20, and no health lost', () => {

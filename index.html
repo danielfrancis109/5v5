@@ -270,6 +270,7 @@ h1,h2,h3{text-wrap:balance}
 /* the planning clock on the Fight button: a bar that drains, red for the last seconds */
 #wtFight.timed{position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
 #wtFight.timed::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:calc(var(--tf,0)*100%);background:#fff7de;opacity:.85;transition:width .2s linear}
+#wtFight[data-rdy]:not([data-rdy=""])::before{content:attr(data-rdy);position:absolute;right:10px;top:4px;font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#3a2a10;opacity:.8;text-transform:none}
 #wtFight.hurry::after{background:#ff5a64}
 #wtFight.hurry{animation:wtHurry .5s ease-in-out infinite alternate;box-shadow:0 0 0 2px #ff5a64,0 0 16px rgba(255,90,100,.6)}
 @keyframes wtHurry{to{filter:brightness(1.25)}}
@@ -454,7 +455,7 @@ h1,h2,h3{text-wrap:balance}
       <li><b>Stars</b><span>Three copies of a hero join into a 2 star hero, and three 2 stars into a 3 star.</span></li>
       <li><b>Types</b><span>Every hero has two types: a role (Tank, Fighter, Assassin, Mage, Marksman, Support) and an element (Stone, Flame, Frost, Storm, Shadow). Two, four or six different heroes of a type switch on its bonus. Tanks get armour and health, Marksmen attack faster, Assassins crit, and Shadow heroes leave shadow doubles.</span></li>
       <li><b>Leader</b><span>Pick one starter as your Team Leader. It wears a crown and can't be sold, and at ★★★ its own super switches on.</span></li>
-      <li><b>Clock</b><span>You have 12 seconds to buy and place each round. Then the fight starts on its own.</span></li>
+      <li><b>Clock</b><span>You have 30 seconds to buy and place each round. Press Ready when you are done: once every commander is ready the fight starts at once, otherwise it starts when the clock runs out.</span></li>
       <li><b>Boons</b><span>After rounds 3, 6, 9 and so on, pick one of three boons: training for a type, a relic, gold, free shops or a free hero. Rivals pick too.</span></li>
       <li><b>Camps</b><span>Rounds 1, 2, 9, 15, 21 and every sixth round after are jungle camps. Clear one for 2 gold, and from round 9 for a free hero too. Round 5 is a bonus round: a crowd of weak monsters, 1 gold for each one felled, up to 20.</span></li>
       <li><b>Controls</b><span>Tap a shop card to buy. Tap a hero, then a square or a bench slot, to move it, or drag it there. Drag a hero onto the shop, or tap it and press Sell, to sell it.</span></li>
