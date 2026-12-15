@@ -186,3 +186,16 @@ The three styles are within half a place of each other in a lobby of 4. In a lob
 - **Buy:** tap a shop card. **Move:** tap a hero, then a square or bench slot (tapping a hero swaps them), or drag it there. **Sell:** drag a hero onto the shop, or tap it and press Sell. **Fight:** press Fight; during a fight the same button skips ahead.
 - Keys: 1-5 buy (1-3 pick a boon while the boon shop is open), D new shop, F buy XP, E sell, L battle log, Space fight, skip the versus card or skip ahead, Escape deselect or close the opponent's table.
 - Saved: lobby size `aa_wtn`, AI level `aa_wtlv`, record `aa_wtrec`.
+
+## The painted field
+
+The table is painted with generated art (made with xAI's `grok-imagine-image-2.0`, medium quality, from text prompts in the game's dark-fantasy style; raw 1280 x 720 / 1024 x 1024 images were cropped and compressed to web files). The files are in `assets/ui/war-table/`:
+
+| File | Size | Used for |
+|---|---|---|
+| `wt-ground-rival.webp` | 896 x 512 | the rival's half: scorched basalt with ember cracks (7 x 4 squares is 1.75 : 1) |
+| `wt-ground-mine.webp` | 896 x 512 | your half: frosted slate with blue cracks |
+| `wt-tray.webp` | 896 x 140 | the bench tray: carved walnut and stitched leather, darkened in code so heroes stand out |
+| `wt-frame.webp` | 768 x 768, transparent centre | the ornate gold frame; `drawFrame` in `js/wartableui.js` draws its four corners, tiles the plain edge pieces (every other one flipped so they join) and puts the centre ornament on each edge |
+
+The squares are drawn over the ground as a light tint with a dark seam and a pale inner edge, so the grid stays readable. Everything is painted once into the table canvas and again when an image finishes loading. Each piece falls back to the drawn version (tinted gradient squares, drawn gold frame, leather tray) while its image loads or if it fails. `node tools/precache.js` lists the files for offline use.
