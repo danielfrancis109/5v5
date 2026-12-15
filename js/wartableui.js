@@ -426,25 +426,50 @@ function sprite(key,src){if(!src){const H=typeof heroArtReady==='function'&&hero
   return i&&i.complete&&i.naturalWidth>0&&!i.bad?i:null}
 function circ(c,x,y,r){c.beginPath();c.arc(x,y,r,0,Math.PI*2)}
 function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)}
-// the painted table: a dark wood frame with gold trim, stone squares (crimson for the rival, slate for you),
-// a gilded line between the halves and a leather tray for the bench. Drawn once per size into its own canvas.
+// the painted field (generated art, assets/ui/war-table): ground for each half, a tray for the bench and an ornate frame.
+// Each piece falls back to the drawn version below while its image is loading or if it fails to load.
+const FIELD_ART={rival:'assets/ui/war-table/wt-ground-rival.webp',mine:'assets/ui/war-table/wt-ground-mine.webp',tray:'assets/ui/war-table/wt-tray.webp',frame:'assets/ui/war-table/wt-frame.webp'};
+const fieldArt=()=>{const o={};for(const k in FIELD_ART)o[k]=sprite(null,FIELD_ART[k]);return o};
+// the frame: corners, plain edge pieces tiled (every other one flipped so they join), and the centre ornament of each edge.
+// Measured on the 768 px frame image: border 80, corners 190, plain stretch 195-305, ornament 312-456 long and 86 deep.
+function drawFrame(c,img,W,H,bw){const f=img.naturalWidth/768,k=bw/80,cs=190,pl=[195,305],or=[312,456],od=86,N=768;
+  const S=(sx,sy,sw,sh,dx,dy,dw,dh)=>c.drawImage(img,sx*f,sy*f,sw*f,sh*f,dx,dy,dw,dh);
+  const run=(x0,x1,vertical,src)=>{const L=(pl[1]-pl[0])*k;c.save();c.beginPath();if(vertical)c.rect(src.dx,x0,bw,x1-x0);else c.rect(x0,src.dy,x1-x0,bw);c.clip();
+    for(let i=0,p=x0;p<x1;i++,p+=L){c.save();
+      if(vertical){const flip=i%2;c.translate(src.dx,flip?p+L:p);c.scale(1,flip?-1:1);S(src.sx,pl[0],bw/k,pl[1]-pl[0],0,0,bw,L)}
+      else{const flip=i%2;c.translate(flip?p+L:p,src.dy);c.scale(flip?-1:1,1);S(pl[0],src.sy,pl[1]-pl[0],bw/k,0,0,L,bw)}
+      c.restore()}c.restore()};
+  run(cs*k,W-cs*k,false,{dy:0,sy:0});run(cs*k,W-cs*k,false,{dy:H-bw,sy:N-80});
+  run(cs*k,H-cs*k,true,{dx:0,sx:0});run(cs*k,H-cs*k,true,{dx:W-bw,sx:N-80});
+  const ol=(or[1]-or[0])*k,od2=od*k;
+  S(or[0],0,or[1]-or[0],od,W/2-ol/2,0,ol,od2);S(or[0],N-od,or[1]-or[0],od,W/2-ol/2,H-od2,ol,od2);
+  S(0,or[0]-14,od,or[1]-or[0]+28,0,H/2-(ol+28*k)/2,od2,ol+28*k);S(N-od,or[0]-14,od,or[1]-or[0]+28,W-od2,H/2-(ol+28*k)/2,od2,ol+28*k);
+  S(0,0,cs,cs,0,0,cs*k,cs*k);S(N-cs,0,cs,cs,W-cs*k,0,cs*k,cs*k);S(0,N-cs,cs,cs,0,H-cs*k,cs*k,cs*k);S(N-cs,N-cs,cs,cs,W-cs*k,H-cs*k,cs*k,cs*k)}
+// the painted table: ground for each half (crimson for the rival, slate for you), a gilded line between the halves, a tray for
+// the bench and a frame. Drawn once per size into its own canvas (and again once the art has loaded).
 let tableCv=null,tableKey='';
-function paintTable(){const v=view,m=Math.round(Math.max(6,Math.min(v.sx,v.sy)*.24)),key=[v.sx.toFixed(1),v.sy.toFixed(1),v.rows,m].join();
+function paintTable(){const v=view,m=Math.round(Math.max(6,Math.min(v.sx,v.sy)*.24)),A=fieldArt(),key=[v.sx.toFixed(1),v.sy.toFixed(1),v.rows,m,A.rival?1:0,A.mine?1:0,A.tray?1:0,A.frame?1:0].join();
   if(key===tableKey&&tableCv)return m;tableKey=key;
   if(!tableCv){try{tableCv=document.createElement('canvas')}catch(e){tableCv=null}if(!tableCv)return m}
   const W=Math.ceil(v.w+m*2),H=Math.ceil(v.h+m*2);tableCv.width=W*dpr;tableCv.height=H*dpr;const c=tableCv.getContext('2d');if(!c)return m;
   c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
   const sx=v.sx,sy=v.sy,top=WT.ROWS*2*sy;
-  // frame
+  // frame (the drawn one; under the painted frame it is just the shadow and a dark backing)
   let gr=c.createLinearGradient(0,0,0,top+m*2);gr.addColorStop(0,'#4a3320');gr.addColorStop(.5,'#2a1c11');gr.addColorStop(1,'#3d2a19');
   c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=24;c.shadowOffsetY=8;rrect(c,1,1,W-2,top+m*2-2,m*.9);c.fillStyle=gr;c.fill();c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
-  gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,'#8a6a32');gr.addColorStop(.5,'#ffe2a0');gr.addColorStop(1,'#8a6a32');c.strokeStyle=gr;c.lineWidth=2;rrect(c,1.5,1.5,W-3,top+m*2-3,m*.9);c.stroke();
-  c.strokeStyle='rgba(255,226,160,.25)';c.lineWidth=1;rrect(c,m*.45,m*.45,W-m*.9,top+m*1.1,m*.6);c.stroke();
-  // squares
+  if(!A.frame){gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,'#8a6a32');gr.addColorStop(.5,'#ffe2a0');gr.addColorStop(1,'#8a6a32');c.strokeStyle=gr;c.lineWidth=2;rrect(c,1.5,1.5,W-3,top+m*2-3,m*.9);c.stroke();
+    c.strokeStyle='rgba(255,226,160,.25)';c.lineWidth=1;rrect(c,m*.45,m*.45,W-m*.9,top+m*1.1,m*.6);c.stroke()}
+  // the painted ground of each half
+  for(const[half,y0]of[['rival',m],['mine',m+WT.ROWS*sy]])if(A[half]){c.save();c.beginPath();c.rect(m,y0,v.w,WT.ROWS*sy);c.clip();c.drawImage(A[half],m,y0,v.w,WT.ROWS*sy);c.restore()}
+  // squares: over painted ground they are a light tint and a dark seam with a pale edge, so the grid reads without hiding the art
   for(let r=0;r<WT.ROWS*2;r++)for(let col=0;col<WT.COLS;col++){const mine=r>=WT.ROWS,x=m+col*sx,y=m+r*sy,alt=(r+col)%2,front=r===WT.ROWS-1||r===WT.ROWS;
-    const base=mine?(alt?'#26364c':'#1f2d41'):(alt?'#4a2a2c':'#3e2326'),hi=mine?(front?'#3a5272':'#30445f'):(front?'#6a3a3a':'#5a3233');
-    const tg=c.createLinearGradient(0,y,0,y+sy);tg.addColorStop(0,hi);tg.addColorStop(1,base);c.fillStyle=tg;rrect(c,x+1.5,y+1.5,sx-3,sy-3,Math.min(sx,sy)*.12);c.fill();
-    c.strokeStyle='rgba(255,236,196,.07)';c.lineWidth=1;c.stroke()}
+    if(A[mine?'mine':'rival']){
+      c.fillStyle=mine?(alt?'rgba(24,44,78,.24)':'rgba(10,22,44,.14)'):(alt?'rgba(70,16,16,.18)':'rgba(30,6,8,.12)');if(front)c.fillStyle=mine?'rgba(70,120,190,.22)':'rgba(190,80,70,.22)';
+      rrect(c,x+1.5,y+1.5,sx-3,sy-3,Math.min(sx,sy)*.12);c.fill();c.strokeStyle='rgba(6,4,8,.55)';c.lineWidth=2;c.stroke();
+      rrect(c,x+3,y+3,sx-6,sy-6,Math.min(sx,sy)*.1);c.strokeStyle=mine?'rgba(170,210,255,.16)':'rgba(255,190,160,.15)';c.lineWidth=1;c.stroke()}
+    else{const base=mine?(alt?'#26364c':'#1f2d41'):(alt?'#4a2a2c':'#3e2326'),hi=mine?(front?'#3a5272':'#30445f'):(front?'#6a3a3a':'#5a3233');
+      const tg=c.createLinearGradient(0,y,0,y+sy);tg.addColorStop(0,hi);tg.addColorStop(1,base);c.fillStyle=tg;rrect(c,x+1.5,y+1.5,sx-3,sy-3,Math.min(sx,sy)*.12);c.fill();
+      c.strokeStyle='rgba(255,236,196,.07)';c.lineWidth=1;c.stroke()}}
   // a soft glow over each half
   for(const [y0,col] of [[m,'rgba(255,90,80,.10)'],[m+WT.ROWS*sy,'rgba(90,160,255,.10)']]){const rg=c.createRadialGradient(m+v.w/2,y0+WT.ROWS*sy/2,0,m+v.w/2,y0+WT.ROWS*sy/2,v.w*.6);rg.addColorStop(0,col);rg.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=rg;c.fillRect(m,y0,v.w,WT.ROWS*sy)}
   // the line between the halves, with a diamond at its centre
@@ -452,9 +477,12 @@ function paintTable(){const v=view,m=Math.round(Math.max(6,Math.min(v.sx,v.sy)*.
   c.strokeStyle=gr;c.lineWidth=2;c.beginPath();c.moveTo(m,my);c.lineTo(m+v.w,my);c.stroke();
   const d=Math.max(5,Math.min(sx,sy)*.13);c.fillStyle='#ffe2a0';c.beginPath();c.moveTo(m+v.w/2,my-d);c.lineTo(m+v.w/2+d,my);c.lineTo(m+v.w/2,my+d);c.lineTo(m+v.w/2-d,my);c.closePath();c.fill();
   c.strokeStyle='#5a3a12';c.lineWidth=1;c.stroke();
+  // the painted frame over the edges of the table
+  if(A.frame)drawFrame(c,A.frame,W,top+m*2,m*1.15);
   // the bench tray
   if(v.bench){const by=m+BENCH_Y*sy,bh=BENCH_H*sy;gr=c.createLinearGradient(0,by,0,by+bh);gr.addColorStop(0,'#3e2d1d');gr.addColorStop(1,'#1f160e');
     c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=14;c.shadowOffsetY=4;rrect(c,m-m*.5,by-2,v.w+m,bh+4,10);c.fillStyle=gr;c.fill();c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
+    if(A.tray){c.save();rrect(c,m-m*.5,by-2,v.w+m,bh+4,10);c.clip();c.drawImage(A.tray,m-m*.5,by-2,v.w+m,bh+4);c.fillStyle='rgba(10,7,5,.42)';c.fillRect(m-m*.5,by-2,v.w+m,bh+4);c.restore();rrect(c,m-m*.5,by-2,v.w+m,bh+4,10)}
     c.strokeStyle='rgba(255,207,90,.45)';c.lineWidth=1.5;c.stroke();
     for(let i=0;i<WT.BENCH;i++){const x=m+i*BW*sx;c.strokeStyle='rgba(255,226,160,.18)';c.lineWidth=1;rrect(c,x+4,by+4,BW*sx-8,bh-8,6);c.stroke()}}
   return m}

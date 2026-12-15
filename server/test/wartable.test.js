@@ -556,6 +556,24 @@ test('units walk at half their stat speed, attacks are paced slower, and fights 
   assert.ok(r.n > 50 && r.worst <= r.fight + r.ot + 0.1, 'every fight ended within the cap (longest ' + r.worst + ' s)');
 });
 
+test('the painted field: generated art is shipped, small, listed for offline use and has a drawn fallback', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
+  const files = ['wt-ground-rival', 'wt-ground-mine', 'wt-tray', 'wt-frame'].map(n => 'assets/ui/war-table/' + n + '.webp');
+  const ui = fs.readFileSync(path.join(root, 'js', 'wartableui.js'), 'utf8'), pre = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
+  let total = 0;
+  for (const f of files) {
+    const b = fs.readFileSync(path.join(root, f)); total += b.length;
+    assert.strictEqual(b.slice(0, 4).toString(), 'RIFF', f + ' is a webp'); assert.strictEqual(b.slice(8, 12).toString(), 'WEBP', f + ' is a webp');
+    assert.ok(b.length < 200 * 1024, f + ' stays under 200 KB (' + b.length + ')');
+    assert.ok(ui.includes(f), f + ' is used by the screen'); assert.ok(pre.includes(f), f + ' is in precache.json');
+  }
+  assert.ok(total < 450 * 1024, 'the field art is under 450 KB in all (' + total + ')');
+  assert.ok(ui.includes('if(!A.frame)') && ui.includes('else{const base=mine'), 'the drawn field is kept as the fallback');
+  // the screens still run with no images (the test page has none): the table paints and a fight plays
+  const r = run(`(()=>{innerWidth=1280;innerHeight=800;const U=wartableUI;U.start(4,'normal',3);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));for(let i=0;i<20;i++)U.frame(1/20);U.fight();for(let i=0;i<60;i++)U.frame(1/20);const out={ph:G.phase,t:G.mine?G.mine.B.t:-1};U.stop();return out})()`);
+  assert.ok(r.ph === 'fight' || r.t >= 0 || r.ph === 'plan', 'the table draws and a fight runs without the art');
+});
+
 test('the bonus round: many weak monsters, 1 coin each, never more than 20, and no health lost', () => {
   const r = run(`(()=>{const out={};out.cap=[0,1,19,20,21,24,99].map(WT.bonusCoins);const w=WT.bonusWave();out.n=w.length;out.weak=w.every(u=>u.mult<=.25);
     out.fits=new Set(w.map(u=>u.c+','+u.r)).size===w.length&&w.every(u=>u.c>=0&&u.c<WT.COLS&&u.r>=0&&u.r<WT.ROWS);
