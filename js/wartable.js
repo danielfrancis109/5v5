@@ -16,7 +16,7 @@
 // The numbers follow the ratios of the auto-battle genre; docs/WAR_TABLE.md explains them and the simulations.
 const WT=(()=>{
 // ---------- the table ----------
-const COLS=7,ROWS=4,BENCH=8,SHOP=5,MAXLV=9,START_HP=100,FIGHT=30,OVERTIME=10,DT=1/20;
+const COLS=7,ROWS=4,BENCH=8,SHOP=5,MAXLV=9,START_HP=100,FIGHT=45,OVERTIME=15,DT=1/20;
 // lobby sizes the setup screen offers (you plus 3, 5 or 7 rivals)
 const LOBBY=[4,6,8];
 // the planning clock: seconds to buy and place before the fight starts by itself (more when a boon waits)
@@ -406,7 +406,7 @@ function spawnDouble(B,u,frac,life){if(B.units.filter(o=>!o.dead&&o.owner===u.id
   pet.d=Object.assign({},u.d,{fin:null});pet.shadowEvery=pet.shadowT=0;pet.sup=null;pet.lead=false;pet.target=u.target;
   fx(B,'blink',u.x,u.y,{x2:pet.x,y2:pet.y,col:u.c1,t:.35});B.ev.push({k:'double',id:pet.id,owner:u.id,side:u.side});return pet}
 // the attack itself, with the hero's own attack style
-function attack(B,u,t){u.hits++;u.atkA=.25;if(Math.abs(t.x-u.x)>.05)u.face=t.x>u.x?1:-1;
+function attack(B,u,t){u.hits++;u.atkA=.4;if(Math.abs(t.x-u.x)>.05)u.face=t.x>u.x?1:-1;
   let a=u.ad*u.next;u.next=1;const cr=trait(B,u,'Assassin');let crit=false;if(cr&&B.rand()<cr){a*=1.6;crit=true}
   const big=u.bigT>0;if(big)a*=u.fury?1.4:1.25;
   const fin=u.d.fin&&u.hits%u.d.fin.every===0;
@@ -423,12 +423,12 @@ function attack(B,u,t){u.hits++;u.atkA=.25;if(Math.abs(t.x-u.x)>.05)u.face=t.x>u
     if(st==='frost'){t.slowT=1.5;t.slowV=Math.max(t.slowV,.25)}
     if(st==='heal'){const w=alliesOf(B,u,3.5).filter(o=>o.hp<o.max).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(w)healU(B,w,a*.35,u)}
     const fi=trait(B,u,'Fighter');if(fi)healU(B,u,a*fi,u)};
-  if(u.rng>2){B.proj.push({x:u.x,y:u.y-.2,t,v:9,fn:go,col:u.c1,big:fin})}else go();
+  if(u.rng>2){B.proj.push({x:u.x,y:u.y-.2,t,v:6,fn:go,col:u.c1,big:fin})}else go();
   if(u.mana<u.maxMana&&!(u.castT>0))u.mana=Math.min(u.maxMana,u.mana+10*(1+trait(B,u,'Storm')));
   let as=u.as*(1+(u.boostT>0?.6:0)+(big?(u.fury?.6:.25):0)+trait(B,u,'Marksman'));if(u.slowT>0)as*=1-u.slowV;
   const fr=B.tr[1-u.side].Frost;if(fr&&fr.tier)as*=1-fr.v;
   if(B.t>FIGHT)as*=1.3;
-  u.cd=1/Math.max(.15,as)}
+  u.cd=MOVE.pace/Math.max(.15,as)}
 // the signature skill
 function cast(B,u){const s=u.d.skill,P=u.ap*(1+trait(B,u,'Mage')),fs=foesOf(B,u),col=u.c1,T=u.target&&!u.target.dead?u.target:nearest(u,fs);
   const done=(x,y)=>{u.mana=0;u.castT=.5;u.casts++;fx(B,'cast',x==null?u.x:x,y==null?u.y:y,{n:s.n,col,t:.9,r:1});B.ev.push({k:'cast',id:u.id,n:s.n,side:u.side});
@@ -476,7 +476,9 @@ function cluster(L,r){let best=null,bs=-1;for(const t of L){let s=0;for(const q 
 // the ranged 1.5). Marksmen, Mages and Supporters hang back for a moment and then only close to their range.
 // Assassins walk forward, then pick a target (the weakest of the enemy's back line, or the weakest foe if there is
 // no back line) and blink beside it. Tanks walk to the nearest foe and stay on it. Everyone else fights the nearest foe.
-const MOVE={blink:.8,hold:1.2};
+// walk is the share of a hero's stat speed it actually walks at (half, so a fight can be followed by eye); pace stretches the time
+// between attacks; the blink and hold times are later to match the slower walk
+const MOVE={blink:1.4,hold:2.2,walk:.5,pace:1.2};
 const backline=(B,u)=>foesOf(B,u).filter(o=>o.rng>2&&!extra(o));
 function assassinTarget(B,u){const back=backline(B,u),L=back.length?back:foesOf(B,u).filter(o=>!extra(o));const all=L.length?L:foesOf(B,u);
   return all.slice().sort((a,b)=>a.hp/a.max-b.hp/b.max||dist(u,b)-dist(u,a))[0]||null}
@@ -489,7 +491,7 @@ function acquire(B,u){const t=pickTarget(B,u);if(t&&u.d.role==='Tank'&&!extra(u)
 // ranged heroes hold their spot at the start while the front lines meet
 const holding=(B,u)=>u.rng>2&&B.t<MOVE.hold&&!extra(u);
 function blink(B,u,T){const x0=u.x,y0=u.y;u.leapt=true;
-  u.x=clamp(T.x+(u.x<T.x?-.6:.6),.4,COLS-.4);u.y=clamp(T.y+(T.side===0?.7:-.7),.4,ROWS*2-.4);u.target=T;u.lock=T.id;fx(B,'dash',x0,y0,{x2:u.x,y2:u.y,col:u.c1,t:.35})}
+  u.x=clamp(T.x+(u.x<T.x?-.6:.6),.4,COLS-.4);u.y=clamp(T.y+(T.side===0?.7:-.7),.4,ROWS*2-.4);u.target=T;u.lock=T.id;fx(B,'dash',x0,y0,{x2:u.x,y2:u.y,col:u.c1,t:.5})}
 function step(B,dt){if(B.over)return;B.t+=dt;
   for(const u of B.units){if(u.dead)continue;
     for(const k of['stunT','slowT','boostT','stealthT','tauntT','castT','atkA','mv','shT','bigT'])if(u[k]>0)u[k]-=dt;
@@ -503,7 +505,7 @@ function step(B,dt){if(B.over)return;B.t+=dt;
     u.cd-=dt;const t=acquire(B,u);u.target=t;if(!t)continue;
     if(u.mana>=u.maxMana&&!(u.castT>0)){if(superTurn(u)&&castSuper(B,u))continue;if(cast(B,u))continue;u.mana=u.maxMana-5}
     if(dist(u,t)<=u.rng){if(u.cd<=0)attack(B,u,t)}
-    else if(!holding(B,u)){const dx=t.x-u.x,dy=t.y-u.y,m=Math.hypot(dx,dy)||1,sp=u.spd*(u.slowT>0?1-u.slowV:1)*dt,st=Math.min(sp,m-u.rng+.05);u.x+=dx/m*st;u.y+=dy/m*st;u.mv=.15;if(Math.abs(dx)>.05)u.face=dx>0?1:-1}}
+    else if(!holding(B,u)){const dx=t.x-u.x,dy=t.y-u.y,m=Math.hypot(dx,dy)||1,sp=u.spd*MOVE.walk*(u.slowT>0?1-u.slowV:1)*dt,st=Math.min(sp,m-u.rng+.05);u.x+=dx/m*st;u.y+=dy/m*st;u.mv=.15;if(Math.abs(dx)>.05)u.face=dx>0?1:-1}}
   for(const p of B.proj.slice()){const t=p.t,dx=t.x-p.x,dy=t.y-.2-p.y,m=Math.hypot(dx,dy),st=p.v*dt;if(m<=st+.15||t.dead){B.proj.splice(B.proj.indexOf(p),1);if(!t.dead)p.fn()}else{p.x+=dx/m*st;p.y+=dy/m*st}}
   separate(B);
   for(const f of B.fx)f.t-=dt;B.fx=B.fx.filter(f=>f.t>0);
