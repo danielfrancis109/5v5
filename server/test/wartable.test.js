@@ -574,6 +574,59 @@ test('the painted field: generated art is shipped, small, listed for offline use
   assert.ok(r.ph === 'fight' || r.t >= 0 || r.ph === 'plan', 'the table draws and a fight runs without the art');
 });
 
+test('two fights per rival matchup: combined scoring, damage and the second fight starting from the same tables', () => {
+  const r = run(`(()=>{const C=WT.combineFights;const L=(win,dA,dB)=>({win,dA,dB});return{fights:WT.FIGHTS,a20:C([L(0,0,6),L(0,0,10)]),b02:C([L(1,6,0),L(1,10,0)]),split:C([L(0,0,7),L(1,9,0)]),draws:C([L(-1,3,3),L(-1,3,3)]),winDraw:C([L(0,0,8),L(-1,4,4)]),lossDraw:C([L(1,8,0),L(-1,4,4)])}})()`);
+  assert.strictEqual(r.fights, 2);
+  assert.deepStrictEqual([r.a20.win, r.a20.score, r.a20.dA, r.a20.dB], [0, '2-0', 0, 8], '2-0: the loser takes the average of the two fights (6 and 10)');
+  assert.deepStrictEqual([r.b02.win, r.b02.score, r.b02.dA, r.b02.dB], [1, '0-2', 8, 0], '0-2: the other way round');
+  assert.deepStrictEqual([r.split.win, r.split.dA, r.split.dB], [-1, 0, 0], '1-1 split: nobody loses health');
+  assert.deepStrictEqual([r.draws.win, r.draws.dA, r.draws.dB], [-1, 0, 0], 'two draws: nobody loses health');
+  assert.deepStrictEqual([r.winDraw.win, r.winDraw.dB, r.winDraw.dA], [0, 6, 0], 'a win and a draw: the loser takes the average including the draw');
+  assert.deepStrictEqual([r.lossDraw.win, r.lossDraw.dA], [1, 6], 'a loss and a draw: the other way round');
+  // a whole rival round: both fights are played, the second starts from the same starting tables
+  const out = run(`(()=>{const out={};const G=WT.newGame({n:6,seed:21,human:true}),me=G.players[0];WT.startGame(G,me.offer.slice(0,2));
+    while(G.round<3){WT.beginFight(G);WT.endRound(G)}
+    out.round=G.round;WT.beginFight(G);const f=G.mine;out.two=WT.twoFights(f);out.leg1=f.leg;out.more1=WT.moreFights(G);
+    out.early=WT.nextFight(G);
+    let n=0;while(!f.B.over&&n++<4000)WT.step(f.B,WT.DT);out.t1=f.B.t;
+    const first=f.B;out.started=WT.nextFight(G);out.leg2=f.leg;out.legs=f.legs.length;out.fresh=f.B!==first&&f.B.t===0&&!f.B.over;
+    const start=(B,sd)=>B.units.filter(u=>u.side===sd&&u.kind!=='clone'&&u.kind!=='pet').map(u=>u.key+':'+u.x.toFixed(2)+':'+u.y.toFixed(2)+':'+u.hp+'/'+u.max).sort().join('|');
+    // compare the second fight at its start with a fresh battle built from the stored starting tables
+    const ref=WT.battle(f.A0,f.B0,{seed:1,camp:false,mods:f.mods});
+    out.sameStart=start(f.B,0)===start(ref,0)&&start(f.B,1)===start(ref,1);out.fullHp=f.B.units.every(u=>u.hp===u.max);
+    out.more2=WT.moreFights(G);out.third=WT.nextFight(G);
+    n=0;while(!f.B.over&&n++<4000)WT.step(f.B,WT.DT);
+    const hp0=G.players.map(p=>p.hp);WT.endRound(G);out.after=G.round;const res=G.last.res.find(x=>!x.camp);
+    out.legsPlayed=res.legs.length;out.score=res.score;out.win=res.win;
+    const log=WT.battleLog(G,me).find(R=>R.r===3);out.logLegs=log&&log.fights.find(x=>!x.camp).legs;
+    // camps and the bonus round stay single fights
+    const H=WT.newGame({n:4,seed:4,human:true});WT.startGame(H,H.players[0].offer.slice(0,2));WT.beginFight(H);out.campTwo=WT.twoFights(H.mine);out.campMore=WT.moreFights(H);
+    return out})()`);
+  assert.strictEqual(out.round, 3);
+  assert.ok(out.two && out.leg1 === 1 && out.more1, 'a rival matchup is a two-fight one, starting at fight 1');
+  assert.ok(!out.early, 'the second fight cannot start before the first is over');
+  assert.ok(out.started && out.leg2 === 2 && out.legs === 1 && out.fresh, 'after fight 1 a fresh second fight starts');
+  assert.ok(out.sameStart && out.fullHp, 'the second fight starts from the same places and full health');
+  assert.ok(!out.more2 && !out.third, 'there is no third fight');
+  assert.strictEqual(out.after, 4);
+  assert.strictEqual(out.legsPlayed, 2, 'the round result holds both fights');
+  assert.ok(/^[0-2]-[0-2]$/.test(out.score), 'the result has a score: ' + out.score);
+  assert.ok(Array.isArray(out.logLegs) && out.logLegs.length === 2, 'the battle log lists both fights');
+  assert.ok(!out.campTwo && !out.campMore, 'a jungle camp is still one fight');
+});
+
+test('the fight plays at half rate, and Skip ahead multiplies on top of it', () => {
+  const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;U.start(4,'normal',5);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
+    while(G.round<3){U.fight();let n=0;while(G.phase==='fight'&&n++<6000)U.frame(1/30);if(G.over)break}
+    U.fight();let n=0;while(U.intro()&&n++<200)U.frame(1/30);
+    const B0=G.mine.B,t0=B0.t;for(let i=0;i<60;i++)U.frame(1/30);out.normal=+(G.mine.B.t-t0).toFixed(2);
+    U.skip();const t1=G.mine.B.t;for(let i=0;i<30&&!G.mine.B.over;i++)U.frame(1/30);out.skipped=+(G.mine.B.t-t1).toFixed(2);
+    out.plan=WT.PLAN_TIME;U.stop();return out})()`);
+  assert.ok(r.normal > 0.8 && r.normal < 1.2, 'two seconds of real time advance the fight by about one second (' + r.normal + ')');
+  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the half rate (' + r.skipped + ' s in one real second)');
+  assert.strictEqual(r.plan, 30, 'the planning clock is unchanged');
+});
+
 test('the bonus round: many weak monsters, 1 coin each, never more than 20, and no health lost', () => {
   const r = run(`(()=>{const out={};out.cap=[0,1,19,20,21,24,99].map(WT.bonusCoins);const w=WT.bonusWave();out.n=w.length;out.weak=w.every(u=>u.mult<=.25);
     out.fits=new Set(w.map(u=>u.c+','+u.r)).size===w.length&&w.every(u=>u.c>=0&&u.c<WT.COLS&&u.r>=0&&u.r<WT.ROWS);
