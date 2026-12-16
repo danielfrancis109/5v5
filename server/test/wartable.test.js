@@ -615,15 +615,15 @@ test('two fights per rival matchup: combined scoring, damage and the second figh
   assert.ok(!out.campTwo && !out.campMore, 'a jungle camp is still one fight');
 });
 
-test('the fight plays at half rate, and Skip ahead multiplies on top of it', () => {
+test('the fight plays at 0.7 rate, and Skip ahead multiplies on top of it', () => {
   const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;U.start(4,'normal',5);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
     while(G.round<3){U.fight();let n=0;while(G.phase==='fight'&&n++<6000)U.frame(1/30);if(G.over)break}
     U.fight();let n=0;while(U.intro()&&n++<200)U.frame(1/30);
     const B0=G.mine.B,t0=B0.t;for(let i=0;i<60;i++)U.frame(1/30);out.normal=+(G.mine.B.t-t0).toFixed(2);
     U.skip();const t1=G.mine.B.t;for(let i=0;i<30&&!G.mine.B.over;i++)U.frame(1/30);out.skipped=+(G.mine.B.t-t1).toFixed(2);
     out.plan=WT.PLAN_TIME;U.stop();return out})()`);
-  assert.ok(r.normal > 0.8 && r.normal < 1.2, 'two seconds of real time advance the fight by about one second (' + r.normal + ')');
-  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the half rate (' + r.skipped + ' s in one real second)');
+  assert.ok(r.normal > 1.25 && r.normal < 1.55, 'two seconds of real time advance the fight by about 1.4 seconds (' + r.normal + ')');
+  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the 0.7 rate (' + r.skipped + ' s in one real second)');
   assert.strictEqual(r.plan, 30, 'the planning clock is unchanged');
 });
 
