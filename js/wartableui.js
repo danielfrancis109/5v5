@@ -167,13 +167,47 @@ function renderToast(dt){for(const q of toasts)q.T-=dt||0;toasts=toasts.filter(q
   const sig=q?q.t+'|'+q.s+'|'+q.kind:'';if(sig===toastSig)return;toastSig=sig;if(!q){el.hidden=true;el.innerHTML='';return}
   el.innerHTML=`<span class="wttoast wtglass k-${q.kind}">${q.kind==='gold'?'<i class="gd">●</i>':''}<b>${esc(q.t)}</b>${q.s?`<small>${esc(q.s)}</small>`:''}</span>`;el.hidden=false}
 
+// ---------- fight speed slider (solo: applies at once and is saved; 2+ humans: sends a request the others vote on) ----------
+let soloRate=WT.clampRate(store.get('wtspd',WT.SPEED_DEF)),spdSig='',reqSig='',reqOutSeen=0,reqWaitId=0;
+const sharedNow=()=>WT.sharedSpeed(G);
+const curRate=()=>!G?soloRate:sharedNow()?WT.speedRate(G):soloRate;
+const curSkip=()=>sharedNow()?WT.speedSkip(G):speed>1;
+const fmtRate=v=>(+v).toFixed(1)+'x';
+function setSoloRate(v){soloRate=WT.clampRate(v);store.set('wtspd',soloRate)}
+function toggleSpdPanel(open){const p=$('wtSpdP'),b=$('wtSpdB');if(!p||!b)return;const show=open==null?p.hidden:open;p.hidden=!show;b.setAttribute('aria-expanded',String(show));spdSig=''}
+function askRate(v){v=WT.clampRate(v);if(!G||!sharedNow()){setSoloRate(v);spdSig='';return}
+  const r=WT.requestSpeed(G,me.id,'rate',v);speedReply(r,'speed '+fmtRate(v));spdSig=''}
+function toggleSkip(){if(!G||G.phase!=='fight')return;
+  if(!sharedNow()){speed=speed>1?1:6;return}
+  const on=!WT.speedSkip(G);const r=WT.requestSpeed(G,me.id,'skip',on);speedReply(r,on?'Skip ahead':'normal speed')}
+function speedReply(r,what){if(!r)return;if(!r.ok){if(r.why==='pending')say('A speed request is already open','Wait for it to be answered');
+  else if(r.why==='cooldown')say('Speed requests are paused','Try again in '+Math.ceil(r.cool)+' s')}else if(r.pending){reqWaitId=r.id;toast('Asked for '+what,'Waiting for the other players',{T:2.4})}}
+function renderSpeed(){if(!G)return;const box=$('wtSpd');if(!box||!box.style)return;
+  const S=G.spd,shared=sharedNow(),rate=curRate(),open=!$('wtSpdP').hidden;
+  const sig=[rate,shared,open,S&&S.req?S.req.id:0,S?Math.ceil(S.cool):0,G.phase].join('|');if(sig===spdSig)return;spdSig=sig;
+  box.hidden=false;const b=$('wtSpdB');b.textContent=fmtRate(rate);b.disabled=!!(shared&&S&&(S.req||S.cool>0));
+  b.setAttribute('aria-label','Fight speed '+fmtRate(rate));
+  const rg=$('wtSpdR');if(rg&&document.activeElement!==rg||!open)rg.value=String(rate);$('wtSpdV').textContent=fmtRate(open?+rg.value:rate)}
+function renderRequest(dt){const el=$('wtSpdReq');if(!el||!G)return;const S=G.spd,q=S&&S.req;
+  // the requester hears the outcome
+  if(S&&S.outcome&&S.outcome.id!==reqOutSeen){reqOutSeen=S.outcome.id;const o=S.outcome;if(o.from===me.id){
+    const what=o.kind==='rate'?'Speed '+fmtRate(o.value):o.value?'Skip ahead':'Normal speed';
+    toast(o.ok?what+' accepted':what+' not applied',o.ok?'Everyone agreed':o.why==='timeout'?'No answer in 8 s':'Someone declined',{T:2.6})}}
+  const show=!!(q&&q.from!==me.id&&G.players[me.id]&&me.human);
+  const sig=show?[q.id,Math.ceil(q.left)].join('|'):'';if(sig===reqSig){if(!show&&!el.hidden)el.hidden=true;return}reqSig=sig;
+  if(!show){el.hidden=true;return}
+  el.hidden=false;
+  el.innerHTML='<div class="wtglass wtspdreq" role="dialog" aria-label="Speed request"><p class="wtsr-t">'+esc(WT.speedRequestText(G))+'</p>'+
+    '<p class="wtsr-c">Applies for everyone only if all players accept · <b>'+Math.max(0,Math.ceil(q.left))+' s</b></p>'+
+    '<div class="wtsr-b"><button class="cta" type="button" data-v="1">Accept</button><button class="back" type="button" data-v="0">Decline</button></div></div>'}
+function answerRequest(yes){if(!G)return;WT.voteSpeed(G,me.id,!!yes);reqSig='';renderRequest(0)}
 // ---------- the loop ----------
 function loop(ts){if(!G||$('wtplay').hidden){raf=0;return}const dt=Math.min(.05,(ts-last)/1000||0);last=ts;frame(dt);raf=requestAnimationFrame(loop)}
 function frame(dt){if(!G)return;
   if(G.phase==='fight'&&G.mine){const B=G.mine.B;
     if(intro){intro.T-=dt;if(intro.T<=0)endIntro()}
-    else if(!B.over){// the fight plays at PLAY_RATE of real time (0.7, raised from 0.5); the Skip ahead toggle multiplies on top of it
-      stepAcc+=dt*speed*PLAY_RATE;let n=0;while(stepAcc>=WT.DT&&!B.over&&n++<40){WT.step(B,WT.DT);stepAcc-=WT.DT}if(B.over)stepAcc=0}
+    else if(!B.over){// the fight plays at PLAY_RATE of real time (0.9, raised from 0.5 and then 0.7); the Skip ahead toggle multiplies on top of it
+      stepAcc+=dt*(curSkip()?WT.SKIP_MUL:1)*curRate();let n=0;while(stepAcc>=WT.DT&&!B.over&&n++<40){WT.step(B,WT.DT);stepAcc-=WT.DT}if(B.over)stepAcc=0}
     else if(between){between.T-=dt;if(between.T<=0)startSecond()}
     else if(WT.moreFights(G)){fightWait-=dt;if(fightWait<=0)showBetween()}
     else{fightWait-=dt;if(fightWait<=0)finishRound()}
@@ -181,6 +215,8 @@ function frame(dt){if(!G)return;
   else if(G.phase==='fight')finishRound();
   else if(G.phase==='plan'&&!G.over&&WT.tickPlan(G,dt))fight();// time is up: the fight starts on its own
   if(!G)return;
+  if(G.spd){WT.tickSpeed(G,dt);const B=G.mine&&G.mine.B;if(G.phase!=='fight'||(B&&B.over))WT.endSkip(G)}
+  renderSpeed();renderRequest(dt);
   hud(dt);layout();glide(dt);draw(dt)}
 // the Ready button: mark you ready; the fight starts once every living commander is ready (bots already are)
 function readyUp(){if(!planning())return false;WT.setReady(G,me,true);if(WT.allReady(G))return fight();hud(0);return false}
@@ -190,7 +226,7 @@ function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=nu
   layout();hud(0);return true}
 // two fights per rival matchup: after the first fight, a short score card, then the second fight starts from the same tables
 let between=null;
-const PLAY_RATE=.7;let stepAcc=0;
+const PLAY_RATE=.9;let stepAcc=0;
 const myLegWin=w=>{const s=mineSide();return w===-1?'draw':(w===0)===(s===0)?'win':'loss'};
 function scoreNow(){const f=G&&G.mine;if(!f||!f.legs)return null;let a=0,b=0;for(const L of f.legs){if(L.win===0)a++;else if(L.win===1)b++;}return mineSide()===1?{me:b,foe:a}:{me:a,foe:b}}
 function showBetween(){const f=G.mine;if(!WT.moreFights(G)||!f.B.over){finishRound();return}
@@ -314,7 +350,7 @@ addEventListener('keydown',e=>{if(!G||$('wtplay').hidden)return;const k=e.key.to
   if(k==='d'&&planning())WT.reroll(G,me);else if(k==='f'&&planning())WT.buyXp(G,me);else if(k==='e')sellSel();
   else if(me&&me.boonOffer&&k>='1'&&k<='3')takeBoon(+k-1);
   else if(k==='l')toggleLog();
-  else if(k===' '){e.preventDefault();if(intro)endIntro();else if(planning())readyUp();else if(G.phase==='fight')speed=speed>1?1:6}
+  else if(k===' '){e.preventDefault();if(intro)endIntro();else if(planning())readyUp();else if(G.phase==='fight')toggleSkip()}
   else if(k>='1'&&k<='5')buyAt(+k-1);else if(k==='escape'){sel=null;if(peek)closePeek()}});
 function closePeek(){peek=false;$('wtVs').hidden=true}
 function wirePlay(){
@@ -322,10 +358,16 @@ function wirePlay(){
   $('wtReroll').onclick=()=>{if(planning()&&!WT.reroll(G,me))say('Not enough gold','A new shop costs 2')};
   $('wtBoon').onclick=e=>{const b=e.target.closest('[data-b]');if(b)takeBoon(+b.dataset.b)};
   $('wtLogB').onclick=()=>toggleLog();
+  if($('wtSpdB')){$('wtSpdB').onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();toggleSpdPanel()};
+    $('wtSpdR').oninput=()=>{$('wtSpdV').textContent=fmtRate(+$('wtSpdR').value)};
+    $('wtSpdR').onchange=()=>{askRate(+$('wtSpdR').value);spdSig=''};
+    $('wtSpdP').onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation()};
+    $('wtSpdReq').onclick=e=>{const b=e.target.closest('[data-v]');if(b)answerRequest(b.dataset.v==='1')};
+    document.addEventListener('pointerdown',e=>{const t=e.target;if(!$('wtSpdP').hidden&&!(t.closest&&t.closest('#wtSpd')))toggleSpdPanel(false)})}
   $('wtLog').onclick=e=>{if(e.target.closest('#wtLogX'))toggleLog(false)};
   $('wtXp').onclick=()=>{if(planning()&&!WT.buyXp(G,me))say(me.lvl>=WT.MAXLV?'Top level':'Not enough gold',me.lvl>=WT.MAXLV?'':'4 XP costs 4 gold')};
   $('wtLock').onclick=()=>{if(planning())WT.lock(G,me)};
-  $('wtFight').onclick=()=>{if(intro)endIntro();else if(planning())readyUp();else if(G&&G.phase==='fight')speed=speed>1?1:6};
+  $('wtFight').onclick=()=>{if(intro)endIntro();else if(planning())readyUp();else if(G&&G.phase==='fight')toggleSkip()};
   $('wtExit').onclick=()=>quit();$('wtAgain').onclick=()=>start();$('wtBack').onclick=()=>{stop();openSetup()};
   $('wtInfo').onclick=e=>{if(e.target.closest('#wtSell'))sellSel();else if(e.target.closest('#wtClose'))sel=null};
   $('wtPick').onclick=e=>{const b=e.target.closest('[data-o]');if(b){const i=+b.dataset.o;picks=picks.includes(i)?picks.filter(x=>x!==i):picks.concat(i).slice(-2);renderPick();return}
@@ -375,7 +417,7 @@ function hud(dt){if(!G||!me)return;const plan=planning();
   rr.disabled=!plan||(me.gold<WT.REROLL&&!(me.freeRolls>0));$('wtXp').disabled=!plan||me.gold<WT.XP_COST||me.lvl>=WT.MAXLV;
   $('wtLock').setAttribute('aria-pressed',!!me.locked);$('wtLock').disabled=!plan;
   // the Fight button shows the planning clock: seconds left and a bar that drains, red for the last 3 seconds
-  const fb=$('wtFight'),ft=plan?`${me.ready?'Waiting':'Ready'} · ${ptime}`:G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';if(fb.textContent!==ft)fb.textContent=ft;fb.disabled=!(plan||G.phase==='fight');const rd=plan?readyText():'';if(fb.getAttribute&&fb.getAttribute('data-rdy')!==rd)fb.setAttribute('data-rdy',rd);
+  const fb=$('wtFight'),ft=plan?`${me.ready?'Waiting':'Ready'} · ${ptime}`:G.phase==='fight'?(intro?'Start':curSkip()?'Normal speed':'Skip ahead'):'Fight';if(fb.textContent!==ft)fb.textContent=ft;fb.disabled=!(plan||G.phase==='fight');const rd=plan?readyText():'';if(fb.getAttribute&&fb.getAttribute('data-rdy')!==rd)fb.setAttribute('data-rdy',rd);
   if(fb.classList){fb.classList.toggle('timed',plan);fb.classList.toggle('hurry',plan&&ptime<=3);if(fb.style&&fb.style.setProperty)fb.style.setProperty('--tf',plan&&G.planMax?(G.planT/G.planMax).toFixed(3):'0')}
   // the fight clock, with the coins so far in the bonus round
   const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,coins=B&&B.bonus?B.coins:-1,leg=B&&G.mine&&WT.twoFights(G.mine)?G.mine.leg:0,csig=B?(ot?'o':'')+left+'|'+coins+'|'+leg:'';
@@ -582,7 +624,7 @@ if($('wtOpen')){wireSetup();wirePlay();featArt()}
 window.wartableOpen=openSetup;
 // for server/test/wartable.test.js: drive the screens without a browser
 window.wartableUI={open:openSetup,start,stop,frame:dt=>G&&frame(dt),state:()=>G,me:()=>me,pick:pickStarters,buy:buyAt,tap:tapSpot,sell:sellSel,fight,
-  skip:()=>{speed=6;if(intro)endIntro()},select:id=>{sel=id},selected:()=>sel,view:()=>view,layout:()=>L,P,spotAt,mineSide,
+  skip:()=>{speed=6;if(intro)endIntro()},setSpeed:v=>askRate(v),speedRate:()=>curRate(),speedSkip:()=>curSkip(),speedShared:()=>sharedNow(),answerSpeed:y=>answerRequest(y),select:id=>{sel=id},selected:()=>sel,view:()=>view,layout:()=>L,P,spotAt,mineSide,
   layoutFor,rivalRect,overlaps,badge,overSummary,popPos,intro:()=>intro,
   boon:takeBoon,logHtml,infoHtml,roundLabel,planClock,readyText,ready:readyUp,pipsHtml,toasts:()=>toasts.map(q=>({t:q.t,s:q.s,kind:q.kind,key:q.key})),toggleLog,logOpen:()=>logOpen,
   pops:()=>pops.map(q=>({x:q.x,y:q.y,t:q.t,a:q.a,kind:q.kind,drawn:popPos(q.x,q.y-.62-(POP_T-q.t)*.55)}))};

@@ -615,16 +615,94 @@ test('two fights per rival matchup: combined scoring, damage and the second figh
   assert.ok(!out.campTwo && !out.campMore, 'a jungle camp is still one fight');
 });
 
-test('the fight plays at 0.7 rate, and Skip ahead multiplies on top of it', () => {
+test('the fight plays at 0.9 rate, and Skip ahead multiplies on top of it', () => {
   const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;U.start(4,'normal',5);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
     while(G.round<3){U.fight();let n=0;while(G.phase==='fight'&&n++<6000)U.frame(1/30);if(G.over)break}
     U.fight();let n=0;while(U.intro()&&n++<200)U.frame(1/30);
     const B0=G.mine.B,t0=B0.t;for(let i=0;i<60;i++)U.frame(1/30);out.normal=+(G.mine.B.t-t0).toFixed(2);
     U.skip();const t1=G.mine.B.t;for(let i=0;i<30&&!G.mine.B.over;i++)U.frame(1/30);out.skipped=+(G.mine.B.t-t1).toFixed(2);
     out.plan=WT.PLAN_TIME;U.stop();return out})()`);
-  assert.ok(r.normal > 1.25 && r.normal < 1.55, 'two seconds of real time advance the fight by about 1.4 seconds (' + r.normal + ')');
-  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the 0.7 rate (' + r.skipped + ' s in one real second)');
+  assert.ok(r.normal > 1.65 && r.normal < 1.95, 'two seconds of real time advance the fight by about 1.8 seconds (' + r.normal + ')');
+  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the 0.9 rate (' + r.skipped + ' s in one real second)');
   assert.strictEqual(r.plan, 30, 'the planning clock is unchanged');
+});
+
+test('speed slider: default 0.9, range 0.5 to 2.0 in 0.1 steps, saved in localStorage, and the rate math with Skip ahead', () => {
+  const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;localStorage.removeItem('aa_wtspd');
+    const toFight=()=>{U.start(4,'normal',5);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
+      while(G.round<3){U.fight();let n=0;while(G.phase==='fight'&&n++<9000)U.frame(1/30);if(G.over)break}
+      U.fight();let n=0;while(U.intro()&&n++<200)U.frame(1/30);return G};
+    const adv=(G,frames)=>{const B=G.mine.B,t0=B.t;for(let i=0;i<frames&&!G.mine.B.over;i++)U.frame(1/30);return +(G.mine.B.t-t0).toFixed(2)};
+    let G=toFight();out.def=U.speedRate();out.shared=U.speedShared();out.humans=WT.humanCount(G);out.defAdv=adv(G,60);
+    U.setSpeed(1.5);out.r15=U.speedRate();out.saved=localStorage.getItem('aa_wtspd');out.adv15=adv(G,30);
+    U.skip();out.skip15=adv(G,10);U.stop();
+    U.setSpeed(0.2);out.low=U.speedRate();U.setSpeed(3);out.high=U.speedRate();U.setSpeed(1.26);out.step=U.speedRate();
+    // a fresh game reads the saved choice back
+    U.setSpeed(0.7);G=toFight();out.persist=U.speedRate();out.persistAdv=adv(G,60);U.stop();
+    localStorage.removeItem('aa_wtspd');return out})()`);
+  assert.strictEqual(r.def, 0.9, 'the default speed is 0.9x');
+  assert.ok(!r.shared && r.humans === 1, 'a normal War Table game has one human');
+  assert.ok(r.defAdv > 1.65 && r.defAdv < 1.95, 'at 0.9x two real seconds advance the fight by about 1.8 s (' + r.defAdv + ')');
+  assert.strictEqual(r.r15, 1.5);
+  assert.strictEqual(r.saved, '1.5', 'the choice is saved in localStorage');
+  assert.ok(r.adv15 > 1.3 && r.adv15 < 1.7, 'at 1.5x one real second advances the fight by about 1.5 s (' + r.adv15 + ')');
+  assert.ok(r.skip15 > 2.5, 'Skip ahead multiplies on top of the slider (' + r.skip15 + ' s in a third of a real second)');
+  assert.deepStrictEqual([r.low, r.high, r.step], [0.5, 2, 1.3], 'kept inside 0.5 to 2.0 and on 0.1 steps');
+  assert.strictEqual(r.persist, 0.7, 'the saved speed is used in the next game');
+  assert.ok(r.persistAdv > 1.25 && r.persistAdv < 1.55, 'at 0.7x two real seconds advance the fight by about 1.4 s (' + r.persistAdv + ')');
+});
+
+test('speed requests with 2+ humans: accept-all, a decline, a timeout, bots auto-accept, one at a time, and the cooldown', () => {
+  const r = run(`(()=>{const out={};const mk=humans=>{const G=WT.newGame({n:4,seed:3,human:true});for(let i=1;i<humans;i++)G.players[i].human=true;return G};
+    // solo: applies at once
+    let G=mk(1);out.soloShared=WT.sharedSpeed(G);out.solo=WT.requestSpeed(G,0,'rate',1.3);out.soloRate=WT.speedRate(G);out.soloReq=!!G.spd.req;
+    // 3 humans: needs both others
+    G=mk(3);out.shared=WT.sharedSpeed(G);out.humans=WT.humanCount(G);
+    out.ask=WT.requestSpeed(G,0,'rate',1.3);out.text=WT.speedRequestText(G);out.pendingRate=WT.speedRate(G);
+    out.second=WT.requestSpeed(G,1,'rate',0.6);
+    out.v1=WT.voteSpeed(G,1,true);out.afterOne=WT.speedRate(G);
+    out.v2=WT.voteSpeed(G,2,true);out.allRate=WT.speedRate(G);out.allOut=G.spd.outcome;
+    // accepted speed stays for the rest of the match
+    WT.beginFight(G);WT.endRound(G);out.stays=WT.speedRate(G);
+    // a decline cancels, and starts the cooldown
+    out.ask2=WT.requestSpeed(G,1,'rate',0.5);out.text2=WT.speedRequestText(G);
+    out.decl=WT.voteSpeed(G,2,false);out.declRate=WT.speedRate(G);out.cool=G.spd.cool;
+    out.during=WT.requestSpeed(G,0,'skip',true);
+    WT.tickSpeed(G,9.5);out.coolLeft=G.spd.cool;out.stillCool=WT.requestSpeed(G,0,'skip',true).why;
+    WT.tickSpeed(G,0.6);out.coolOver=G.spd.cool;
+    // skip request: timeout after 8 s cancels it and starts the cooldown
+    out.askSkip=WT.requestSpeed(G,2,'skip',true);out.textSkip=WT.speedRequestText(G);
+    WT.tickSpeed(G,7.5);out.skipStillOpen=!!G.spd.req;WT.tickSpeed(G,0.6);out.timeoutOut=G.spd.outcome;out.timeoutSkip=WT.speedSkip(G);out.timeoutCool=G.spd.cool;
+    WT.tickSpeed(G,10.1);
+    // accepted skip lasts until the end of the current fight
+    WT.requestSpeed(G,0,'skip',true);WT.voteSpeed(G,1,true);WT.voteSpeed(G,2,true);out.skipOn=WT.speedSkip(G);WT.endSkip(G);out.skipEnd=WT.speedSkip(G);
+    // 2 humans and the rest bots: bots accept, the one other human decides
+    G=mk(2);out.bots=WT.requestSpeed(G,1,'rate',1.1);out.botVotes=Object.assign({},G.spd.req.votes);out.botBefore=WT.speedRate(G);
+    out.botDone=WT.voteSpeed(G,0,true);out.botRate=WT.speedRate(G);
+    // an online room flagged as online is shared even with one human: bots accept, so it applies at once
+    G=mk(1);G.online=true;out.onlineShared=WT.sharedSpeed(G);out.online=WT.requestSpeed(G,0,'rate',1.2);out.onlineRate=WT.speedRate(G);
+    return out})()`);
+  assert.ok(!r.soloShared && r.solo.applied && r.soloRate === 1.3 && !r.soloReq, 'solo: the slider applies at once');
+  assert.ok(r.shared && r.humans === 3);
+  assert.ok(r.ask.pending && r.pendingRate === 0.9, 'with 2+ humans the request waits');
+  assert.strictEqual(r.text, 'You wants speed 1.3x');
+  assert.strictEqual(r.second.why, 'pending', 'only one request at a time');
+  assert.ok(r.v1.pending && r.afterOne === 0.9, 'one accept is not enough');
+  assert.ok(r.v2.ok && r.allRate === 1.3 && r.allOut.why === 'accepted', 'accept-all applies it');
+  assert.strictEqual(r.stays, 1.3, 'an accepted speed stays for the rest of the match');
+  assert.ok(r.ask2.pending);
+  assert.strictEqual(r.text2, 'Kestrel wants speed 0.5x'.replace('Kestrel', r.text2.split(' wants')[0]));
+  assert.ok(!r.decl.ok && r.decl.why === 'declined' && r.declRate === 1.3, 'a decline cancels the request');
+  assert.strictEqual(r.cool, 10, 'a declined request starts a 10 s cooldown');
+  assert.strictEqual(r.during.why, 'cooldown');
+  assert.ok(r.coolLeft > 0 && r.stillCool === 'cooldown' && r.coolOver === 0, 'the cooldown runs out after 10 s');
+  assert.ok(r.askSkip.pending && r.skipStillOpen, 'a skip request waits for votes');
+  assert.ok(r.timeoutOut && r.timeoutOut.why === 'timeout' && !r.timeoutSkip && r.timeoutCool === 10, 'no answer in 8 s cancels it and starts the cooldown');
+  assert.ok(r.skipOn && !r.skipEnd, 'an accepted skip ends with the fight');
+  assert.ok(r.bots.pending && r.botBefore === 0.9, 'bots accept, the other human still decides');
+  assert.deepStrictEqual([r.botVotes['1'], r.botVotes['2'], r.botVotes['3'], r.botVotes['0'] || null], ['yes', 'yes', 'yes', null], 'requester and bots are yes, the other human has not voted');
+  assert.ok(r.botDone.ok && r.botRate === 1.1);
+  assert.ok(r.onlineShared && r.online.ok && r.onlineRate === 1.2, 'online with only bots besides you: applies at once');
 });
 
 test('the bonus round: many weak monsters, 1 coin each, never more than 20, and no health lost', () => {
