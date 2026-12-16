@@ -739,6 +739,47 @@ function simulate(o){o=o||{};const G=newGame(Object.assign({},o,{human:false}));
 function stats(key,star){const d=def(key);star=star||1;if(!d)return null;
   return{hp:Math.round(d.hp*STAR_HP[star]),ad:Math.round(d.ad*STAR_AD[star]),as:d.as,rng:d.rng,mana:d.mana,ap:Math.round((AP[d.cost]||200)*STAR_AP[star]*(d.tune||1))}}
 
+
+// ---------- fight speed: slider and Skip ahead (solo: instant; 2+ humans: a request the other humans vote on) ----------
+// War Table is local and single-player today (one human, the rest bots), so the request path is ready for online rooms later.
+const SPEED_DEF=.9,SPEED_MIN=.5,SPEED_MAX=2,REQ_TIME=8,REQ_COOL=10,SKIP_MUL=6;
+const clampRate=v=>{v=Math.round((+v||SPEED_DEF)*10)/10;return Math.max(SPEED_MIN,Math.min(SPEED_MAX,v))};
+const humanCount=G=>G&&G.players?G.players.filter(p=>p.human).length:0;
+// more than one human, or a game flagged as an online room
+const sharedSpeed=G=>!!G&&(humanCount(G)>=2||!!G.online);
+function speedState(G){if(!G.spd)G.spd={rate:SPEED_DEF,skip:false,req:null,cool:0,seq:0,outcome:null};return G.spd}
+const speedRate=G=>G&&G.spd?G.spd.rate:SPEED_DEF;
+const speedSkip=G=>sharedSpeed(G)&&speedState(G).skip;
+// ask for a speed (kind 'rate', value 0.5..2) or Skip ahead (kind 'skip', value true/false).
+// Solo: applies at once. Shared: opens a request; bots count as accepting, so it applies at once if every other player is a bot.
+function requestSpeed(G,pid,kind,value){if(!G)return{ok:false,why:'nogame'};const S=speedState(G),p=G.players[pid];
+  if(!p||!p.human)return{ok:false,why:'nothuman'};
+  if(kind==='rate')value=clampRate(value);else{kind='skip';value=value!==false}
+  if(!sharedSpeed(G)){if(kind==='rate')S.rate=value;else S.skip=value;return{ok:true,applied:true,solo:true}}
+  if(S.req)return{ok:false,why:'pending'};
+  if(S.cool>0)return{ok:false,why:'cooldown',cool:S.cool};
+  const req={id:++S.seq,from:pid,kind,value,left:REQ_TIME,votes:{}};req.votes[pid]='yes';
+  for(const q of G.players)if(!q.human)req.votes[q.id]='yes';
+  S.req=req;S.outcome=null;return settleSpeed(G)||{ok:true,pending:true,id:req.id}}
+function voteSpeed(G,pid,yes){if(!G||!G.spd||!G.spd.req)return{ok:false,why:'norequest'};const q=G.spd.req,p=G.players[pid];
+  if(!p||!p.human||pid===q.from)return{ok:false,why:'notvoter'};
+  q.votes[pid]=yes?'yes':'no';return settleSpeed(G)||{ok:true,pending:true}}
+function settleSpeed(G){const S=G.spd,q=S.req;if(!q)return null;
+  const others=G.players.filter(p=>p.human&&p.id!==q.from);
+  if(others.some(p=>q.votes[p.id]==='no'))return finishSpeed(G,false,'declined');
+  if(others.every(p=>q.votes[p.id]==='yes'))return finishSpeed(G,true,'accepted');
+  return null}
+function finishSpeed(G,ok,why){const S=G.spd,q=S.req;S.req=null;
+  if(ok){if(q.kind==='rate')S.rate=q.value;else S.skip=q.value}else S.cool=REQ_COOL;
+  S.outcome={id:q.id,from:q.from,ok,why,kind:q.kind,value:q.value};return{ok,why,kind:q.kind,value:q.value,from:q.from}}
+// real seconds: the 8 s vote clock and the cooldown after a declined or timed-out request
+function tickSpeed(G,dt){if(!G||!G.spd)return null;const S=G.spd;if(S.cool>0)S.cool=Math.max(0,S.cool-dt);
+  if(S.req){S.req.left-=dt;if(S.req.left<=0)return finishSpeed(G,false,'timeout')}return null}
+// an accepted skip lasts until the end of the current fight
+function endSkip(G){if(G&&G.spd)G.spd.skip=false}
+function speedRequestText(G){const q=G&&G.spd&&G.spd.req;if(!q)return'';const who=G.players[q.from];
+  return(who?who.name:'A player')+(q.kind==='rate'?' wants speed '+q.value.toFixed(1)+'x':q.value?' wants to skip ahead':' wants normal speed')}
+
 return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST,XP_BUY,XP_ROUND,XPN,ODDS,POOL8,AP,COST,EL,EL_COL,ELEMENTS,ROLES,ROLEB,TRAITS,TIERS,KIND,KIND_D,
   STAR_HP,STAR_AD,STAR_AP,COST_HP,COST_AD,STAGE_DMG,CREEP,BASE,interest,streakGold,poolSize,sellValue,stageOf,unitDmg,isCampRound,campFor,
   heroes,def,refresh,stats,newGame,startGame,chooseStarters,beginPlan,buy,sell,reroll,buyXp,lock,move,combine,autoFill,traits,traitText,
@@ -747,5 +788,6 @@ return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST
   LOBBY,PLAN_TIME,BOON_TIME,setReady,readyCount,allReady,BONUS_ROUND,BONUS_CAP,BONUS_N,isBonusRound,monsterRound,bonusCoins,bonusWave,
   isBoonRound,RELICS,TYPE_BOON,boonOffer,boonText,chooseBoon,aiBoon,modsOf,boonGold,
   leaderOf,isLeader,superOn,superFor,SUPER_KINDS,CLONERS,SHIFTERS,
-  FIGHTS,fightDamage,combineFights,legRecord,nextFight,moreFights,twoFights,MOVE,pickTarget,assassinTarget,transform,spawnDouble,displayRound,battleLog,tickPlan}})();
+
+  SPEED_DEF,SPEED_MIN,SPEED_MAX,REQ_TIME,REQ_COOL,SKIP_MUL,clampRate,humanCount,sharedSpeed,speedState,speedRate,speedSkip,requestSpeed,voteSpeed,tickSpeed,endSkip,speedRequestText,FIGHTS,fightDamage,combineFights,legRecord,nextFight,moreFights,twoFights,MOVE,pickTarget,assassinTarget,transform,spawnDouble,displayRound,battleLog,tickPlan}})();
 if(typeof module!=='undefined')module.exports=WT;
