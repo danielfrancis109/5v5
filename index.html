@@ -267,6 +267,8 @@ h1,h2,h3{text-wrap:balance}
 .wtlog-p{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wtlog-p i{color:var(--mute);font-style:normal}
 .wtlog-r{font:700 14px "Barlow Condensed",sans-serif;white-space:nowrap}#wtLog li.win .wtlog-r{color:#7ddc8a}#wtLog li.loss .wtlog-r{color:#ff8b95}#wtLog li.live .wtlog-r{color:#ffd24a}
 #wtLog li small{grid-column:1/-1;color:var(--mute);font-size:12px}
+/* the score card between the two fights of a rival matchup */
+.wtbetween{width:min(420px,100%);text-align:center}.wtb-score{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 8px}.wtb-score span{font:700 16px Cinzel,serif;color:#e8dcc0;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wtb-score b{font:800 40px "Barlow Condensed",sans-serif;color:#ffe2a0}.wtb-next{margin:0;color:var(--mute);font-size:14px}
 /* the planning clock on the Fight button: a bar that drains, red for the last seconds */
 #wtFight.timed{position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
 #wtFight.timed::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:calc(var(--tf,0)*100%);background:#fff7de;opacity:.85;transition:width .2s linear}

@@ -533,6 +533,29 @@ function nextFits(G){if(!G.next)return false;const ids=new Set();for(const f of 
     if(!G.players[f.a]||!G.players[f.a].alive||(f.b!=null&&!(G.players[f.b]&&G.players[f.b].alive)))return false;if(!!f.camp!==monsterRound(G.round))return false}
   return G.players.every(p=>!p.alive||ids.has(p.id))}
 const snap=p=>p.board.map(u=>Object.assign({id:u.id,key:u.key,star:u.star,c:u.c,r:u.r},isLeader(p,u)?{lead:1}:{}));
+// two fights per rival matchup: the same two tables fight twice, reset to their starting places and full health
+// for the second fight (a different battle seed), and the matchup is decided by both.
+const FIGHTS=2;
+// what one fight would cost each side: the loser takes the stage damage plus 1 per surviving foe (more for stars and costly heroes),
+// a fight that runs out of time costs both the stage damage, the winner nothing
+function fightDamage(B,r){const wA=B.win===0,wB=B.win===1,base=STAGE_DMG[stageOf(r)];
+  return{dA:wB?base+survivors(B,1).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0,
+         dB:wA?base+survivors(B,0).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0}}
+// the combined result of a matchup's fights, from a's side: wins each side took (a draw counts for nobody), the score "2-0",
+// and the damage each commander takes. The loser of the matchup takes the average of what the two fights would have cost it alone (so a 2-0 costs about what one lost fight did before); a 1-1 split (or two draws) costs
+// neither side anything, so a matchup never hurts more than the old single fight did on average and a split is a breather.
+function combineFights(legs){let wa=0,wb=0,sA=0,sB=0;for(const L of legs){if(L.win===0)wa++;else if(L.win===1)wb++;sA+=L.dA;sB+=L.dB}
+  const win=wa>wb?0:wb>wa?1:-1,n=legs.length||1;return{win,wa,wb,score:wa+'-'+wb,dA:win===1?Math.round(sA/n):0,dB:win===0?Math.round(sB/n):0}}
+function legRecord(B,r){const d=fightDamage(B,r);return{win:B.win,dA:d.dA,dB:d.dB}}
+function runOut(B){let n=0;while(!B.over&&n++<4000)step(B,DT)}
+// is the human's matchup a two-fight one, and is a fight of it still to come?
+const twoFights=f=>!!(f&&!f.camp&&f.legs);
+function moreFights(G){const f=G&&G.mine;return !!(G&&G.phase==='fight'&&twoFights(f)&&f.leg<FIGHTS)}
+// the fight on screen is over: record it and, if it was the first of two, start the second from the same starting tables.
+// returns true when a second fight started (the round is not over yet)
+function nextFight(G){const f=G&&G.mine;if(!moreFights(G)||!f.B.over)return false;
+  if(f.legs.length<f.leg)f.legs.push(legRecord(f.B,G.round));f.leg++;
+  f.B=battle(f.A0,f.B0,{seed:(f.seed0+f.leg*7919)||1,camp:false,mods:f.mods});return true}
 // begin the battle phase: fills empty table slots, sets up every fight; the human's fight is G.mine
 function beginFight(G){if(G.phase!=='plan')return null;
   // a boon still waiting when the fight starts is settled with its first choice
@@ -540,7 +563,10 @@ function beginFight(G){if(G.phase!=='plan')return null;
   G.phase='fight';G.planT=0;
   for(const p of G.players)if(p.alive)autoFill(G,p);
   G.fights=(nextFits(G)?G.next.map(f=>Object.assign({},f)):pairings(G)).map((f,i)=>{const A=G.players[f.a],Bp=f.camp?null:G.players[f.b];
-    const B=battle(snap(A),f.camp?campFor(G.round):snap(Bp),{seed:(G.seed+G.round*101+i*7)||1,camp:f.camp,bonus:!!f.bonus,mods:[modsOf(A),f.camp?null:modsOf(Bp)]});return Object.assign(f,{B})});
+    const seed=(G.seed+G.round*101+i*7)||1,A0=snap(A),B0=f.camp?campFor(G.round):snap(Bp),mods=[modsOf(A),f.camp?null:modsOf(Bp)];
+    const B=battle(A0,B0,{seed,camp:f.camp,bonus:!!f.bonus,mods});
+    // rival matchups are played twice: keep the starting tables so the second fight can start from them again
+    return Object.assign(f,{B},f.camp?{}:{A0,B0,seed0:seed,mods,leg:1,legs:[]})});
   G.mine=G.fights.find(f=>G.players[f.a].human||(!f.ghost&&f.b!=null&&G.players[f.b].human))||null;
   return G.mine}
 // finish every fight (the human's from where it stands), deal damage, pay winners, and start the next round
@@ -551,11 +577,15 @@ function endRound(G){if(G.phase!=='fight')return null;const r=G.round,res=[];
       const won=B.win===0,coins=bonusCoins(B.coins);settle(A,won,0,null,true,r,!won);A.gold+=coins;A.lastResult.bonus=true;A.lastResult.coins=coins;
       res.push({a:A.id,camp:true,bonus:true,win:won,coins,dA:0})}
     else if(f.camp){const won=B.win===0,dA=won?0:2+survivors(B,1).length;settle(A,won,dA,null,true,r,false);if(won){A.gold+=2;if(r>=9)loot(G,A)}res.push({a:A.id,camp:true,win:won,dA})}
-    else{const wA=B.win===0,wB=B.win===1,base=STAGE_DMG[stageOf(r)];
-      const dA=wB?base+survivors(B,1).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0;
-      const dB=wA?base+survivors(B,0).reduce((s,u)=>s+unitDmg(u),0):B.win===-1?base:0;
-      settle(A,wA,dA,O,false,r,B.win===-1);if(!f.ghost)settle(O,wB,dB,A,false,r,B.win===-1);
-      A.last=O.id;if(!f.ghost)O.last=A.id;res.push({a:A.id,b:O.id,ghost:!!f.ghost,win:B.win,dA,dB:f.ghost?0:dB})}}
+    else{// two fights: finish the one in progress, play any that are left from the same starting tables, then combine
+      const legs=f.legs||[];
+      if(legs.length<f.leg)legs.push(legRecord(B,r));
+      while(legs.length<FIGHTS){const B2=battle(f.A0,f.B0,{seed:(f.seed0+(legs.length+1)*7919)||1,camp:false,mods:f.mods});runOut(B2);legs.push(legRecord(B2,r))}
+      f.legs=legs;const C=combineFights(legs),wA=C.win===0,wB=C.win===1,split=C.win===-1;
+      if(split){splitSettle(A,O,r);if(!f.ghost)splitSettle(O,A,r)}
+      else{settle(A,wA,C.dA,O,false,r,false);if(!f.ghost)settle(O,wB,C.dB,A,false,r,false)}
+      A.last=O.id;if(!f.ghost)O.last=A.id;
+      res.push({a:A.id,b:O.id,ghost:!!f.ghost,win:C.win,dA:C.dA,dB:f.ghost?0:C.dB,legs:legs.map(L=>L.win),score:C.score,wa:C.wa,wb:C.wb})}}
   // eliminations: the lowest health goes out first, and their heroes go back to the pool
   const out=G.players.filter(p=>p.alive&&p.hp<=0).sort((a,b)=>a.hp-b.hp);
   for(const p of out){p.alive=false;p.outRound=r;p.place=G.players.filter(q=>q.alive).length+1;
@@ -565,6 +595,9 @@ function endRound(G){if(G.phase!=='fight')return null;const r=G.round,res=[];
   if(alive.length<=1){G.over=true;G.phase='done';if(alive[0])alive[0].place=1;return G.last}
   const me=G.players.find(p=>p.human);if(me&&!me.alive&&!G.watch){G.over=true;G.phase='done';finishQuietly(G);return G.last}
   beginPlan(G);return G.last}
+// a split matchup (1-1, or two draws): nobody loses health or gold, and neither streak changes
+function splitSettle(p,o,r){p.lastResult={won:false,dmg:0,vs:o?o.name:'Jungle camp',camp:false,draw:true,split:true};
+  if(r)p.history.push({r,won:false,draw:true,dmg:0,camp:false,vs:o?o.id:-1})}
 function settle(p,won,dmg,o,camp,r,draw){p.lastResult={won,dmg,vs:o?o.name:'Jungle camp',camp:!!camp,draw:!!draw};
   if(r)p.history.push({r,won:!!won,draw:!!draw,dmg:won?0:dmg,camp:!!camp,vs:o?o.id:-1});
   if(won){if(!camp){p.streak=p.streak>0?p.streak+1:1;p.gold+=1}}else{p.hp-=dmg;p.dmgTaken+=dmg;if(!camp)p.streak=p.streak<0?p.streak-1:-1}}
@@ -671,7 +704,8 @@ function battleLog(G,p){if(!G)return[];const nm=id=>{const q=G.players[id];retur
   const row=(f,live)=>{const info=roundInfo(live?G.round:f.r);const a=nm(f.a),b=f.camp?{id:-1,name:info.name,camp:true}:nm(f.b);
     const win=live?(f.B&&f.B.over?f.B.win:null):f.win;const w=win===true||win===0?'a':win===false?'b':win===1?'b':win===-1?'draw':null;
     return{a,b,camp:!!f.camp,bonus:!!f.bonus,ghost:!!f.ghost,winner:live&&!(f.B&&f.B.over)?null:f.camp?(w==='a'?'a':'b'):w,lostA:f.dA||0,lostB:f.dB||0,coins:f.coins||0,
-      mine:!!(p&&(f.a===p.id||(!f.ghost&&f.b===p.id))),live:!!live}};
+      mine:!!(p&&(f.a===p.id||(!f.ghost&&f.b===p.id))),live:!!live,
+      legs:f.camp?null:(live?(f.legs||[]).map(L=>L.win):f.legs||null),leg:live?f.leg||1:0,fights:f.camp?1:FIGHTS}};
   if(G.phase==='fight'&&G.fights.length){const info=roundInfo(G.round);out.push({r:G.round,label:info.label,kind:info.kind,live:true,fights:G.fights.map(f=>row(f,true))})}
   for(let i=G.log.length-1;i>=0;i--){const e=G.log[i];if(e.k!=='round')continue;const info=roundInfo(e.r);
     out.push({r:e.r,label:info.label,kind:info.kind,live:false,fights:e.res.map(f=>row(Object.assign({r:e.r},f),false))})}
@@ -713,5 +747,5 @@ return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST
   LOBBY,PLAN_TIME,BOON_TIME,setReady,readyCount,allReady,BONUS_ROUND,BONUS_CAP,BONUS_N,isBonusRound,monsterRound,bonusCoins,bonusWave,
   isBoonRound,RELICS,TYPE_BOON,boonOffer,boonText,chooseBoon,aiBoon,modsOf,boonGold,
   leaderOf,isLeader,superOn,superFor,SUPER_KINDS,CLONERS,SHIFTERS,
-  MOVE,pickTarget,assassinTarget,transform,spawnDouble,displayRound,battleLog,tickPlan}})();
+  FIGHTS,fightDamage,combineFights,legRecord,nextFight,moreFights,twoFights,MOVE,pickTarget,assassinTarget,transform,spawnDouble,displayRound,battleLog,tickPlan}})();
 if(typeof module!=='undefined')module.exports=WT;

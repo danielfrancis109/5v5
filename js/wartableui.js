@@ -172,7 +172,10 @@ function loop(ts){if(!G||$('wtplay').hidden){raf=0;return}const dt=Math.min(.05,
 function frame(dt){if(!G)return;
   if(G.phase==='fight'&&G.mine){const B=G.mine.B;
     if(intro){intro.T-=dt;if(intro.T<=0)endIntro()}
-    else if(!B.over){const n=Math.max(1,Math.round(dt*speed/WT.DT));for(let i=0;i<n&&!B.over;i++)WT.step(B,WT.DT)}
+    else if(!B.over){// the fight plays at half rate (PLAY_RATE); the Skip ahead toggle multiplies on top of it
+      stepAcc+=dt*speed*PLAY_RATE;let n=0;while(stepAcc>=WT.DT&&!B.over&&n++<40){WT.step(B,WT.DT);stepAcc-=WT.DT}if(B.over)stepAcc=0}
+    else if(between){between.T-=dt;if(between.T<=0)startSecond()}
+    else if(WT.moreFights(G)){fightWait-=dt;if(fightWait<=0)showBetween()}
     else{fightWait-=dt;if(fightWait<=0)finishRound()}
     if(G&&G.mine)events(G.mine.B)}
   else if(G.phase==='fight')finishRound();
@@ -182,9 +185,26 @@ function frame(dt){if(!G)return;
 // the Ready button: mark you ready; the fight starts once every living commander is ready (bots already are)
 function readyUp(){if(!planning())return false;WT.setReady(G,me,true);if(WT.allReady(G))return fight();hud(0);return false}
 function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=null;peek=false;
-  const f=WT.beginFight(G);fightWait=1.1;speed=1;
+  const f=WT.beginFight(G);fightWait=1.1;speed=1;between=null;
   if(f){const pre=WT.nextOpponent(G,me);intro={T:1.9,pre};showVs(pre,'intro');snd('cast',.1)}
   layout();hud(0);return true}
+// two fights per rival matchup: after the first fight, a short score card, then the second fight starts from the same tables
+let between=null;
+const PLAY_RATE=.5;let stepAcc=0;
+const myLegWin=w=>{const s=mineSide();return w===-1?'draw':(w===0)===(s===0)?'win':'loss'};
+function scoreNow(){const f=G&&G.mine;if(!f||!f.legs)return null;let a=0,b=0;for(const L of f.legs){if(L.win===0)a++;else if(L.win===1)b++;}return mineSide()===1?{me:b,foe:a}:{me:a,foe:b}}
+function showBetween(){const f=G.mine;if(!WT.moreFights(G)||!f.B.over){finishRound();return}
+  f.legs.push(WT.legRecord(f.B,G.round));
+  const L=f.legs[0],res=myLegWin(L.win),sc=scoreNow(),opp=G.players[mineSide()===0?f.b:f.a];
+  between={T:speed>1?1.3:2.6};pops=[];
+  const el=$('wtVs');el.hidden=false;
+  el.innerHTML='<div class="wtvsc wtglass wtbetween" role="dialog" aria-label="Score after fight 1"><div class="wtvs-head"><p><small>Fight 1 of 2 over</small><b>'+
+    (res==='win'?'You won fight 1':res==='loss'?'You lost fight 1':'Fight 1 was a draw')+'</b></p></div>'+
+    '<div class="wtb-score"><span>You</span><b>'+sc.me+' – '+sc.foe+'</b><span>'+esc(opp?opp.name:'Rival')+'</span></div>'+
+    '<p class="wtb-next">Fight 2 of 2 starts now. Both tables start again at full health.</p></div>';
+  snd(res==='win'?'gold':'death',.08);hud(0)}
+function startSecond(){WT.nextFight(G);between=null;$('wtVs').hidden=true;fightWait=1.1;speed=1;pops=[];
+  const f=G.mine,opp=f?G.players[mineSide()===0?f.b:f.a]:null;toast('Fight 2 of 2','Against '+(opp?opp.name:'a rival')+' · tables reset',{T:1.6});layout();hud(0)}
 function endIntro(){intro=null;$('wtVs').hidden=true;const f=G&&G.mine;if(!f)return;coinN=0;
   const opp=f.camp?null:G.players[mineSide()===0?f.b:f.a];
   if(f.bonus)toast('Bonus round','1 coin for every monster felled, up to '+WT.BONUS_CAP,{T:2.2,kind:'gold'});
@@ -194,6 +214,7 @@ function finishRound(){const r=G.round,res=WT.endRound(G);if(!res)return;
   if(G.over){layout();over();return}
   let q=null;
   if(lr&&lr.bonus)q=toast('Bonus round over',`${lr.coins} ${lr.coins===1?'coin':'coins'} collected: +${lr.coins} gold`,{T:3,kind:'gold'});
+  else if(lr&&lr.split)q=toast('Split 1–1','No health lost · one fight each',{T:2.4});
   else if(lr)q=toast(lr.won?(lr.camp?'Camp cleared':'Victory'):lr.draw?'A draw':(lr.camp?'The camp held':'Defeat'),lr.won?(lr.camp?'+2 gold'+(r>=9?' and a hero':''):'+1 gold · streak '+Math.max(0,me.streak)):`-${lr.dmg} health`,{T:2.4});
   snd(lr&&(lr.won||lr.bonus)?'gold':'death',.1);
   const nx=WT.roundInfo(G.round);if(q&&nx.camp)q.s+=` · Round ${G.round}: ${nx.bonus?'bonus round':nx.boss?'boss':'jungle camp'}`;
@@ -312,7 +333,7 @@ function wirePlay(){
     if(e.target.closest('#wtPickGo')&&picks.length===2)pickStarters(picks.map(i=>me.offer[i]),me.offer[leadPick])};
   $('wtTraitsB').onclick=()=>{$('wtplay').classList.toggle('showside');layout()};
   $('wtNext').onclick=()=>{if(!G||intro)return;if(peek){closePeek();return}const pre=WT.nextOpponent(G,me);if(pre){peek=true;showVs(pre,'peek')}};
-  $('wtVs').onclick=()=>{if(intro)endIntro();else closePeek()};
+  $('wtVs').onclick=()=>{if(intro)endIntro();else if(between)startSecond();else closePeek()};
   $('wtToast').onclick=()=>{toasts.pop();toastSig='-'}}
 
 // ---------- the panels around the table ----------
@@ -357,8 +378,8 @@ function hud(dt){if(!G||!me)return;const plan=planning();
   const fb=$('wtFight'),ft=plan?`${me.ready?'Waiting':'Ready'} · ${ptime}`:G.phase==='fight'?(intro?'Start':speed>1?'Normal speed':'Skip ahead'):'Fight';if(fb.textContent!==ft)fb.textContent=ft;fb.disabled=!(plan||G.phase==='fight');const rd=plan?readyText():'';if(fb.getAttribute&&fb.getAttribute('data-rdy')!==rd)fb.setAttribute('data-rdy',rd);
   if(fb.classList){fb.classList.toggle('timed',plan);fb.classList.toggle('hurry',plan&&ptime<=3);if(fb.style&&fb.style.setProperty)fb.style.setProperty('--tf',plan&&G.planMax?(G.planT/G.planMax).toFixed(3):'0')}
   // the fight clock, with the coins so far in the bonus round
-  const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,coins=B&&B.bonus?B.coins:-1,csig=B?(ot?'o':'')+left+'|'+coins:'';
-  if(csig!==clockSig){clockSig=csig;$('wtClock').textContent=B?(coins>=0?`● ${coins}/${WT.BONUS_CAP} · `:'')+(ot?`Overtime ${left}s`:`${left}s`):''}
+  const B=G.phase==='fight'&&G.mine?G.mine.B:null,ot=B&&B.t>WT.FIGHT,left=B?Math.max(0,Math.ceil((ot?WT.FIGHT+WT.OVERTIME:WT.FIGHT)-B.t)):0,coins=B&&B.bonus?B.coins:-1,leg=B&&G.mine&&WT.twoFights(G.mine)?G.mine.leg:0,csig=B?(ot?'o':'')+left+'|'+coins+'|'+leg:'';
+  if(csig!==clockSig){clockSig=csig;$('wtClock').textContent=B?(leg?'Fight '+leg+'/'+WT.FIGHTS+' · ':'')+(coins>=0?`● ${coins}/${WT.BONUS_CAP} · `:'')+(ot?`Overtime ${left}s`:`${left}s`):''}
   const sig=me.shop.join()+'|'+me.gold+'|'+plan+'|'+(drag&&drag.moved?1:0);
   if(sig!==shopSig){shopSig=sig;
     $('wtShop').innerHTML=me.shop.map((k,i)=>k?card(k,`data-s="${i}" ${me.gold<WT.def(k).cost||!plan?'aria-disabled="true"':''}`):'<span class="wtcard empty"></span>').join('');
@@ -397,8 +418,10 @@ const who=x=>!x?'?':x.human?'You':esc(x.name);
 function logRow(f){let res,cls='',lost='';
   if(f.camp){res=f.winner==null?'Fighting':f.bonus?`+${f.coins} gold`:f.winner==='a'?'Cleared':'Held';cls=f.winner==null?'live':f.bonus||f.winner==='a'?'win':'loss';
     if(f.lostA)lost=`${who(f.a)} lost ${f.lostA} ♥`}
-  else{res=f.winner==null?'Fighting':f.winner==='draw'?'Draw':`${f.winner==='a'?who(f.a):who(f.b)} won`;cls=f.winner==null?'live':f.winner==='draw'?'draw':'done';
-    if(f.winner!=null)lost=`${who(f.a)} −${f.lostA} ♥ · ${who(f.b)}${f.ghost?' (copy)':''} −${f.lostB} ♥`}
+  else{res=f.winner==null?'Fighting':f.winner==='draw'?(f.legs&&f.legs.length?'Split':'Draw'):`${f.winner==='a'?who(f.a):who(f.b)} won`;cls=f.winner==null?'live':f.winner==='draw'?'draw':'done';
+    if(f.winner!=null)lost=`${who(f.a)} −${f.lostA} ♥ · ${who(f.b)}${f.ghost?' (copy)':''} −${f.lostB} ♥`;
+    if(f.legs&&f.legs.length){const nm=w=>w===0?who(f.a):w===1?who(f.b):'draw';lost=(lost?lost+' · ':'')+'Fights: '+f.legs.map((w,i)=>(i+1)+' '+nm(w)).join(', ')+(f.live&&f.legs.length<2?' · fight '+(f.legs.length+1)+' of 2':'')}
+    else if(f.live&&f.leg)lost='Fight '+f.leg+' of 2'}
   return`<li class="${f.mine?'mine':''} ${cls}"><span class="wtlog-p">${who(f.a)} <i>vs</i> ${f.camp?esc(f.b.name):who(f.b)+(f.ghost?' (copy)':'')}</span><b class="wtlog-r">${res}</b>${lost?`<small>${lost}</small>`:''}</li>`}
 const kindName=R=>R.live?'Fighting now':R.kind==='bonus'?'Bonus round':R.kind==='boss'?'Boss camp':R.kind==='camp'?'Jungle camp':'Rival fights';
 function renderLog(){const el=$('wtLog'),bt=$('wtLogB');if(!el||!G)return;if(bt&&bt.setAttribute)bt.setAttribute('aria-expanded',String(logOpen));
