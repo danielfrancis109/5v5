@@ -615,34 +615,36 @@ test('two fights per rival matchup: combined scoring, damage and the second figh
   assert.ok(!out.campTwo && !out.campMore, 'a jungle camp is still one fight');
 });
 
-test('the fight plays at 0.9 rate, and Skip ahead multiplies on top of it', () => {
+test('the fight plays at the default 1.0 rate, and Skip ahead multiplies on top of it', () => {
   const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;U.start(4,'normal',5);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
     while(G.round<3){U.fight();let n=0;while(G.phase==='fight'&&n++<6000)U.frame(1/30);if(G.over)break}
     U.fight();let n=0;while(U.intro()&&n++<200)U.frame(1/30);
     const B0=G.mine.B,t0=B0.t;for(let i=0;i<60;i++)U.frame(1/30);out.normal=+(G.mine.B.t-t0).toFixed(2);
     U.skip();const t1=G.mine.B.t;for(let i=0;i<30&&!G.mine.B.over;i++)U.frame(1/30);out.skipped=+(G.mine.B.t-t1).toFixed(2);
     out.plan=WT.PLAN_TIME;U.stop();return out})()`);
-  assert.ok(r.normal > 1.65 && r.normal < 1.95, 'two seconds of real time advance the fight by about 1.8 seconds (' + r.normal + ')');
-  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the 0.9 rate (' + r.skipped + ' s in one real second)');
+  assert.ok(r.normal > 1.85 && r.normal < 2.15, 'two seconds of real time advance the fight by about 2 seconds (' + r.normal + ')');
+  assert.ok(r.skipped > 2.5, 'Skip ahead still speeds the fight up on top of the 1.0 rate (' + r.skipped + ' s in one real second)');
   assert.strictEqual(r.plan, 30, 'the planning clock is unchanged');
 });
 
-test('speed slider: default 0.9, range 0.5 to 2.0 in 0.1 steps, saved in localStorage, and the rate math with Skip ahead', () => {
-  const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;localStorage.removeItem('aa_wtspd');
+test('speed slider: default 1.0, range 0.5 to 2.0 in 0.1 steps, saved in localStorage, and the rate math with Skip ahead', () => {
+  const r = run(`(()=>{const out={};innerWidth=1280;innerHeight=800;const U=wartableUI;localStorage.removeItem('aa_wtspd2');
     const toFight=()=>{U.start(4,'normal',5);const G=U.state(),me=U.me();U.pick(me.offer.slice(0,2));
       while(G.round<3){U.fight();let n=0;while(G.phase==='fight'&&n++<9000)U.frame(1/30);if(G.over)break}
       U.fight();let n=0;while(U.intro()&&n++<200)U.frame(1/30);return G};
     const adv=(G,frames)=>{const B=G.mine.B,t0=B.t;for(let i=0;i<frames&&!G.mine.B.over;i++)U.frame(1/30);return +(G.mine.B.t-t0).toFixed(2)};
+    localStorage.setItem('aa_wtspd','0.9');out.oldKey=localStorage.getItem('aa_wtspd');
     let G=toFight();out.def=U.speedRate();out.shared=U.speedShared();out.humans=WT.humanCount(G);out.defAdv=adv(G,60);
-    U.setSpeed(1.5);out.r15=U.speedRate();out.saved=localStorage.getItem('aa_wtspd');out.adv15=adv(G,30);
+    U.setSpeed(1.5);out.r15=U.speedRate();out.saved=localStorage.getItem('aa_wtspd2');out.adv15=adv(G,30);
     U.skip();out.skip15=adv(G,10);U.stop();
     U.setSpeed(0.2);out.low=U.speedRate();U.setSpeed(3);out.high=U.speedRate();U.setSpeed(1.26);out.step=U.speedRate();
     // a fresh game reads the saved choice back
     U.setSpeed(0.7);G=toFight();out.persist=U.speedRate();out.persistAdv=adv(G,60);U.stop();
-    localStorage.removeItem('aa_wtspd');return out})()`);
-  assert.strictEqual(r.def, 0.9, 'the default speed is 0.9x');
+    out.newKey=localStorage.getItem('aa_wtspd2');localStorage.removeItem('aa_wtspd2');localStorage.removeItem('aa_wtspd');return out})()`);
+  assert.strictEqual(r.def, 1, 'the default speed is 1.0x');
   assert.ok(!r.shared && r.humans === 1, 'a normal War Table game has one human');
-  assert.ok(r.defAdv > 1.65 && r.defAdv < 1.95, 'at 0.9x two real seconds advance the fight by about 1.8 s (' + r.defAdv + ')');
+  assert.ok(r.oldKey === '0.9' && r.def === 1, 'an old saved 0.9 under aa_wtspd is ignored');
+  assert.ok(r.defAdv > 1.85 && r.defAdv < 2.15, 'at 1.0x two real seconds advance the fight by about 2 s (' + r.defAdv + ')');
   assert.strictEqual(r.r15, 1.5);
   assert.strictEqual(r.saved, '1.5', 'the choice is saved in localStorage');
   assert.ok(r.adv15 > 1.3 && r.adv15 < 1.7, 'at 1.5x one real second advances the fight by about 1.5 s (' + r.adv15 + ')');
@@ -684,10 +686,10 @@ test('speed requests with 2+ humans: accept-all, a decline, a timeout, bots auto
     return out})()`);
   assert.ok(!r.soloShared && r.solo.applied && r.soloRate === 1.3 && !r.soloReq, 'solo: the slider applies at once');
   assert.ok(r.shared && r.humans === 3);
-  assert.ok(r.ask.pending && r.pendingRate === 0.9, 'with 2+ humans the request waits');
-  assert.strictEqual(r.text, 'You wants speed 1.3x');
+  assert.ok(r.ask.pending && r.pendingRate === 1, 'with 2+ humans the request waits');
+  assert.strictEqual(r.text, 'You want speed 1.3x');
   assert.strictEqual(r.second.why, 'pending', 'only one request at a time');
-  assert.ok(r.v1.pending && r.afterOne === 0.9, 'one accept is not enough');
+  assert.ok(r.v1.pending && r.afterOne === 1, 'one accept is not enough');
   assert.ok(r.v2.ok && r.allRate === 1.3 && r.allOut.why === 'accepted', 'accept-all applies it');
   assert.strictEqual(r.stays, 1.3, 'an accepted speed stays for the rest of the match');
   assert.ok(r.ask2.pending);
@@ -699,7 +701,7 @@ test('speed requests with 2+ humans: accept-all, a decline, a timeout, bots auto
   assert.ok(r.askSkip.pending && r.skipStillOpen, 'a skip request waits for votes');
   assert.ok(r.timeoutOut && r.timeoutOut.why === 'timeout' && !r.timeoutSkip && r.timeoutCool === 10, 'no answer in 8 s cancels it and starts the cooldown');
   assert.ok(r.skipOn && !r.skipEnd, 'an accepted skip ends with the fight');
-  assert.ok(r.bots.pending && r.botBefore === 0.9, 'bots accept, the other human still decides');
+  assert.ok(r.bots.pending && r.botBefore === 1, 'bots accept, the other human still decides');
   assert.deepStrictEqual([r.botVotes['1'], r.botVotes['2'], r.botVotes['3'], r.botVotes['0'] || null], ['yes', 'yes', 'yes', null], 'requester and bots are yes, the other human has not voted');
   assert.ok(r.botDone.ok && r.botRate === 1.1);
   assert.ok(r.onlineShared && r.online.ok && r.onlineRate === 1.2, 'online with only bots besides you: applies at once');

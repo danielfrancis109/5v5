@@ -742,7 +742,7 @@ function stats(key,star){const d=def(key);star=star||1;if(!d)return null;
 
 // ---------- fight speed: slider and Skip ahead (solo: instant; 2+ humans: a request the other humans vote on) ----------
 // War Table is local and single-player today (one human, the rest bots), so the request path is ready for online rooms later.
-const SPEED_DEF=.9,SPEED_MIN=.5,SPEED_MAX=2,REQ_TIME=8,REQ_COOL=10,SKIP_MUL=6;
+const SPEED_DEF=1,SPEED_MIN=.5,SPEED_MAX=2,REQ_TIME=8,REQ_COOL=10,SKIP_MUL=6;
 const clampRate=v=>{v=Math.round((+v||SPEED_DEF)*10)/10;return Math.max(SPEED_MIN,Math.min(SPEED_MAX,v))};
 const humanCount=G=>G&&G.players?G.players.filter(p=>p.human).length:0;
 // more than one human, or a game flagged as an online room
@@ -778,7 +778,7 @@ function tickSpeed(G,dt){if(!G||!G.spd)return null;const S=G.spd;if(S.cool>0)S.c
 // an accepted skip lasts until the end of the current fight
 function endSkip(G){if(G&&G.spd)G.spd.skip=false}
 function speedRequestText(G){const q=G&&G.spd&&G.spd.req;if(!q)return'';const who=G.players[q.from];
-  return(who?who.name:'A player')+(q.kind==='rate'?' wants speed '+q.value.toFixed(1)+'x':q.value?' wants to skip ahead':' wants normal speed')}
+  const you=who&&who.name==='You';return(who?who.name:'A player')+(q.kind==='rate'?(you?' want speed ':' wants speed ')+q.value.toFixed(1)+'x':q.value?(you?' want to skip ahead':' wants to skip ahead'):(you?' want normal speed':' wants normal speed'))}
 
 return{TUNE,COLS,ROWS,BENCH,SHOP,MAXLV,START_HP,FIGHT,OVERTIME,DT,REROLL,XP_COST,XP_BUY,XP_ROUND,XPN,ODDS,POOL8,AP,COST,EL,EL_COL,ELEMENTS,ROLES,ROLEB,TRAITS,TIERS,KIND,KIND_D,
   STAR_HP,STAR_AD,STAR_AP,COST_HP,COST_AD,STAGE_DMG,CREEP,BASE,interest,streakGold,poolSize,sellValue,stageOf,unitDmg,isCampRound,campFor,

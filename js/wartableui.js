@@ -168,12 +168,12 @@ function renderToast(dt){for(const q of toasts)q.T-=dt||0;toasts=toasts.filter(q
   el.innerHTML=`<span class="wttoast wtglass k-${q.kind}">${q.kind==='gold'?'<i class="gd">●</i>':''}<b>${esc(q.t)}</b>${q.s?`<small>${esc(q.s)}</small>`:''}</span>`;el.hidden=false}
 
 // ---------- fight speed slider (solo: applies at once and is saved; 2+ humans: sends a request the others vote on) ----------
-let soloRate=WT.clampRate(store.get('wtspd',WT.SPEED_DEF)),spdSig='',reqSig='',reqOutSeen=0,reqWaitId=0;
+let soloRate=WT.clampRate(store.get('wtspd2',WT.SPEED_DEF)),spdSig='',reqSig='',reqOutSeen=0,reqWaitId=0;
 const sharedNow=()=>WT.sharedSpeed(G);
 const curRate=()=>!G?soloRate:sharedNow()?WT.speedRate(G):soloRate;
 const curSkip=()=>sharedNow()?WT.speedSkip(G):speed>1;
 const fmtRate=v=>(+v).toFixed(1)+'x';
-function setSoloRate(v){soloRate=WT.clampRate(v);store.set('wtspd',soloRate)}
+function setSoloRate(v){soloRate=WT.clampRate(v);store.set('wtspd2',soloRate)}
 function toggleSpdPanel(open){const p=$('wtSpdP'),b=$('wtSpdB');if(!p||!b)return;const show=open==null?p.hidden:open;p.hidden=!show;b.setAttribute('aria-expanded',String(show));spdSig=''}
 function askRate(v){v=WT.clampRate(v);if(!G||!sharedNow()){setSoloRate(v);spdSig='';return}
   const r=WT.requestSpeed(G,me.id,'rate',v);speedReply(r,'speed '+fmtRate(v));spdSig=''}
@@ -206,7 +206,7 @@ function loop(ts){if(!G||$('wtplay').hidden){raf=0;return}const dt=Math.min(.05,
 function frame(dt){if(!G)return;
   if(G.phase==='fight'&&G.mine){const B=G.mine.B;
     if(intro){intro.T-=dt;if(intro.T<=0)endIntro()}
-    else if(!B.over){// the fight plays at PLAY_RATE of real time (0.9, raised from 0.5 and then 0.7); the Skip ahead toggle multiplies on top of it
+    else if(!B.over){// the fight plays at the chosen speed (default 1.0); the Skip ahead toggle multiplies on top of it
       stepAcc+=dt*(curSkip()?WT.SKIP_MUL:1)*curRate();let n=0;while(stepAcc>=WT.DT&&!B.over&&n++<40){WT.step(B,WT.DT);stepAcc-=WT.DT}if(B.over)stepAcc=0}
     else if(between){between.T-=dt;if(between.T<=0)startSecond()}
     else if(WT.moreFights(G)){fightWait-=dt;if(fightWait<=0)showBetween()}
@@ -226,7 +226,7 @@ function fight(){if(!G||G.phase!=='plan'||me.offer)return false;sel=null;drag=nu
   layout();hud(0);return true}
 // two fights per rival matchup: after the first fight, a short score card, then the second fight starts from the same tables
 let between=null;
-const PLAY_RATE=.9;let stepAcc=0;
+let stepAcc=0;
 const myLegWin=w=>{const s=mineSide();return w===-1?'draw':(w===0)===(s===0)?'win':'loss'};
 function scoreNow(){const f=G&&G.mine;if(!f||!f.legs)return null;let a=0,b=0;for(const L of f.legs){if(L.win===0)a++;else if(L.win===1)b++;}return mineSide()===1?{me:b,foe:a}:{me:a,foe:b}}
 function showBetween(){const f=G.mine;if(!WT.moreFights(G)||!f.B.over){finishRound();return}
