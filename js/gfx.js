@@ -146,7 +146,7 @@ function drawPaintedHero(g,h,T){
   if(fin>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r*.15-airL,r*(2.2+fin),'#fff2c0',fin*.5*ga);g.restore();g.globalAlpha=ga}
   if(ca>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r*.45-airL,r*2.3,H.c1,ca*.42*ga);g.restore();g.globalAlpha=ga}
   if(spawn>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r,r*3,team,spawn*.75*ga);g.restore();g.globalAlpha=ga}
-  if(live&&h.stunT>0){g.save();g.globalAlpha=ga;g.fillStyle='#ffe27a';for(let i=0;i<3;i++){const an=T*5+i*2.09,x=h.x+Math.cos(an)*r*.8,y=h.y-r*3-airL+Math.sin(an)*r*.22;g.beginPath();for(let k=0;k<10;k++){const rr=k%2?2:5,aa=k*Math.PI/5;g.lineTo(x+Math.cos(aa)*rr,y+Math.sin(aa)*rr)}g.fill()}g.restore();g.globalAlpha=ga}
+  if(live&&h.stunT>0){g.save();g.globalAlpha=ga;g.fillStyle='#ffe27a';for(let i=0;i<3;i++){const an=T*5+i*2.09,x=h.x+Math.cos(an)*r*.8,y=h.y-r*3.4-airL+Math.sin(an)*r*.22;g.beginPath();for(let k=0;k<10;k++){const rr=k%2?2:5,aa=k*Math.PI/5;g.lineTo(x+Math.cos(aa)*rr,y+Math.sin(aa)*rr)}g.fill()}g.restore();g.globalAlpha=ga}
   return true}
 drawHeroSprite=function(g,h,T){const H=h.H;if(H.sprite&&H.sprite.img&&H.sprite.frames)return _heroSheet(g,h,T);
   if(drawPaintedHero(g,h,T))return;
@@ -276,7 +276,7 @@ const _drawMinion=drawMinion;
 drawMinion=function(u){if(u.siege||u.pet)return _drawMinion(u);const g=cx,hiq=gHi(),c=TC[u.team],r=u.r,lf=gLift(u),f=u._fx||(u.team?-1:1);
   const ph=G.T*9+u.x*.05,mv=u.mv?1:0,st=Math.sin(ph)*mv,bob=Math.abs(Math.cos(ph))*2*mv,aa=Math.max(0,1-(G.T-(u._atkT??-9))/.3),fl=hitE(u,.12),tint=fl>0?k=>shade(k,fl*.7):k=>k;
   gShadow(g,u.x,u.y+r*.8,r*1.15,r*.45);g.strokeStyle=c;g.globalAlpha=.55;g.lineWidth=1.5;g.beginPath();g.ellipse(u.x,u.y+r*.8,r,r*.4,0,0,7);g.stroke();g.globalAlpha=1;
-  g.save();g.translate(u.x,u.y-bob-lf);g.scale(f<0?-1:1,1);g.translate(aa>0?Math.sin((1-aa)*Math.PI)*r*.3*(u.ranged?-.5:1):0,0);g.scale((1+fl*.1)*1.34,(1-fl*.08)*1.34);
+  g.save();g.translate(u.x,u.y-bob-lf);g.scale(f<0?-1:1,1);g.translate(aa>0?Math.sin((1-aa)*Math.PI)*r*.3*(u.ranged?-.5:1):0,0);g.scale((1+fl*.1)*1.44,(1-fl*.08)*1.44);
   const dk=tint(shade(c,-.45)),md=tint(c),lt=tint(shade(c,.45)),steel=tint('#c9d0da'),OL='rgba(12,8,5,.75)';g.lineJoin='round';
   for(const sd of[-1,1]){const l=Math.max(0,st*sd)*r*.22;g.fillStyle=tint('#2a2018');g.beginPath();g.roundRect(sd*r*.25-r*.13+st*sd*r*.12,r*.35-l*.3,r*.26,r*.5-l*.5,r*.08);g.fill()}
   if(u.ranged){// hooded caster with a glowing staff
@@ -298,7 +298,7 @@ drawMinion=function(u){if(u.siege||u.pet)return _drawMinion(u);const g=cx,hiq=gH
     const pw=Math.sin(G.T*8+u.x)*r*.06*(.4+mv);g.fillStyle=lt;g.beginPath();g.moveTo(-r*.05,-r*1.05);g.quadraticCurveTo(-r*.7+pw,-r*1.35,-r*.85+pw,-r*.7);g.quadraticCurveTo(-r*.45,-r*.95,r*.1,-r*1.0);g.fill();
     const shg=g.createRadialGradient(r*.45,-r*.15,1,r*.5,0,r*.55);shg.addColorStop(0,lt);shg.addColorStop(.7,md);shg.addColorStop(1,dk);g.fillStyle=shg;g.beginPath();g.ellipse(r*.52,r*.05,r*.36,r*.48,0,0,7);g.fill();g.strokeStyle='#d8b45a';g.lineWidth=1.4;g.stroke();
     g.fillStyle='#e8c870';g.beginPath();g.arc(r*.52,r*.05,r*.1,0,7);g.fill()}
-  g.restore();if(u.hp<u.maxHp)bar(u.x,u.y-r-16-lf,26,4,u.hp/u.maxHp,c)};
+  g.restore();if(u.hp<u.maxHp)bar(u.x,u.y-r-18-lf,26,4,u.hp/u.maxHp,c)};
 
 // ---------- jungle monsters and bosses ----------
 const stoneG=(g,x,y,r,base)=>{const s=g.createRadialGradient(x-r*.35,y-r*.45,1,x,y,r*1.1);s.addColorStop(0,shade(base,.35));s.addColorStop(.6,base);s.addColorStop(1,shade(base,-.5));return s};

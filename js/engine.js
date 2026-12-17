@@ -370,7 +370,7 @@ function drawHero(h){const me=G.me,ally=h.team===me.team;if(h.hidden){if(!ally&&
   if(h.redT>0||h.blueT>0||h.furyT>0){cx.fillStyle=h.redT>0||h.furyT>0?'rgba(255,90,60,.2)':'rgba(80,170,255,.2)';circ(h.x,h.y,h.r+12);cx.fill()}
   if(h===me){cx.strokeStyle='#ffcf5a';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(h.x,h.y+h.r*.75,h.r*1.5,h.r*.62,0,0,7);cx.stroke()}
   drawHeroSprite(cx,h,G.T);cx.globalAlpha=1;
-  const y=h.y-h.r-44;heroBar(h,y,ally);
+  const y=h.y-h.r-54;heroBar(h,y,ally);
   cx.fillStyle='#1b140c';circ(h.x-32,y+1,8);cx.fill();txt(h.lv,h.x-32,y+2,11,'#ffcf5a');txt(h.H.name,h.x,y-16,12,ally?'#cfe0ff':'#ffc2c8');
   if(h.stunT>0){cx.strokeStyle='#ffcf5a';cx.setLineDash([4,4]);cx.lineWidth=2;circ(h.x,y-28,8);cx.stroke();cx.setLineDash([])}
   if(h.slowT>0){cx.strokeStyle='#9fd8ff88';cx.lineWidth=2;circ(h.x,h.y,h.r+8);cx.stroke()}}
@@ -412,7 +412,7 @@ function drawFx(f,a){cx.globalAlpha=Math.min(1,a*1.4);
     else if(f.k==='bolt'){cx.strokeStyle='#fff7a8';cx.lineWidth=3;cx.beginPath();cx.moveTo(f.x+10,f.y-120);cx.lineTo(f.x-8,f.y-60);cx.lineTo(f.x+6,f.y-40);cx.lineTo(f.x,f.y);cx.stroke()}
     else if(f.k==='lvl'&&!f.h.dead){cx.strokeStyle='#ffcf5a';cx.lineWidth=3;circ(f.h.x,f.h.y,f.h.r+8+(1-a)*40);cx.stroke()}}
 function draw(){const vw=innerWidth,vh=innerHeight,me=G.me;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0c0907';cx.fillRect(0,0,vw,vh);if(!me||!G.running&&!G.shown)return;
-  G.sc=Math.min(vw/640,vh/(vh<=520?360:440))*SET.zoom;/* short screens (phones held sideways) frame less of the map so fighters read larger */const sc=G.sc,ww=vw/sc,wh=vh/sc,F=FOUNT[me.team],tx=G.look?G.look.x:me.dead?F[0]:me.x,ty=G.look?G.look.y:me.dead?F[1]:me.y;
+  G.sc=Math.min(vw/640,vh/(vh<=520?320:440))*SET.zoom;/* short screens (phones held sideways) frame less of the map so fighters read larger */const sc=G.sc,ww=vw/sc,wh=vh/sc,F=FOUNT[me.team],tx=G.look?G.look.x:me.dead?F[0]:me.x,ty=G.look?G.look.y:me.dead?F[1]:me.y;
   G.camX=Math.max(0,Math.min(W-ww,tx-ww/2));G.camY=Math.max(0,Math.min(H-wh,ty-wh/2));const camX=G.camX,camY=G.camY;
   const[sx,sy]=shakeOff();cx.setTransform(dpr*sc,0,0,dpr*sc,(-camX+sx)*dpr*sc,(-camY+sy)*dpr*sc);cx.drawImage(ground,0,0,W,H);drawAnimProps(cx,G.T,camX-80,camY-80,camX+ww+80,camY+wh+80);
   const L=camX-80,R=camX+ww+80,Tp=camY-130,B=camY+wh+80;for(const f of HOOK.ground)f(L,R,Tp,B);
