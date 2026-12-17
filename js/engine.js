@@ -173,7 +173,7 @@ function spawnCamp(c){const Mn=MON[c.k],k=1+G.T/480;c.mons=[];c.alive=true;
 const teamPath=(k,t)=>t?[...LANES[k]].reverse():LANES[k];
 function wave(){for(let tm=0;tm<2;tm++)for(const k of(G.lanesOn||LANE_KEYS)){const path=teamPath(k,tm),boost=G.titanT[tm]>0?1.6:1;
   for(let i=0;i<4;i++){const r=i===3,hp=((r?90:125)+G.T*.7)*boost,[sx,sy]=path[0];
-    G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?28:24)+G.T*.06)*boost,rng:r?150:30,spd:44,atkCd:0,as:1,stunT:0,slowT:0,slow:0})}}}
+    G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?28:24)+G.T*.06)*boost,rng:r?150:30,spd:36,atkCd:0,as:1,stunT:0,slowT:0,slow:0})}}}
 function setupWorld(mode,myKey,myLane){Object.assign(G,{units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],T:0,waveT:3,kills:[0,0],drakeT:[0,0],titanT:[0,0],mode,paused:false,hitstop:0});if(typeof input!=='undefined'&&input.joy){input.joy.x=0;input.joy.y=0;input.atk=false}
   const me=mkHero(myKey,0,false,myLane);G.me=me;G.units.push(me);
   if(mode==='classic'){const used=new Set([myKey]),pick=()=>{const k=Object.keys(HEROES).filter(x=>!used.has(x));const c=k[Math.random()*k.length|0];used.add(c);return c};
