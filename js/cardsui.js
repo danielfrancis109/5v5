@@ -296,7 +296,7 @@ function unit(u,t){const[x,y0]=P(u.x,u.y),s=view.s,c=u.c,col=TEAM[u.side],small=
   g.strokeStyle=col;g.lineWidth=Math.max(1.5,s*.08);g.beginPath();g.ellipse(x,y0-lift+u.r*s*.25,u.r*s*1.05,u.r*s*.48,0,0,Math.PI*2);g.stroke();
   if(u.sh>0){g.strokeStyle='rgba(160,220,255,.8)';g.lineWidth=2;circ(x,y-u.r*s*.9,u.r*s*1.35);g.stroke()}
   if(u.growT>0||u.rageT>0||u.hasteT>0){g.fillStyle=u.growT>0?'rgba(255,120,60,.25)':'rgba(255,220,120,.18)';circ(x,y-u.r*s*.9,u.r*s*1.5);g.fill()}
-  const im=sprite(c),h=u.r*s*(small?3.6:u.r>.7?5.6:4.8)*(u.growT>0?1.3:1),lunge=u.atkA>0?Math.sin(Math.min(1,(.28-u.atkA)/.28)*Math.PI)*s*.52*face:0;
+  const im=sprite(c),h=u.r*s*(small?3.6:u.r>.7?5.6:4.8)*(u.growT>0?1.3:1)*(s<14?1.45:s<22?1.3:1.15)/* fighters drawn larger, most of all on small screens */,lunge=u.atkA>0?Math.sin(Math.min(1,(.28-u.atkA)/.28)*Math.PI)*s*.52*face:0;
   if(im){g.save();g.translate(x+lunge,y);if(face<0)g.scale(-1,1);if(small){g.filter&&(g.filter=u.kind==='clone'?'grayscale(.6) brightness(.8)':'hue-rotate(40deg) brightness(1.1)')}
     g.shadowColor='rgba(0,0,0,.9)';g.shadowBlur=Math.max(4,s*.22);g.drawImage(im,-h/2,-h*.86,h,h);g.shadowBlur=0;g.drawImage(im,-h/2,-h*.86,h,h);g.filter&&(g.filter='none');g.restore()}
   else{const r=u.r*s;const grd=g.createRadialGradient(x+lunge,y-r,r*.2,x+lunge,y-r,r*1.4);grd.addColorStop(0,c.c1);grd.addColorStop(1,c.c2||'#1b140c');g.fillStyle=grd;g.beginPath();g.ellipse(x+lunge,y-r*.85,r*.9,r*1.15,0,0,7);g.fill()}
