@@ -14,6 +14,7 @@ const { Ranked } = require('./ranked');
 const { Matchmaker } = require('./matchmaker');
 const { makeApi } = require('./api');
 const { makeLobby } = require('./lobby');
+const { makeSocial } = require('./social');
 
 const PORT = process.env.PORT != null && process.env.PORT !== '' ? +process.env.PORT : 8080;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -30,7 +31,8 @@ const accounts = new Accounts({ file: process.env.ACCOUNTS_MEMORY === '1' ? null
 const ranked = new Ranked(accounts);
 const mm = new Matchmaker({ scale: +process.env.RANKED_WAIT_SCALE || 1 });
 const api = makeApi({ accounts, ranked });
-const lobby = makeLobby({ rooms, accounts, ranked, mm, maxRooms: MAX_ROOMS });
+const social = makeSocial({ accounts, ranked, mm });   // friends, parties and chat (docs/SOCIAL.md)
+const lobby = makeLobby({ rooms, accounts, ranked, mm, social, maxRooms: MAX_ROOMS });
 
 // ---------- web files ----------
 const server = http.createServer((req, res) => {

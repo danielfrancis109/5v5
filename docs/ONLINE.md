@@ -30,6 +30,8 @@ Up to 10 players fit in a room. Extra people watch, and a player who drops out i
 
 Players can sign in with a name and a password on the Play online screen and look for a ranked match: only players near their rank, equal teams, no AI. [ACCOUNTS.md](ACCOUNTS.md) has the rules, the settings and the API. Accounts are kept in `accounts.json` in `DATA_DIR` (`/var/lib/ascent-arena` on the VPS): back that file up.
 
+Signed-in players can also add friends, form parties of up to 5 that queue together (2 for ranked) and chat in lobbies, parties and matches. [SOCIAL.md](SOCIAL.md) explains it.
+
 ## Run it on your own computer
 
 You need Node 22.8 or newer.
@@ -131,6 +133,8 @@ The service file sets these. Change them there, then run `sudo systemctl restart
 | `QUICK_WAIT_MS` | 45000 | How long an open lobby waits for players before it starts, in milliseconds |
 | `DATA_DIR` | server/data (/var/lib/ascent-arena in the service file) | Where accounts are kept |
 | `TRUST_PROXY` | off (1 in the service file) | Read the player's address from Caddy, for the sign-in limits |
+| `RANKED_PARTY_MAX` | 2 | The largest party that can look for a ranked match |
+| `PARTY_GRACE_MS` | 60000 | How long a player can be offline before they leave their party |
 | `MAX_ROOMS` | 30 | Rooms at once, ranked rooms included. Each match uses about 3 to 7 ms of CPU per step, so a 1-CPU VPS runs about 5 to 8 busy matches |
 
 ## The iPhone app later
@@ -147,5 +151,5 @@ With that set, the app connects to your VPS even though its pages load from insi
 
 - Quick match and lobbies place players by who is waiting, not by skill; only ranked matches by skill. A player without an account is remembered per room in the browser, so they can reload or come back to the same hero.
 - Fog of war is drawn on each player's screen, so the server sends every unit's position. A determined cheater could read hidden positions.
-- Chat is the set quick messages only, so nothing anyone types reaches other players.
+- Chat is not stored and has no word filter yet; players rely on mute, block and reports. [SOCIAL.md](SOCIAL.md) has the rules.
 - One server process holds every room in memory. A restart ends the matches being played.

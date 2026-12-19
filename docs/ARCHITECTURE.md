@@ -25,7 +25,7 @@
 19. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
 20. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
 21. `net.js` (online play; does nothing in a match against AI)
-    then `account.js` (signing in and the ranked queue on the Play online screen)
+    then `account.js` (signing in and the ranked queue on the Play online screen), then `social.js` (friends, parties and chat)
 22. `menu.js` (the main menu's ultimate badge and swipe)
 23. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
 24. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)

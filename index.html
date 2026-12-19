@@ -1139,6 +1139,50 @@ html{color-scheme:dark}
 .acQ{flex-basis:100%;margin:0}.acQ b{font:800 22px var(--display);margin-right:8px;color:var(--gold)}
 .acBoard{flex-basis:100%}.acBoard ol{margin:6px 0 0;padding-left:1.6em;display:grid;gap:4px}.acBoard li small{color:var(--mute)}
 .acRes{font-weight:700;color:var(--gold)}
+/* friends, parties and chat (js/social.js) */
+#socTop:empty,#socDock:empty{display:none}
+#socTop,#socDock{display:flex;flex-direction:column;gap:12px;max-width:1040px;margin:0 0 12px}
+#socDock{margin:12px 0 24px}
+.socCard h2 small{color:var(--mute);font:600 14px var(--body,inherit);letter-spacing:0}
+.socCard h3{flex-basis:100%;margin:4px 0 0;font-family:var(--display);font-size:16px}
+.socCard>div{flex-basis:100%}
+.socAdd{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.socAdd input{font-size:16px}
+.socRows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;flex-basis:100%}
+.socRows li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-radius:10px;background:rgba(255,236,196,.05);border:1px solid rgba(214,176,96,.18)}
+.socRows li.off{opacity:.68}
+.socRows li>b{font-weight:700;overflow-wrap:anywhere}
+.socSt{color:var(--mute);flex:1 1 140px}
+.socBtns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.socBtns button{min-height:40px;padding:4px 12px;font-size:14px}
+.socExtra,.socWhoMenu{flex-basis:100%;justify-content:flex-end}
+.socDotS{width:10px;height:10px;border-radius:50%;background:#6d6660;flex:none}
+.socDotS.s-online{background:#5ad17a}.socDotS.s-game{background:#e0c25a}.socDotS.s-lobby,.socDotS.s-queue{background:#5bb7ff}.socDotS.s-match{background:#ff8a5a}
+.socParty:empty,#socInv:empty,#socReq:empty,#socBlk:empty{display:none}
+.socParty{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:12px;border:1px solid rgba(201,162,255,.45);background:rgba(120,80,200,.1)}
+.socParty h3{margin:0}
+.socInvite{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:12px;border:1px solid var(--gold);margin-top:6px}
+.socInvite span{flex:1 1 180px}
+.socChat{align-items:stretch;flex-direction:column;flex-wrap:nowrap;gap:8px}
+.socTabs{margin:0}
+.socDot{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#ff5d6c;color:#fff;font-size:12px;line-height:18px;text-align:center}
+.socLog{max-height:min(180px,30vh);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:10px;background:rgba(8,6,8,.55);border:1px solid rgba(214,176,96,.2)}
+.socLog p{margin:0;overflow-wrap:anywhere;line-height:1.35}
+.socLine.mine{color:#efe6d6}
+.socWho{all:unset;cursor:pointer;font-weight:800;color:var(--gold)}
+.socWho.t0{color:#8fc1ff}.socWho.t1{color:#ff9aa4}
+.socWho:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.socSay{display:flex;gap:8px}
+.socSay input{flex:1 1 auto;min-width:0;font-size:16px}
+.socChat small{color:var(--mute)}
+#socToast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 20px));
+  padding:10px 12px;border-radius:14px;border:1px solid var(--gold);background:linear-gradient(180deg,#2a2118,#120e0c);box-shadow:0 10px 30px rgba(0,0,0,.6);pointer-events:auto}
+#socToast span{flex:1 1 200px;font-weight:700}
+#socToast button{min-height:40px}
+.socMatchSay{grid-column:1/-1;display:flex;gap:5px}
+.socMatchSay input{flex:1 1 auto;min-width:0;min-height:42px;padding:4px 10px;border-radius:9px;border:1px solid var(--line);background:#120e0c;color:var(--ink);font-size:16px}
+.socMatchSay button{min-height:42px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:#2a2119;font-weight:600}
+.socMatchSay .socAll[aria-pressed=true]{background:var(--gold);color:#1b140c}
 .acDel{flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;border-top:1px solid rgba(255,120,130,.35);padding-top:12px}
 .onShare{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .onShare b{font:800 26px var(--display);letter-spacing:.14em;display:block}
@@ -1284,6 +1328,7 @@ html{color-scheme:dark}
 <script src="js/heroes2.js"></script>
 <script src="js/net.js"></script>
 <script src="js/account.js"></script>
+<script src="js/social.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/cardsui.js"></script>
