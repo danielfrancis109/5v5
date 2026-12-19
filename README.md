@@ -115,7 +115,8 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/items_ai.js` | Recipes, active items, saved builds, shop helpers, AI difficulty and teamwork, pings |
 | `js/kits.js` | Signature specials (taunt, transform, summons, walls and the rest) |
 | `js/ui.js` | Menus, hero gallery, draft, shop, battle HUD, mini games, main loop |
-| `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
+| `js/settingsmenu.js` | The Settings menu: its five tabs (Game, Controls, Sound, Display, HUD), which setting sits where, and how each row reads and writes `SET`. No DOM |
+| `js/hud.js` | Kill feed, scoreboard, death recap, timers, drawing the Settings menu, interface modes |
 | `js/ascent.js` | The Ascent (ten levels), daily missions and achievements: rules and markup, no DOM |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
 | `js/ultra.js` | Level 10 ultimates for the first 25 heroes: rules, zones, AI use, and the unlock |
