@@ -27,6 +27,12 @@ function catalog() {
   return CATALOG;
 }
 
+// A rune page from a client: null (recommended), or {k, s:[0-2, 0-2, 0-2]}. The match checks the keystone itself (RP.norm).
+function cleanRunes(r) {
+  if (!r || typeof r !== 'object' || typeof r.k !== 'string' || r.k.length > 16 || !Array.isArray(r.s) || r.s.length !== 3) return null;
+  const s = r.s.map(v => (v === 0 || v === 1 || v === 2 ? v : 0));
+  return { k: r.k, s };
+}
 const spellOk = (list, k) => typeof k === 'string' && list.includes(k);
 const mateSpell = a => a === 'heal' ? 'flicker' : 'heal';
 // Two distinct catalog spells. A lone spell (old clients) is slot 1; the other slot stays if it still differs.
@@ -120,6 +126,7 @@ class Room {
           p.spells = pairSpells(C.spells, Array.isArray(m.spells) ? m.spells : m.spell, typeof m.spell === 'string' ? m.spell : p.spell, keep);
           p.spell = p.spells[0];
         }
+        if ('runes' in m) p.runes = cleanRunes(m.runes);
         if (typeof m.name === 'string') p.name = cleanName(m.name);
         return this.broadcastRoom();
       }
@@ -197,7 +204,7 @@ class Room {
     this.ctx = makeContext();
     this.SV = vm.runInContext('SV', this.ctx);
     const lanes = this.laneList();
-    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells })));
+    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, runes: q.runes || null })));
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     this.state = 'match';

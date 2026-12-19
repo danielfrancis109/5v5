@@ -21,15 +21,16 @@
 15. `ultra.js` (level 10 ultimates: rules)
 16. `egg.js` (egg shards, the hatchling, Egg Hunt)
 17. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
-18. `gfx.js`
-19. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
-20. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
-21. `net.js` (online play; does nothing in a match against AI)
-22. `menu.js` (the main menu's ultimate badge and swipe)
-23. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
-24. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
-25. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
-26. `wartableui.js` (War Table: setup screen, table drawing and touch input)
+18. `runes.js` (rune pages: keystones, stat shards, the draft row and the page editor)
+19. `gfx.js`
+20. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+21. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
+22. `net.js` (online play; does nothing in a match against AI)
+23. `menu.js` (the main menu's ultimate badge and swipe)
+24. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+25. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+26. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
+27. `wartableui.js` (War Table: setup screen, table drawing and touch input)
 
 All are classic scripts sharing one global scope.
 
@@ -55,7 +56,7 @@ All are classic scripts sharing one global scope.
 - `units` mixes heroes, minions (including pets and the siege beast), monsters, towers, crates and wards. The `kind` field tells them apart.
 - Settings live in `SET`, saved to localStorage under `aa_settings`.
 - The profile (coins, XP, mastery, history) is saved under `aa_profile`.
-- Builds, the layout and the battle spells have their own keys. The two spells are saved as `aa_spells`. An older `aa_spell` value is spell 1; spell 2 defaults to Heal, or Flicker when spell 1 is already Heal. On a hero, `spells` is `[slot1, slot2]` and `spellCds` is the matching cooldowns. `spell` and `spellCd` stay in step with slot 1.
+- Builds, the layout, the battle spells and the rune pages have their own keys. Rune pages are saved as `aa_runepages`: `{pages, sel}`, where `sel` is -1 for Recommended. The two spells are saved as `aa_spells`. An older `aa_spell` value is spell 1; spell 2 defaults to Heal, or Flicker when spell 1 is already Heal. On a hero, `spells` is `[slot1, slot2]` and `spellCds` is the matching cooldowns. `spell` and `spellCd` stay in step with slot 1.
 
 ## Hero definition
 
@@ -68,6 +69,17 @@ A hero is made of:
 - **3 skills,** each `[name, type, cooldown, range, params]`. Skill types are implemented in `SK`; `engine.js` holds the base set and `kits.js` adds the specials.
 
 Skill descriptions are generated from `SKD`, so the text always matches the numbers.
+
+## Rune pages
+
+`runes.js` builds the global `RP`. A page is `{n, k, s}`: a name, a keystone from `RP.KEYS` and three stat shard picks (`s[i]` is 0, 1 or 2 in `RP.ROWS[i]`). `RP.REC` holds the recommended page for each role.
+
+- **Every hero has a page.** `mkHero` is wrapped: AI heroes get their role's recommended page, and the player's hero gets the page picked on the draft screen (`RP.forHero`). `RP.set(h, page)` puts a page on a hero and refills it; `RP.norm` turns anything (an unknown keystone, a bad shard, `null`) into a valid page, falling back to the recommended one.
+- **Shards** are added in a `calc` wrapper, after items, role defences and the balance pass: Power +5%, Attack speed +8% or Cooldowns 5%; Move +2, Lifesteal +4% or Skill damage +5%; Health +5%, Armor +6 or Magic resist +6. The health shard keeps the missing health the same when stats are recalculated.
+- **Keystones** live in a `hurt` wrapper and only trigger on enemy heroes: Warpath (stacks of +3% damage, up to 4, healing at 4), Ember Strike (3 separate hits in 3 s burst for true damage), Starfall (a skill hit calls a star), Swift Step (an attack heals and speeds you up; `spdOf` is wrapped for the speed), Stoneheart (bonus damage and a heal from max health every 5 s) and Aegis (a shared shield when you or an ally near you drops under 40%). Their timers are `_rp*` fields, which the server does not send. Bonus damage sets `_rpBusy`, so it never triggers a keystone again.
+- **The draft row** (`#runes`, under the spells) shows Recommended and the saved pages; **Edit pages** opens the `runeEd` screen, where pages are made, named, changed and deleted (up to six). It renders inside `renderSpells`, so it follows the hero picked.
+- **Online:** the lobby shows the same choice, and a team, hero or rune pick sends `runes: {k, s}` (or `null` for Recommended). `server/room.js` keeps only that shape; `SV.setup` puts it on the player's hero with `RP.set`.
+- Balance: `tools/runes_balance.js` runs level 8 mirror duels (a page against no page, and every keystone against the others). `server/test/runes.test.js` checks the pages, shards, every keystone, the online pick, the editor and the balance bands.
 
 ## Graphics layer
 
