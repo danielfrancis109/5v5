@@ -121,6 +121,9 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
       case 'chat': if (CHAT_OK.has(a.m)) chat(h, a.m); break;
       case 'lock': { const t = G.units.find(u => u.kind === 'hero' && id(u) === a.n && u.team !== h.team && !u.dead); h.lock = t || null; h.lockT = G.T + 6; break }
     } };
+  // the match clock, and a team giving up after a surrender vote (server/fairplay.js): the other team wins
+  SV.time = () => G.T;
+  SV.surrender = function (team) { if (SV.over != null || (team !== 0 && team !== 1)) return; ev({e: 'ff', t: team}); UI.endFor(1 - team) };
   // a player who leaves keeps their hero in the match as AI; coming back hands it over again
   SV.setAI = function (pid, on) { const P = SV.byPid.get(pid); if (!P) return; const h = P.h; h.ai = !!on; if (on) { if (h.sp) aiLearn(h); if (h.pts) aiSpend(h) } };
 

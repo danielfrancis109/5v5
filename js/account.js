@@ -71,6 +71,8 @@ ACC.onMsg = m => {
 };
 
 // ---------- the card on the Play online screen ----------
+// honor from teammates (js/fairplayui.js, server/fairplay.js)
+const honorLine = h => h && h.total ? `<small class="acHonor">Honored ${h.total} time${h.total === 1 ? '' : 's'}: ${h.team || 0} for teamwork, ${h.calls || 0} for good calls, ${h.gg || 0} for being a good sport.</small>` : '';
 const rankBadge = r => r ? `<span class="acRank t-${esc(r.tier)}">${esc(r.label)}</span>` : '';
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
 ACC.card = () => {
@@ -91,7 +93,7 @@ ACC.card = () => {
   const q = ACC.queue ? `<p class="acQ"><b id="acQT">${clock(performance.now() - ACC.queue.since)}</b> Looking for a ranked match with players near your rank. Stay on this screen while you look.</p><button class="back" type="button" data-acct="stop">Stop looking</button>`
     : `<button class="cta" type="button" data-acct="queue">Find ranked match</button>`;
   return `<div class="onCard acCard"><h2 class="onH">${esc(P.name)} ${rankBadge(rank)}</h2>${err}${msg}
-    <small>Season ${esc(R.season || 1)} · ${R.wins || 0} wins, ${R.losses || 0} losses</small>${place}${last}
+    <small>Season ${esc(R.season || 1)} · ${R.wins || 0} wins, ${R.losses || 0} losses</small>${place}${last}${honorLine(P.honor)}
     ${q}<small>Ranked matches are only against other players, in teams of the same size, never AI. A full 5v5 is made when ten players are near your rank. The longer you wait, the more a smaller match is allowed, down to 1v1.</small>
     <button class="back" type="button" data-acct="board">Top players</button><button class="back" type="button" data-acct="signout">Sign out</button><button class="back" type="button" data-acct="del">Delete account</button>${board()}${ACC.del ? `<form class="acDel" id="acDelForm"><small>Deleting your account removes your name, rank and match history for good. Type your password to confirm.</small>
       <input type="text" name="username" autocomplete="username" value="${esc(P.name)}" hidden><label>Password<input id="acDelPass" type="password" autocomplete="current-password" maxlength="128"></label>

@@ -44,7 +44,8 @@ A season lasts 91 days from 1 December 2026, so season 2 starts on 2 March 2027.
 | `RANKED_PICK_MS` | 45000 | Time to pick a hero in a ranked lobby |
 | `RANKED_DODGE_MS` | 300000 | How long someone who leaves a ranked lobby waits before queueing again |
 | `RANKED_WAIT_SCALE` | 1 | Stretches every queue wait (2 waits twice as long before making smaller matches) |
-| `ACCOUNTS_MEMORY` | off | `1` keeps accounts in memory only (tests) |
+| `ACCOUNTS_MEMORY` | off | `1` keeps accounts (and reports) in memory only (tests) |
+| `ADMIN_NAMES` | none | Account names, separated by commas, that can read player reports ([FAIRPLAY.md](FAIRPLAY.md)) |
 
 The accounts file is written within a second of each change, by writing a new file and renaming it over the old one, and once more when the server stops. Only the server's user can read it.
 
@@ -113,7 +114,7 @@ accounts.save();                                       // or change it inside ac
 | `accounts.on('created' \| 'deleted', fn)` | Hear about new and deleted accounts (to clean up friend lists, for example) |
 | `accounts.publicProfile(a)`, `accounts.ownProfile(a)` | Profiles as the API returns them |
 
-On a game connection, `ws.account` is the signed-in account (or `null`), and in a room each player has `accountId`. Ranked play is built this way: `server/ranked.js` keeps its data in `ext.ranked` and adds `ranked` to profiles. New HTTP calls go in `server/api.js`, new connection messages in `server/lobby.js`.
+On a game connection, `ws.account` is the signed-in account (or `null`), and in a room each player has `accountId`. Ranked play is built this way: `server/ranked.js` keeps its data in `ext.ranked` and adds `ranked` to profiles. So is fair play ([FAIRPLAY.md](FAIRPLAY.md)): `server/fairplay.js` keeps honor in `ext.fairplay` and adds `honor` to profiles. New HTTP calls go in `server/api.js`, or in a feature's own file passed to `makeApi({routes: [ctx => …]})` (a route gets `{req, res, url, p, M, ip, me, readBody, send}` and returns true when it answered). New connection messages go in `server/lobby.js`.
 
 ## Limits for now
 

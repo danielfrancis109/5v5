@@ -15,6 +15,7 @@ const DODGE_MS = +process.env.RANKED_DODGE_MS || 5 * 60e3;   // leaving a ranked
 
 function makeLobby(o) {
   const { rooms, accounts, ranked, mm } = o;
+  const fairplay = o.fairplay || null;   // server/fairplay.js: who played each match, for honor and reports
   const maxRooms = o.maxRooms || 30;
   const now = o.now || Date.now;
   const locked = new Map();   // accountId -> time the ranked queue opens again for them
@@ -24,7 +25,7 @@ function makeLobby(o) {
   function newRoom(opts) {
     if (rooms.size >= maxRooms) return null;
     let code; do code = newCode(); while (rooms.has(code));
-    const room = new Room(code, opts); rooms.set(code, room); return room;
+    const room = new Room(code, Object.assign({ fairplay }, opts)); rooms.set(code, room); return room;
   }
   function leaveQueue(ws) {
     if (!ws.account) return;
