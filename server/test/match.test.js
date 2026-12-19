@@ -150,7 +150,13 @@ class Client {
       this.ws.on('message', raw => {
         const m = JSON.parse(raw); this.msgs.push(m);
         if (m.t === 'joined') { this.code = m.code; this.pid = m.pid; this.catalog = m.catalog }
-        if (m.t === 'room') this.room = m;
+        if (m.t === 'room') {
+          this.room = m;
+          // the loading screen: a seated test player is ready at once
+          const mine = m.players.find(p => p.pid === this.pid);
+          if (m.state === 'loading' && mine && (mine.team === 0 || mine.team === 1) && !mine.ready && !this.readied) { this.readied = true; this.send({ t: 'ready' }) }
+          if (m.state !== 'loading') this.readied = false;
+        }
         if (m.t === 'start') { this.start = m; this.units.clear(); this.ready = false }
         if (m.t === 's') {
           this.snaps++; const s = m.s;

@@ -24,12 +24,13 @@
 18. `gfx.js`
 19. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
 20. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
-21. `net.js` (online play; does nothing in a match against AI)
-22. `menu.js` (the main menu's ultimate badge and swipe)
-23. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
-24. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
-25. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
-26. `wartableui.js` (War Table: setup screen, table drawing and touch input)
+21. `prematch.js` (before a match: the hero lock-in countdown and the loading screen)
+22. `net.js` (online play; does nothing in a match against AI)
+23. `menu.js` (the main menu's ultimate badge and swipe)
+24. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+25. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+26. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
+27. `wartableui.js` (War Table: setup screen, table drawing and touch input)
 
 All are classic scripts sharing one global scope.
 
