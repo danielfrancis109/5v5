@@ -9,6 +9,8 @@ window.toast=t=>{const el=document.createElement('div');el.className='toast';el.
 // ---------- profile and account level (#38) ----------
 const lvOf=xp=>{let l=1,need=200;while(xp>=need){xp-=need;l++;need=200+l*60}return{l,xp,need}};
 function renderTop(){const a=lvOf(P.xp);$('pLv').textContent=a.l;$('coins').textContent=P.coins;$('pLevel').textContent=P.games;$('pWins').textContent=P.wins}
+// coins and mastery for other features (skins.js); spend() refuses when the player is short
+window.Wallet={coins:()=>P.coins,spend(n){n=Math.max(0,Math.round(n)||0);if(P.coins<n)return false;P.coins-=n;saveP();renderTop();return true},mastery:()=>P.mast};
 const _rl=renderLobby;window.renderLobby=()=>{_rl();renderTop()};renderTop();SCREENS.push('profile');if(!P.tut)setTimeout(()=>toast('New here? Try the Tutorial from the main menu'),1200);
 function openProfile(){renderProfile();uiShow('profile')}
 $('profB').onclick=openProfile;
