@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "TEST_SEED=1 node test/match.test.js && TEST_SEED=1 node test/ultra.test.js && TEST_SEED=1 node test/heroes2.test.js && TEST_SEED=1 node test/cards.test.js && TEST_SEED=1 node test/wartable.test.js && TEST_SEED=1 node test/features.test.js && TEST_SEED=1 node test/ordnance.test.js && TEST_SEED=1 node test/forms.test.js && TEST_SEED=1 node test/gameplay.test.js && TEST_SEED=1 node test/campaign.test.js && TEST_SEED=1 node test/balance.test.js"
+    "test": "TEST_SEED=1 node test/match.test.js && TEST_SEED=1 node test/ultra.test.js && TEST_SEED=1 node test/heroes2.test.js && TEST_SEED=1 node test/cards.test.js && TEST_SEED=1 node test/wartable.test.js && TEST_SEED=1 node test/features.test.js && TEST_SEED=1 node test/ordnance.test.js && TEST_SEED=1 node test/forms.test.js && TEST_SEED=1 node test/gameplay.test.js && TEST_SEED=1 node test/campaign.test.js && TEST_SEED=1 node test/balance.test.js && TEST_SEED=1 node test/practice.test.js"
   },
   "engines": { "node": ">=22.8" },
   "dependencies": {
