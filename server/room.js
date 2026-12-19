@@ -19,11 +19,11 @@ function testIndex(n) {
 const FULL_WAIT = Math.min(5000, QUICK_WAIT);
 const LATE_JOIN_MS = Math.min(15000, QUICK_WAIT);   // someone who joins near the end still gets this long to pick
 
-// heroes, spells and modes come from the game files themselves
+// heroes, spells, modes and skin lines come from the game files themselves
 let CATALOG = null;
 function catalog() {
   if (!CATALOG) CATALOG = vm.runInContext(
-    '({heroes:Object.keys(HEROES),spells:Object.keys(SPELLS),lanes:LANE_KEYS,modes:Object.keys(MODES).filter(m=>m!=="brawl"),diffs:Object.keys(DIFF)})', makeContext());
+    '({heroes:Object.keys(HEROES),spells:Object.keys(SPELLS),lanes:LANE_KEYS,modes:Object.keys(MODES).filter(m=>m!=="brawl"),diffs:Object.keys(DIFF),skins:typeof HERO_SKINS==="object"?HERO_SKINS.order:[]})', makeContext());
   return CATALOG;
 }
 
@@ -120,6 +120,7 @@ class Room {
           p.spells = pairSpells(C.spells, Array.isArray(m.spells) ? m.spells : m.spell, typeof m.spell === 'string' ? m.spell : p.spell, keep);
           p.spell = p.spells[0];
         }
+        if (typeof m.skin === 'string') p.skin = (C.skins || []).includes(m.skin) ? m.skin : 'classic';   // cosmetic only
         if (typeof m.name === 'string') p.name = cleanName(m.name);
         return this.broadcastRoom();
       }
@@ -197,7 +198,7 @@ class Room {
     this.ctx = makeContext();
     this.SV = vm.runInContext('SV', this.ctx);
     const lanes = this.laneList();
-    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells })));
+    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, skin: q.skin })));
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     this.state = 'match';

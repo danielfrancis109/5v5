@@ -164,6 +164,8 @@
  "js/menu.js",
  "js/meta.js",
  "js/net.js",
+ "js/skins.js",
+ "js/skinsui.js",
  "js/systems.js",
  "js/ui.js",
  "js/ultra.js",
