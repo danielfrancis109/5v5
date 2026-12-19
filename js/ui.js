@@ -58,17 +58,21 @@ function renderDraft(){const solo=dMode==='rush'||dMode==='egghunt'||dMode==='ra
   if(window.renderSpells)renderSpells();if(window.renderModes)renderModes(solo);const h=HEROES[dHero];$('dPick').innerHTML=`<div class="dpA">${portrait(h)}</div><div><b>${esc(h.name)}</b><small>${h.role} · Finisher every ${h.fin.every} hits: ${esc(h.fin.n)}</small></div>`}
 $('draft').addEventListener('click',e=>{const l=e.target.closest('[data-l]'),r=e.target.closest('[data-dr]'),h=e.target.closest('[data-h]');
   if(l)dLane=l.dataset.l;if(r)dRole=r.dataset.dr;if(h){if(!window.isUnlocked||isUnlocked(h.dataset.h))dHero=h.dataset.h;else toast('Locked: unlock '+HEROES[h.dataset.h].name+' on the Heroes screen, or turn on Free play in Settings')}if(l||r||h)renderDraft()});
-$('dGo').onclick=()=>startGame(dMode,dHero,dMode==='rush'?'jungle':dLane);
+// from the draft the match opens on the loading screen (prematch.js)
+$('dGo').onclick=()=>startGame(dMode,dHero,dMode==='rush'?'jungle':dLane,true);
 
 
 // ---------- game start / end ----------
-function startGame(mode,hero,lane){store.set('fav',hero);
+// viaDraft: show the loading screen first (prematch.js). Other callers, such as the tutorial, start at once.
+function startGame(mode,hero,lane,viaDraft){store.set('fav',hero);
   if(mode==='egghunt'||mode==='raid')beginFeatMini(mode,hero);
   else if(mode==='rush'){G.lanesOn=null;G.fog=false;G.nightOn=false;G.speedMul=1;G.matchMode='rush';setupWorld(mode,hero,lane)}
   else{setupMatch(Object.assign({},matchOpts,{hero,lane}));lane=G.me.lane}
-  if(window.bindSpells){const p=window.dSpells||[window.dSpell||'flicker','heal'];bindSpells(G.me,p[0],p[1])}else G.me.spell=window.dSpell||'flicker';G.running=true;G.shown=true;hudT=0;selSlot=-1;
+  if(window.bindSpells){const p=window.dSpells||[window.dSpell||'flicker','heal'];bindSpells(G.me,p[0],p[1])}else G.me.spell=window.dSpell||'flicker';
   for(let i=0;i<3;i++){const s=G.me.H.sk[i];$('b'+i).querySelector('span').textContent=s.n}
-  show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':mode==='egghunt'?'Race the rivals. Four shards hatch your companion.':mode==='raid'?'Five guardians, then walk the Colossus to their core.':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')}
+  const go=()=>{G.running=true;G.shown=true;hudT=0;selSlot=-1;
+    show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':mode==='egghunt'?'Race the rivals. Four shards hatch your companion.':mode==='raid'?'Five guardians, then walk the Colossus to their core.':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')};
+  if(viaDraft&&window.PM&&PM.offline)PM.offline(go,mode);else go()}
 UI.end=win=>{if(!G.running)return;G.running=false;const me=G.me;store.set('games',store.get('games',0)+1);if(win)store.set('wins',store.get('wins',0)+1);
   $('ovT').textContent=win?'Victory':'Defeat';$('ovP').textContent=`${me.H.name} reached level ${me.lv} with ${me.items.length} item${me.items.length===1?'':'s'}. Hero kills ${G.kills[me.team]} to ${G.kills[1-me.team]} in ${clock(G.T)}.`;show('over')};
 UI.rushDone=()=>{if(!G.running)return;G.running=false;const best=store.get('rush',0),t=G.T;if(!best||t<best)store.set('rush',t);
@@ -144,6 +148,6 @@ $('mgList').onclick=e=>{const b=e.target.closest('[data-mg]');if(b)openDraft(b.d
 // an online match (G.net) keeps running while the shop is open
 let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(G.running&&(!G.paused||G.net)){update(dt*(G.speedMul||1));hud(dt)}draw();for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
-Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS,heroCardInner});
+Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),uiDraftSet:k=>{if(HEROES[k]){dHero=k;renderDraft()}},renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS,heroCardInner});
 show('lobby');requestAnimationFrame(loop);
 }

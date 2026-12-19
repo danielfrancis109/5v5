@@ -121,6 +121,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ultra.js` | Level 10 ultimates for the first 25 heroes: rules, zones, AI use, and the unlock |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
+| `js/prematch.js` | Before a match: the hero lock-in countdown on the draft screen and the loading screen (against AI and online) |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
 | `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
 | `js/cards.js` | Hero Cards mini game rules: cards from every hero, the arena, towers, Aether and the AI opponent |
@@ -128,7 +129,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/wartable.js` | War Table mini game rules: shop, shared pool, gold, levels, stars, bonuses, fights and the AI commanders |
 | `js/wartableui.js` | War Table screens: setup, the table, the shop and touch controls |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
-| `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
+| `server/room.js` | One room: lobby, the hero pick and lock-in, the loading screen, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
 | `server/test/` | Tests with several simulated players (`npm test`) |
 | `server/deploy/` | VPS files: systemd service, Caddy HTTPS config, update script |
