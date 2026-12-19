@@ -1,12 +1,19 @@
 // ===== Ascent Arena — online server =====
 // One Node process serves the game files and runs the online rooms. Start it with:  node server/server.js
-// Settings come from environment variables: PORT (default 8080), HOST (default 0.0.0.0), MAX_ROOMS (default 30).
+// Settings come from environment variables: PORT (default 8080), HOST (default 0.0.0.0), MAX_ROOMS (default 30),
+// DATA_DIR (where accounts are kept, default server/data), TRUST_PROXY=1 behind Caddy, and the ranked
+// settings in docs/ACCOUNTS.md (SEASON_START, SEASON_DAYS, RANKED_PICK_MS, RANKED_DODGE_MS, RANKED_WAIT_SCALE).
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
-const { Room, newCode, catalog } = require('./room');
+const { catalog } = require('./room');
+const { Accounts } = require('./accounts');
+const { Ranked } = require('./ranked');
+const { Matchmaker } = require('./matchmaker');
+const { makeApi } = require('./api');
+const { makeLobby } = require('./lobby');
 
 const PORT = process.env.PORT != null && process.env.PORT !== '' ? +process.env.PORT : 8080;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -18,12 +25,19 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const PUBLIC = p => p === '/index.html' || p === '/sw.js' || /^\/(js|assets|img|icons|fonts)\//.test(p) || /^\/[\w-]+\.(png|ico|svg|webmanifest|json)$/.test(p) && !/package(-lock)?\.json$/.test(p);
 
 const rooms = new Map();
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const accounts = new Accounts({ file: process.env.ACCOUNTS_MEMORY === '1' ? null : path.join(DATA_DIR, 'accounts.json') });
+const ranked = new Ranked(accounts);
+const mm = new Matchmaker({ scale: +process.env.RANKED_WAIT_SCALE || 1 });
+const api = makeApi({ accounts, ranked });
+const lobby = makeLobby({ rooms, accounts, ranked, mm, maxRooms: MAX_ROOMS });
 
 // ---------- web files ----------
 const server = http.createServer((req, res) => {
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch (e) { res.writeHead(400); return res.end() }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok ' + rooms.size + ' rooms\n') }
+  if (api(req, res)) return;   // /api/…: accounts and ranked
   if (p === '/') p = '/index.html';
   const file = path.join(ROOT, path.normalize(p));
   if (!file.startsWith(ROOT + path.sep) || !PUBLIC(p)) { res.writeHead(404); return res.end('Not found') }
@@ -48,37 +62,21 @@ wss.on('connection', ws => {
       if (--budget < 0) return;
     }
     let m; try { m = JSON.parse(raw) } catch (e) { return }
-    if (!m || typeof m !== 'object') return;
-    if (m.t === 'create' || m.t === 'quick') {
-      if (ws.room) { ws.room.leave(ws); ws.room = null }
-      // quick match: the open lobby with the most players waiting, else a new open lobby
-      if (m.t === 'quick') {
-        const best = [...rooms.values()].filter(r => r.canQuickJoin()).sort((a, b) => b.seated() - a.seated() || a.created - b.created)[0];
-        if (best) return best.join(ws, { name: m.name });
-      }
-      if (rooms.size >= MAX_ROOMS) return ws.send(JSON.stringify({ t: 'err', m: 'The server is busy. Try again in a few minutes.' }));
-      let code; do code = newCode(); while (rooms.has(code));
-      const room = new Room(code, { pub: m.t === 'quick' || m.pub !== false }); rooms.set(code, room); room.join(ws, { name: m.name }); return;
-    }
-    if (m.t === 'join') {
-      const room = rooms.get(String(m.code || '').toUpperCase());
-      if (!room) return ws.send(JSON.stringify({ t: 'err', m: 'No room with that code. Ask for a new link.', code: 'noroom' }));
-      if (ws.room && ws.room !== room) ws.room.leave(ws);
-      room.join(ws, m); return;
-    }
-    if (m.t === 'leave') { if (ws.room) { ws.room.leave(ws); ws.room = null } return }
-    if (ws.room) ws.room.handle(ws, m);
+    lobby.onMessage(ws, m);
   });
-  ws.on('close', () => { if (ws.room) ws.room.leave(ws) });
+  ws.on('close', () => lobby.onClose(ws));
   ws.on('error', () => {});
 });
 
 // drop dead connections, and rooms nobody has been in for two minutes
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue } ws.alive = false; try { ws.ping() } catch (e) {} }
-  const now = Date.now();
-  for (const [code, room] of rooms) if (room.emptySince && now - room.emptySince > 120000) { room.close(); rooms.delete(code) }
+  lobby.sweep();
 }, 15000).unref();
+// the ranked queue makes matches once a second; closed ranked rooms are cleared right after
+setInterval(() => { lobby.tick(); for (const [code, room] of rooms) if (room.state === 'closed') rooms.delete(code) }, process.env.TEST_CLOCK === '1' ? 100 : 1000).unref();
+// keep accounts safe on a restart
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { accounts.flush() } catch (e) { console.error(e) } process.exit(0) });
 
 catalog();   // load the game rules once now, so a broken file shows at startup
 server.listen(PORT, HOST, () => {
@@ -86,4 +84,4 @@ server.listen(PORT, HOST, () => {
   const port = addr && addr.port ? addr.port : PORT;
   console.log(`Ascent Arena server on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${port}`);
 });
-module.exports = { server, rooms };
+module.exports = { server, rooms, accounts, ranked };
