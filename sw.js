@@ -34,6 +34,7 @@ self.addEventListener('fetch', e => {
   if (FONT.test(r.url)) return e.respondWith(staleWhileRevalidate(r));
   if (u.origin !== location.origin) return;
   if (u.pathname.endsWith('/ws') || u.pathname.endsWith('/health') || u.pathname.endsWith('/sw.js')) return;
+  if (u.pathname.includes('/api/')) return;   // accounts and ranked: always the server's answer, never a cached one
   if (/\/(assets|icons)\//.test(u.pathname)) return e.respondWith(cacheFirst(r));
   e.respondWith(networkFirst(r));
 });
