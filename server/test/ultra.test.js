@@ -106,6 +106,40 @@ test('Phoenix Rebirth brings Pyra back once when she falls', () => {
   assert.ok(r.hp > .3 && r.hp < .6, 'with part of her health: ' + r.hp);
 });
 
+test('the ultimate cut-in shows only when the caster is on your screen or can reach you', () => {
+  const r = vm.runInContext(`(()=>{__reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'mid'}));G.running=true;const me=G.me;
+    me.x=W/2;me.y=H/2;draw();const ww=innerWidth/G.sc;
+    const foes=G.units.filter(u=>u.kind==='hero'&&u.team!==me.team),ally=G.units.find(u=>u.kind==='hero'&&u.team===me.team&&u!==me);
+    const brakka=foes.find(u=>u.key==='brakka')||foes[0];brakka.key='brakka';const sable=foes.find(u=>u!==brakka);sable.key='sable';
+    const at=(u,dx,dy,vis)=>{u.dead=false;u.x=me.x+dx;u.y=me.y+dy;u.vis=vis;return ultCutFor(u)};
+    const out={};
+    out.mine=ultCutFor(me);
+    out.allyOnScreen=at(ally,150,0,true);out.allyFar=at(ally,ww,0,true);
+    out.foeOnScreen=at(brakka,ww*.4,0,true);out.foeOnScreenHidden=at(brakka,ww*.4,0,false);
+    out.foeNearHidden=at(brakka,150,0,false);out.foeFar=at(brakka,ww+600,0,true);
+    out.sableOffScreenInReach=at(sable,ww+200,0,false);out.sableOutOfReach=at(sable,1700,0,true);
+    // the real path: a cast far away plays no cut-in, a cast on screen does
+    for(let i=0;i<6*60;i++)__tick(1/60,false);me.x=W/2;me.y=H/2;draw();   // let any earlier cut-in finish
+    out.idle=ultCutShowing();at(brakka,ww+600,0,true);G.fx.push({k:'ultcast',x:brakka.x,y:brakka.y,h:brakka,key:'brakka',t:1.6,T:1.6,col:'#fff'});__tick(1/60,false);
+    out.farShown=!!ultCutShowing();
+    at(brakka,120,0,true);G.fx.push({k:'ultcast',x:brakka.x,y:brakka.y,h:brakka,key:'brakka',t:1.6,T:1.6,col:'#fff'});__tick(1/60,false);
+    const c=ultCutShowing();out.nearShown=!!c&&c.h===brakka;out.ww=ww;
+    return out})()`, ctx);
+  assert.ok(r.ww > 300 && r.ww < 1600, 'screen width in map units ' + r.ww);
+  assert.strictEqual(r.mine, true, 'your own ultimate');
+  assert.strictEqual(r.allyOnScreen, true, 'an ally on your screen');
+  assert.strictEqual(r.allyFar, false, 'an ally off screen');
+  assert.strictEqual(r.foeOnScreen, true, 'an enemy you can see on screen');
+  assert.strictEqual(r.foeOnScreenHidden, false, 'an enemy hidden in the fog and too far to hit you');
+  assert.strictEqual(r.foeNearHidden, true, 'a hidden enemy close enough to hit you');
+  assert.strictEqual(r.foeFar, false, 'an enemy far off screen');
+  assert.strictEqual(r.sableOffScreenInReach, true, 'Death Warrant reaches you from off screen');
+  assert.strictEqual(r.sableOutOfReach, false, 'Death Warrant from beyond its reach');
+  assert.strictEqual(r.idle, null, 'a cut-in was still playing before the check');
+  assert.strictEqual(r.farShown, false, 'a far cast played the cut-in');
+  assert.strictEqual(r.nearShown, true, 'a nearby cast did not play the cut-in');
+});
+
 test('AI heroes use their ultimates in a match', () => {
   const r = vm.runInContext(`(()=>{__reseed(1);setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'mid'}));G.running=true;
     for(const u of G.units)if(u.kind==='hero')__lv10(u);G.me.ai=true;let err=null;const seen=new Set();
