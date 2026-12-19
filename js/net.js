@@ -43,6 +43,7 @@ function onMsg(m) {
     case 's': return onSnap(m);
     case 'pong': NET.pingMs = Math.round(performance.now() - m.c); return;
     case 'auth': case 'rq': case 'ranked': if (window.ACCOUNT) ACCOUNT.onMsg(m); return;   // accounts and ranked: js/account.js
+    case 'fr': case 'pt': case 'chat': if (window.SOCIAL) SOCIAL.onMsg(m); return;   // friends, parties and chat: js/social.js
   }
 }
 setInterval(() => { if (NET.ws && NET.code) send({t: 'ping', c: performance.now()}) }, 3000);
@@ -70,7 +71,8 @@ function spellRows(me, C) {
   const d0 = SPELLS[cur[0]], d1 = SPELLS[cur[1]];
   return row(0) + (d0 ? `<small class="onMode">${esc(d0.d)}</small>` : '') + row(1) + (d1 ? `<small class="onMode">${esc(d1.d)}</small>` : '');
 }
-function renderOnline() {
+function renderOnline() { drawOnline(); if (window.SOCIAL) SOCIAL.render() }   // the Friends card and chat: js/social.js
+function drawOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
   if (!R || !NET.code) {
