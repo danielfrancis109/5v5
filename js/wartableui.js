@@ -563,8 +563,8 @@ function draw(dt){if(!g||!view)return;const W=innerWidth,H=innerHeight;g.setTran
     g.globalAlpha=Math.min(1,q.t/.22);g.font=`800 ${fs}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.lineJoin='round';g.lineWidth=Math.max(3,fs*.22);g.strokeStyle='rgba(10,6,4,.92)';
     const txt=q.txt+(q.kind==='crit'?'!':'');g.strokeText(txt,a,b);g.fillStyle=q.col;g.fillText(txt,a,b);g.globalAlpha=1}
   pops=pops.filter(q=>q.t>0);
-  if(drag&&drag.moved){const u=WT.findUnit(me,drag.id);if(u){g.globalAlpha=.85;hero(u.key,u.star,drag.x,drag.y+us*.35,us,0,{ring:TEAM[0],crown:u.id===me.leader});g.globalAlpha=1}}}
-function planLayer(){const plan=planning(),us=Math.min(view.sx,view.sy*1.1);
+  if(drag&&drag.moved){const u=WT.findUnit(me,drag.id);if(u){g.globalAlpha=.85;hero(u.key,u.star,drag.x,drag.y+us*.35,unitSize(),0,{ring:TEAM[0],crown:u.id===me.leader});g.globalAlpha=1}}}
+function planLayer(){const plan=planning(),us=unitSize();
   // where the selected hero could go
   if(plan&&sel){const room=me.board.length<me.lvl||me.board.some(u=>u.id===sel);g.fillStyle='rgba(255,207,90,.16)';
     for(let r=0;r<WT.ROWS;r++)for(let c=0;c<WT.COLS;c++){const taken=me.board.some(u=>u.c===c&&u.r===r);if(!taken&&!room)continue;const[x,y]=P(c,WT.ROWS+r);rrect(g,x+4,y+4,view.sx-8,view.sy-8,6);g.fill()}}
@@ -574,7 +574,9 @@ function planLayer(){const plan=planning(),us=Math.min(view.sx,view.sy*1.1);
   else{const[tx,ty]=P(WT.COLS/2,WT.ROWS/2);g.textAlign='center';g.fillStyle='rgba(255,231,173,.35)';g.font=`700 ${Math.max(12,us*.3)|0}px Cinzel,serif`;g.fillText('Your rival sets up here',tx,ty)}
   const list=me.board.slice().sort((a,b)=>a.r-b.r);
   for(const u of list){if(drag&&drag.moved&&drag.id===u.id)continue;const[x,y]=P(u.c+.5,WT.ROWS+u.r+.8);hero(u.key,u.star,x,y,us,0,{ring:TEAM[0],sel:u.id===sel,crown:u.id===me.leader})}}
-function bench(){const us=Math.min(view.sx*BW,view.sy*BENCH_H)*.92;
+// heroes on the table are drawn taller than a cell is deep, so they read on small screens
+function unitSize(){return Math.min(view.sx*1.15,view.sy*1.6)}
+function bench(){const us=Math.min(view.sx*BW,view.sy*BENCH_H)*1.08;
   for(let i=0;i<WT.BENCH;i++){const u=me.bench[i];if(!u||(drag&&drag.moved&&drag.id===u.id))continue;const[hx,hy]=P((i+.5)*BW,BENCH_Y+BENCH_H*.86);hero(u.key,u.star,hx,hy,us,0,{ring:TEAM[0],sel:u.id===sel,crown:u.id===me.leader})}}
 // one hero standing at screen point x,y (its feet), size s
 function hero(key,star,x,y,s,face,o){o=o||{};const d=WT.def(key),img=sprite(key,d&&d.art),sz=s*(o.small?.75:o.fight?1:1.1),a0=g.globalAlpha;
@@ -589,7 +591,7 @@ function hero(key,star,x,y,s,face,o){o=o||{};const d=WT.def(key),img=sprite(key,
   // the Team Leader's crown, glowing once its super is on
   if(o.crown){const fs=Math.max(12,s*.3)|0,cx=x-sz*.3,cy=y-sz*(o.fight?.78:.7);g.font=`900 ${fs}px sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(20,10,0,.85)';
     if(o.supOn){g.shadowColor='#ffcf5a';g.shadowBlur=10}g.strokeText('♛',cx,cy);g.fillStyle='#ffd24a';g.fillText('♛',cx,cy);g.shadowBlur=0}}
-function fightLayer(B,dt){const mine=mineSide(),us=Math.min(view.sx,view.sy*1.1);
+function fightLayer(B,dt){const mine=mineSide(),us=unitSize();
   const list=B.units.filter(u=>!u.dead).slice().sort((a,b)=>fpos(a)[1]-fpos(b)[1]);
   for(const u of list){const[fx,fy]=fpos(u),[x,y]=P(fx,fy+.28),face=(mine===1?-u.face:u.face),s=us*(u.small?.7:.94)*(u.bigT>0?1.3:1),dbl=u.kind==='clone';
     // shadow doubles are drawn faint, and a transformed hero is drawn bigger

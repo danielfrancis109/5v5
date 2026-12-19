@@ -141,7 +141,7 @@ function drawArt(name,x,y,S,face,bob){const img=featImg(name);featShadow(x,y+6,M
   const sole=368/384;cx.save();cx.translate(x,y-(bob||0));cx.scale((face||1)<0?-1:1,1);cx.drawImage(img,-S/2,-S*sole,S,S);cx.restore();return true}
 function drawShardGem(p,x,y,S){if(!drawArt('shard-'+(p+1),x,y,S,1,Math.sin(G.T*3+p)*3)){cx.fillStyle=['#ffe08a','#ffb04a','#fff6d0','#e0a03a'][p]||'#ffcf5a';cx.beginPath();cx.moveTo(x,y-S*.35);cx.lineTo(x+S*.22,y);cx.lineTo(x,y+S*.28);cx.lineTo(x-S*.22,y);cx.fill()}}
 {const _dh=drawHero;drawHero=function(h){_dh(h);if(h.shard==null||h.dead)return;if(h.hidden&&G.me&&h.team!==G.me.team&&!h.vis)return;
-  const bob=Math.sin(G.T*3)*4;drawShardGem(h.shard,h.x+Math.cos(G.T*2+h.x)*12,h.y-h.r-26-bob,36)}}
+  const bob=Math.sin(G.T*3)*4;drawShardGem(h.shard,h.x+Math.cos(G.T*2+h.x)*12,h.y-h.r-46-bob,36)}}
 {const _dm=drawMinion;drawMinion=function(u){if(!u.companion)return _dm(u);
   const S=u.pet==='wisp'?50:58,bob=Math.sin(G.T*4+u.x)*.5*3;
   if(!drawArt(u.pet==='wisp'?'companion-wisp':'companion-drake',u.x,u.y,S,u._fx||1,bob)){cx.fillStyle=u.col;cx.beginPath();cx.arc(u.x,u.y-16,12,0,7);cx.fill()}

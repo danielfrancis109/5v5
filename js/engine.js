@@ -173,7 +173,7 @@ function spawnCamp(c){const Mn=MON[c.k],k=1+G.T/480;c.mons=[];c.alive=true;
 const teamPath=(k,t)=>t?[...LANES[k]].reverse():LANES[k];
 function wave(){for(let tm=0;tm<2;tm++)for(const k of(G.lanesOn||LANE_KEYS)){const path=teamPath(k,tm),boost=G.titanT[tm]>0?1.6:1;
   for(let i=0;i<4;i++){const r=i===3,hp=((r?90:125)+G.T*.7)*boost,[sx,sy]=path[0];
-    G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?28:24)+G.T*.06)*boost,rng:r?150:30,spd:52,atkCd:0,as:1,stunT:0,slowT:0,slow:0})}}}
+    G.units.push({kind:'minion',team:tm,lane:k,path,wi:1,ranged:r,col:TC[tm],x:sx+(Math.random()-.5)*40,y:sy+(Math.random()-.5)*40,r:(r?10:12)+(boost>1?3:0),hp,maxHp:hp,dmg:((r?28:24)+G.T*.06)*boost,rng:r?150:30,spd:36,atkCd:0,as:1,stunT:0,slowT:0,slow:0})}}}
 function setupWorld(mode,myKey,myLane){Object.assign(G,{units:[],projs:[],fx:[],timers:[],fields:[],camps:[],runes:[],T:0,waveT:3,kills:[0,0],drakeT:[0,0],titanT:[0,0],mode,paused:false,hitstop:0});if(typeof input!=='undefined'&&input.joy){input.joy.x=0;input.joy.y=0;input.atk=false}
   const me=mkHero(myKey,0,false,myLane);G.me=me;G.units.push(me);
   if(mode==='classic'){const used=new Set([myKey]),pick=()=>{const k=Object.keys(HEROES).filter(x=>!used.has(x));const c=k[Math.random()*k.length|0];used.add(c);return c};
@@ -370,7 +370,7 @@ function drawHero(h){const me=G.me,ally=h.team===me.team;if(h.hidden){if(!ally&&
   if(h.redT>0||h.blueT>0||h.furyT>0){cx.fillStyle=h.redT>0||h.furyT>0?'rgba(255,90,60,.2)':'rgba(80,170,255,.2)';circ(h.x,h.y,h.r+12);cx.fill()}
   if(h===me){cx.strokeStyle='#ffcf5a';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(h.x,h.y+h.r*.75,h.r*1.5,h.r*.62,0,0,7);cx.stroke()}
   drawHeroSprite(cx,h,G.T);cx.globalAlpha=1;
-  const y=h.y-h.r-32;heroBar(h,y,ally);
+  const y=h.y-h.r-54;heroBar(h,y,ally);
   cx.fillStyle='#1b140c';circ(h.x-32,y+1,8);cx.fill();txt(h.lv,h.x-32,y+2,11,'#ffcf5a');txt(h.H.name,h.x,y-16,12,ally?'#cfe0ff':'#ffc2c8');
   if(h.stunT>0){cx.strokeStyle='#ffcf5a';cx.setLineDash([4,4]);cx.lineWidth=2;circ(h.x,y-28,8);cx.stroke();cx.setLineDash([])}
   if(h.slowT>0){cx.strokeStyle='#9fd8ff88';cx.lineWidth=2;circ(h.x,h.y,h.r+8);cx.stroke()}}
@@ -412,7 +412,7 @@ function drawFx(f,a){cx.globalAlpha=Math.min(1,a*1.4);
     else if(f.k==='bolt'){cx.strokeStyle='#fff7a8';cx.lineWidth=3;cx.beginPath();cx.moveTo(f.x+10,f.y-120);cx.lineTo(f.x-8,f.y-60);cx.lineTo(f.x+6,f.y-40);cx.lineTo(f.x,f.y);cx.stroke()}
     else if(f.k==='lvl'&&!f.h.dead){cx.strokeStyle='#ffcf5a';cx.lineWidth=3;circ(f.h.x,f.h.y,f.h.r+8+(1-a)*40);cx.stroke()}}
 function draw(){const vw=innerWidth,vh=innerHeight,me=G.me;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0c0907';cx.fillRect(0,0,vw,vh);if(!me||!G.running&&!G.shown)return;
-  G.sc=Math.min(vw/640,vh/440)*SET.zoom;const sc=G.sc,ww=vw/sc,wh=vh/sc,F=FOUNT[me.team],tx=G.look?G.look.x:me.dead?F[0]:me.x,ty=G.look?G.look.y:me.dead?F[1]:me.y;
+  G.sc=Math.min(vw/640,vh/(vh<=520?320:440))*SET.zoom;/* short screens (phones held sideways) frame less of the map so fighters read larger */const sc=G.sc,ww=vw/sc,wh=vh/sc,F=FOUNT[me.team],tx=G.look?G.look.x:me.dead?F[0]:me.x,ty=G.look?G.look.y:me.dead?F[1]:me.y;
   G.camX=Math.max(0,Math.min(W-ww,tx-ww/2));G.camY=Math.max(0,Math.min(H-wh,ty-wh/2));const camX=G.camX,camY=G.camY;
   const[sx,sy]=shakeOff();cx.setTransform(dpr*sc,0,0,dpr*sc,(-camX+sx)*dpr*sc,(-camY+sy)*dpr*sc);cx.drawImage(ground,0,0,W,H);drawAnimProps(cx,G.T,camX-80,camY-80,camX+ww+80,camY+wh+80);
   const L=camX-80,R=camX+ww+80,Tp=camY-130,B=camY+wh+80;for(const f of HOOK.ground)f(L,R,Tp,B);
