@@ -50,7 +50,7 @@ h1,h2,h3{text-wrap:balance}
   <div class="lb">
     <header class="top">
       <h1 class="logo"><img src="assets/ui/logo-crest.webp" alt="" width="512" height="512" decoding="async"><span>Ascent Arena</span></h1>
-      <button class="prof hud-pill" id="profB" type="button"><i id="pLv">1</i><span class="prof-txt"><b>Player</b><small><span id="pLevel">0</span> games · <span id="pWins">0</span> wins</small></span></button>
+      <button class="prof hud-pill" id="profB" type="button"><i id="pLv">1</i><span class="prof-txt"><b id="pTitle">Player</b><small><span id="pLevel">0</span> games · <span id="pWins">0</span> wins</small></span></button>
       <span class="coins hud-pill" id="coins" title="Coins">0</span>
       <button class="ib" data-fs aria-label="Fullscreen" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       <button class="ib" data-settings aria-label="Settings" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
@@ -86,6 +86,7 @@ h1,h2,h3{text-wrap:balance}
         </button>
       </div>
       <div class="mrow slim">
+        <button class="mode slim asc" id="ascB" type="button" aria-label="Ascent: levels, daily missions and achievements"></button>
         <button class="mode slim" data-go="mini" type="button"><b>Mini games</b><span>Hero cards, egg hunt, guardian raid, rush</span></button>
       </div>
     </div>
@@ -446,6 +447,7 @@ h1,h2,h3{text-wrap:balance}
   <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
   <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button">Ban &amp; draft</button><button class="cta" id="dGo">Start</button></div>
 </div>
+<div id="ascent" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Ascent</h1></div><div id="ascBody"></div></div>
 <div id="profile" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Profile</h1></div><div id="profBody"></div></div>
 <div id="mini" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1>Mini games</h1></div>
@@ -1007,6 +1009,69 @@ html{color-scheme:dark}
   .mrow.cards{min-height:140px}
 }
 
+/* ---------- the Ascent: lobby button, Ascent screen (levels, daily missions, achievements), post-match lines ---------- */
+.mrow.slim{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.mode.slim.asc{flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding-top:6px;padding-bottom:6px;
+  background:linear-gradient(180deg,rgba(255,224,138,.14),transparent 45%),linear-gradient(165deg,#2c2114,#110e0b 70%)}
+.acr,.amd{flex:none;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.acr.top{filter:drop-shadow(0 0 6px rgba(214,160,255,.75)) drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.ascx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.mode.slim.asc .ascx b,.ascm .ascx b{display:flex;align-items:center;gap:6px;font:800 clamp(13px,1.4vw,16px)/1.05 var(--display);letter-spacing:.06em;text-transform:uppercase;color:#f8f1df;white-space:nowrap}
+.ascx>span{color:#f0e2cc;font:600 13px/1.15 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.ascd{font:700 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;font-style:normal;text-transform:none;color:#1b140c;background:#c9b48a;border-radius:8px;padding:2px 6px}
+.ascd.all{background:#8fe3a8}
+.ascb{display:block;height:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:2px;width:100%;max-width:360px}
+.ascb>i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#e8a43a,#ffe08a)}
+.ascb.big{height:10px;margin:6px 0 4px}
+.asctabs{display:flex;gap:6px;margin:0 0 12px;max-width:760px}
+.asctabs button{flex:1 1 0;min-height:44px;border-radius:12px;border:1px solid rgba(214,176,96,.45);background:linear-gradient(180deg,#2a231c,#14110e);color:#e7d7c0;
+  font:700 15px/1.05 var(--display);letter-spacing:.05em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 6px}
+.asctabs button small{font:600 12px 'Barlow Condensed',sans-serif;color:#cbbda6}
+.asctabs button.on{color:#1b140c;background:linear-gradient(180deg,#ffe08a,#d39a3a);border-color:#ffe08a}.asctabs button.on small{color:#3a2810}
+.asch{display:flex;gap:14px;align-items:center;max-width:760px;padding:12px 14px;border-radius:16px;border:1px solid rgba(230,197,106,.5);
+  background:linear-gradient(180deg,rgba(255,236,196,.1),rgba(12,10,12,.85))}
+.asch>div{display:flex;flex-direction:column;min-width:0;flex:1}
+.asch small{color:#cbbda6;font-weight:600}.asch b{font:900 clamp(22px,3vw,30px)/1.05 var(--display);letter-spacing:.06em;text-transform:uppercase;color:#ffe7ad}
+.asch span{color:#f0e2cc;font-weight:600}.asch .ascb{max-width:none}
+.ascl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-width:760px}
+.ascr{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.ascr.now{border-color:rgba(255,224,138,.7);background:linear-gradient(90deg,rgba(255,207,90,.14),rgba(255,207,90,.03));box-shadow:0 0 14px rgba(255,190,70,.18)}
+.ascr.locked{opacity:.62}
+.asct{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.asct b{font:800 16px/1.1 var(--display);letter-spacing:.04em;color:#f8f1df;display:flex;gap:8px;align-items:baseline}
+.asct b small{font:600 12px 'Barlow Condensed',sans-serif;color:#cbbda6;letter-spacing:.04em;text-transform:uppercase}
+.asct span{color:#e7d7c0;font:600 14px/1.2 'Barlow Condensed',sans-serif}
+.ascw{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:62px}
+.ascw span{font:700 15px 'Barlow Condensed',sans-serif;color:#ffcf5a;white-space:nowrap}.ascw span::after{content:" coins";font-size:12px;color:#d8b860}
+.ascw small{color:#cbbda6;font-weight:600;white-space:nowrap}.ascr.done .ascw small{color:#8fe3a8}
+.ascdi{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid #6f6556;color:#cbbda6;font:800 15px var(--display)}
+.ascdi.ok{border-color:#8fe3a8;background:rgba(143,227,168,.16);color:#8fe3a8}
+.achg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px;max-width:1000px}
+.achc{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);opacity:.8}
+.achc.on{opacity:1;border-color:rgba(255,211,106,.55);background:linear-gradient(90deg,rgba(255,207,90,.12),rgba(255,207,90,.02))}
+.achc>div{display:flex;flex-direction:column;min-width:0;flex:1}
+.achc b{font:800 15px/1.1 var(--display);letter-spacing:.04em;color:#f8f1df}.achc span{color:#e7d7c0;font:600 14px/1.2 'Barlow Condensed',sans-serif}
+.achc small{color:#cbbda6;font-weight:600}.achc.on small{color:#8fe3a8}
+.ascms{display:grid;gap:6px;justify-items:center;margin:10px 0}
+.ascm{display:flex;align-items:center;gap:9px;min-height:44px;max-width:min(560px,100%);padding:5px 14px 5px 8px;border-radius:14px;text-align:left;
+  border:1px solid rgba(230,197,106,.55);background:linear-gradient(180deg,rgba(255,236,196,.1),rgba(12,10,12,.88));color:#f6edd8;font:600 15px/1.2 'Barlow Condensed',sans-serif}
+.ascm.up{border-color:#8fe3a8;box-shadow:0 0 14px rgba(143,227,168,.22)}.ascm b{color:#ffe7ad}
+.ascm.prof{width:min(560px,100%);padding:8px 14px 8px 10px}
+@media (max-height:460px){
+  .mrow.slim>.mode.asc>.ascx{display:flex}
+  .mrow.slim>.mode.asc>.ascx>span{display:none}
+  .mode.slim.asc{gap:6px}.mode.slim.asc .acr{width:22px;height:24px}
+  .mode.slim.asc .ascb{height:4px;margin-top:1px}
+}
+@media (orientation:portrait) and (max-width:760px){
+  .mrow.slim{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  .mode.slim.asc{padding-left:8px;padding-right:8px;gap:7px}
+  .mode.slim.asc .ascx b{font-size:13px;gap:5px;letter-spacing:.04em}
+  .mode.slim.asc .ascx>span{font-size:12px}
+  .mrow.slim>.mode:not(.asc)>span{display:none}
+}
+@media (max-width:420px){.ascw{min-width:54px}.ascw span::after{content:""}.asct b small{display:none}.asch{gap:10px;padding:10px}}
+
 /* ---------- hero gallery cards: gold frame, role gems, name banner ---------- */
 .hc{border-radius:16px;background:#100c09;aspect-ratio:3/4;
   box-shadow:0 0 0 1px #f6e7b8,0 0 0 3px #5c4318,0 0 0 4px #e6c56a,0 14px 26px rgba(0,0,0,.5);
@@ -1200,6 +1265,7 @@ html{color-scheme:dark}
 <script src="js/heroes2.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/ascent.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/ultra.js"></script>
 <script src="js/egg.js"></script>

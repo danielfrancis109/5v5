@@ -263,6 +263,7 @@ function mineSide(){const f=G&&G.mine;return f&&!f.camp&&G.players[f.b]&&G.playe
 function overSummary(Gm,p){Gm=Gm||G;p=p||me;const win=Gm.players.find(q=>q.place===1),n=WT.roundsSurvived(Gm,p);
   return`${p.place===1?'Every rival is out.':`${win?win.name:'A rival'} won the table.`} You lasted ${n} ${n===1?'round':'rounds'} and reached level ${p.lvl}.`}
 function over(){const p=me,rec=store.get('wtrec',{games:0,wins:0,top:0,best:0});rec.games++;if(p.place===1)rec.wins++;if(p.place<=G.n/2)rec.top++;rec.best=rec.best?Math.min(rec.best,p.place):p.place;store.set('wtrec',rec);
+  if(typeof window.goalEvent==='function')window.goalEvent({wt:true,wttop:p.place<=G.n/2,wtwin:p.place===1});
   snd(p.place===1?'kill':'death');
   $('wtOT').textContent=p.place===1?'You win the table':`${ordinal(p.place)} place`;
   $('wtOP').textContent=overSummary(G,p);
