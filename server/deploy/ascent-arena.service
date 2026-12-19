@@ -20,6 +20,8 @@ StateDirectoryMode=0700
 Environment=DATA_DIR=/var/lib/ascent-arena
 # Caddy passes the player's address on, for the sign-in limits
 Environment=TRUST_PROXY=1
+# accounts that can read player reports at /admin.html (docs/FAIRPLAY.md), separated by commas
+#Environment=ADMIN_NAMES=YourName
 Restart=always
 RestartSec=3
 # keep the game server away from the rest of the machine

@@ -30,6 +30,8 @@ Tap **Quick match** to join an open lobby with other players, or create a lobby 
 
 Sign in on the same screen (a name and a password, no email) to play **ranked**: matches only against players near your rank, a skill rating, tiers from Iron to Master, 5 placement matches, seasons and a leaderboard. [docs/ACCOUNTS.md](docs/ACCOUNTS.md) covers the rules and the account API.
 
+A losing team can **vote to surrender** from 15:00 (in any match, against AI too), and after an online match players can **honor** a teammate or **report** a player. Admins read reports at `/admin.html`. [docs/FAIRPLAY.md](docs/FAIRPLAY.md) has the rules.
+
 ## iPhone and iPad
 
 - **Add to Home Screen:** open the game's web address in Safari, tap Share, then Add to Home Screen. It opens full screen with its own icon and plays offline after the first visit.
@@ -125,6 +127,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
 | `js/account.js` | Signing in, your rank, the ranked queue and the leaderboard, on the Play online screen |
+| `js/fairplay.js`, `js/fairplayui.js` | Surrender votes, honor and reports: the shared rules, and the button, vote card and result-screen panel |
 | `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
 | `js/cards.js` | Hero Cards mini game rules: cards from every hero, the arena, towers, Aether and the AI opponent |
 | `js/cardsui.js` | Hero Cards screens: deck builder, the battle arena and touch controls |
@@ -134,6 +137,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `server/lobby.js` | What a connection can ask for outside a match: rooms, signing the connection in, the ranked queue |
 | `server/accounts.js`, `server/store.js`, `server/api.js` | Player accounts, the file they are kept in, and the HTTP API (`/api/…`) |
 | `server/ranked.js`, `server/matchmaker.js` | Skill rating, ranks and seasons; matchmaking by skill |
+| `server/fairplay.js`, `admin.html` | Surrender votes in a room, honor on accounts, reports in `reports.json`, and the admins' report page |
 | `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
 | `server/test/` | Tests with several simulated players (`npm test`) |
@@ -161,7 +165,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 
 ## Roadmap
 
-- **Online:** quick match, lobbies from a link, accounts and ranked play with skill-based matchmaking work now. Friends and parties, report and honor (built on accounts), password reset by email and server-side fog of war are next.
+- **Online:** quick match, lobbies from a link, accounts and ranked play with skill-based matchmaking work now. Surrender votes, honor and reports work now too. Friends and parties, password reset by email and server-side fog of war are next.
 - **iPhone app:** wrap the page with Capacitor and set `window.AA_SERVER` to the VPS address (see [docs/ONLINE.md](docs/ONLINE.md)).
 - **Art:** more environment tile paintings, on top of the hero and monster sprites already in the battle.
 - **Match length:** with the slow starting speed, AI-only test matches ran past 30 minutes. Late-game tower damage or faster minions would shorten them.

@@ -3,6 +3,7 @@
 const vm = require('vm');
 const crypto = require('crypto');
 const { makeContext } = require('./sandbox');
+const { surrenderMsg, surrenderTick, surrenderJoin } = require('./fairplay');
 
 const TICK = 1 / 20;              // the match advances 20 times a second, and every step is sent to the players
 const MAX_PLAYERS = 10;
@@ -59,6 +60,7 @@ class Room {
     // ranked: {teams: [[accountId…], [accountId…]], onEnd(room, winner), onCancel(room, dodgerIds)}.
     // Only those accounts can join, their teams are fixed, and there is no AI: an empty seat cancels the match.
     this.ranked = o && o.ranked ? o.ranked : null;
+    this.fairplay = o && o.fairplay || null;   // server/fairplay.js: who played, for honor and reports after the match
     this.roster = new Map();      // accountId -> team, in a ranked room
     this.created = Date.now();
     this.startAt = 0; this.cd = null;
@@ -98,6 +100,7 @@ class Room {
       if (p.seat) this.SV.setAI(p.pid, false);
       this.send(ws, { t: 'start', seats: this.seats, opts: this.opts, you: p.seat ? p.seat.n : 0 });
       p.needFull = true;
+      surrenderJoin(this, p);
     }
     this.broadcastRoom();
   }
@@ -171,6 +174,7 @@ class Room {
       }
       case 'in': if (this.state === 'match') this.SV.input(p.pid, m); return;
       case 'act': if (this.state === 'match') { this.SV.act(p.pid, m); this.publish(); } return;
+      case 'ff': return surrenderMsg(this, p, m);   // surrender vote: server/fairplay.js
       case 'ping': return this.send(ws, { t: 'pong', c: m.c });
       case 'tick': {
         // Tests step the match themselves. A live room still ticks on its own; this only exists when TEST_CLOCK is set.
@@ -231,6 +235,7 @@ class Room {
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     this.state = 'match';
+    this.clock = 0; this.ff = null; this.surrendered = null;   // match seconds on the server, and the surrender votes
     this.SV.delta();            // first change set: everything, kept for players who join
     for (const q of this.players.values()) if (q.ws) { this.send(q.ws, { t: 'start', seats, opts: this.opts, you: q.seat ? q.seat.n : 0 }); q.needFull = true }
     this.broadcastRoom();
@@ -256,6 +261,8 @@ class Room {
   live() { for (const p of this.players.values()) if (p.ws && p.ws.readyState === 1) return true; return false }
   step() {
     try { this.SV.step(TICK) } catch (e) { console.error('room', this.code, 'step failed:', e); }
+    this.clock = (this.clock || 0) + TICK;
+    surrenderTick(this);
     this.publish();
   }
   // the latest change set, sent now. Spell casts publish here, so a cooldown is not waiting on the next tick.
@@ -283,6 +290,7 @@ class Room {
     }
     if (this.SV.over != null && !this.endAt) {
       this.endAt = Date.now() + END_HOLD_MS;
+      if (this.fairplay) { try { this.fairplay.matchOver(this) } catch (e) { console.error('room', this.code, 'fair play record failed:', e) } }
       if (this.ranked && !this.reported) {
         this.reported = true;
         const teams = [0, 1].map(t => (this.seats || []).filter(s => s.team === t).map(s => (this.players.get(s.pid) || {}).accountId).filter(Boolean));

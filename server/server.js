@@ -2,7 +2,8 @@
 // One Node process serves the game files and runs the online rooms. Start it with:  node server/server.js
 // Settings come from environment variables: PORT (default 8080), HOST (default 0.0.0.0), MAX_ROOMS (default 30),
 // DATA_DIR (where accounts are kept, default server/data), TRUST_PROXY=1 behind Caddy, and the ranked
-// settings in docs/ACCOUNTS.md (SEASON_START, SEASON_DAYS, RANKED_PICK_MS, RANKED_DODGE_MS, RANKED_WAIT_SCALE).
+// settings in docs/ACCOUNTS.md (SEASON_START, SEASON_DAYS, RANKED_PICK_MS, RANKED_DODGE_MS, RANKED_WAIT_SCALE),
+// and ADMIN_NAMES: accounts that can read player reports (docs/FAIRPLAY.md).
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -14,6 +15,7 @@ const { Ranked } = require('./ranked');
 const { Matchmaker } = require('./matchmaker');
 const { makeApi } = require('./api');
 const { makeLobby } = require('./lobby');
+const { FairPlay } = require('./fairplay');
 
 const PORT = process.env.PORT != null && process.env.PORT !== '' ? +process.env.PORT : 8080;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -22,15 +24,17 @@ const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 // only the game itself is public: never the server code, tools or git data
-const PUBLIC = p => p === '/index.html' || p === '/sw.js' || /^\/(js|assets|img|icons|fonts)\//.test(p) || /^\/[\w-]+\.(png|ico|svg|webmanifest|json)$/.test(p) && !/package(-lock)?\.json$/.test(p);
+const PUBLIC = p => p === '/index.html' || p === '/sw.js' || p === '/admin.html' || /^\/(js|assets|img|icons|fonts)\//.test(p) || /^\/[\w-]+\.(png|ico|svg|webmanifest|json)$/.test(p) && !/package(-lock)?\.json$/.test(p);
 
 const rooms = new Map();
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const accounts = new Accounts({ file: process.env.ACCOUNTS_MEMORY === '1' ? null : path.join(DATA_DIR, 'accounts.json') });
 const ranked = new Ranked(accounts);
+// surrender votes, honor and reports (docs/FAIRPLAY.md). ADMIN_NAMES lists the accounts that can read reports.
+const fairplay = new FairPlay(accounts, { file: process.env.ACCOUNTS_MEMORY === '1' ? null : path.join(DATA_DIR, 'reports.json') });
 const mm = new Matchmaker({ scale: +process.env.RANKED_WAIT_SCALE || 1 });
-const api = makeApi({ accounts, ranked });
-const lobby = makeLobby({ rooms, accounts, ranked, mm, maxRooms: MAX_ROOMS });
+const api = makeApi({ accounts, ranked, routes: [ctx => fairplay.route(ctx)] });
+const lobby = makeLobby({ rooms, accounts, ranked, mm, fairplay, maxRooms: MAX_ROOMS });
 
 // ---------- web files ----------
 const server = http.createServer((req, res) => {
@@ -76,7 +80,7 @@ setInterval(() => {
 // the ranked queue makes matches once a second; closed ranked rooms are cleared right after
 setInterval(() => { lobby.tick(); for (const [code, room] of rooms) if (room.state === 'closed') rooms.delete(code) }, process.env.TEST_CLOCK === '1' ? 100 : 1000).unref();
 // keep accounts safe on a restart
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { accounts.flush() } catch (e) { console.error(e) } process.exit(0) });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { accounts.flush(); fairplay.flush() } catch (e) { console.error(e) } process.exit(0) });
 
 catalog();   // load the game rules once now, so a broken file shows at startup
 server.listen(PORT, HOST, () => {
@@ -84,4 +88,4 @@ server.listen(PORT, HOST, () => {
   const port = addr && addr.port ? addr.port : PORT;
   console.log(`Ascent Arena server on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${port}`);
 });
-module.exports = { server, rooms, accounts, ranked };
+module.exports = { server, rooms, accounts, ranked, fairplay };
