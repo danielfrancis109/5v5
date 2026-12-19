@@ -8,7 +8,25 @@ window.toast=t=>{const el=document.createElement('div');el.className='toast';el.
 
 // ---------- profile and account level (#38) ----------
 const lvOf=xp=>{let l=1,need=200;while(xp>=need){xp-=need;l++;need=200+l*60}return{l,xp,need}};
-function renderTop(){const a=lvOf(P.xp);$('pLv').textContent=a.l;$('coins').textContent=P.coins;$('pLevel').textContent=P.games;$('pWins').textContent=P.wins}
+function renderTop(){const a=lvOf(P.xp);$('pLv').textContent=a.l;$('coins').textContent=P.coins;$('pLevel').textContent=P.games;$('pWins').textContent=P.wins;
+  const t=$('pTitle');if(t)t.textContent=Ascent.title(P.goals&&P.goals.asc)||'Player';const ab=$('ascB');if(ab)ab.innerHTML=Ascent.lobbyHTML(P.goals,today())}
+
+// ---------- goals between matches: the Ascent (ten levels), daily missions and achievements; rules in ascent.js ----------
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let ascTab='track';
+function openAscent(tab){if(tab)ascTab=tab;renderAscent();uiShow('ascent')}
+function renderAscent(){const b=$('ascBody');if(b)b.innerHTML=Ascent.pageHTML(P.goals,ascTab,today())}
+SCREENS.push('ascent');
+{const ab=$('ascB');if(ab&&ab.addEventListener)ab.addEventListener('click',()=>openAscent('track'))}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-asctab]');if(t){ascTab=t.dataset.asctab;renderAscent();return}
+  const a=e.target.closest&&e.target.closest('[data-asc]');if(a)openAscent(a.dataset.asc)});
+// one finished game: returns what record() returned, after paying coins, saving and announcing what was earned
+function goalEvent(ev){if(window.__server)return null;const r=Ascent.record(P.goals,ev,today());P.goals=r.st;P.coins+=r.coins;saveP();
+  const say=[];if(r.asc.up)say.push(`Ascent level ${r.asc.up.i+1} done: ${r.asc.up.n}! +${r.asc.up.coins} coins`);
+  for(const m of r.daily.done)say.push(`Daily mission done: ${m.goal}. +${m.coins} coins`);if(r.daily.bonus)say.push(`All three daily missions done! +${Ascent.BONUS} coins`);
+  for(const x of r.ach.got)say.push(`Achievement: ${x.n}! +${x.coins} coins`);
+  say.forEach((t,i)=>setTimeout(()=>toast(t),300+i*900));if(say.length&&window.Snd)Snd.play('lvl');renderTop();return r}
+window.goalEvent=goalEvent;window.goalState=()=>JSON.parse(JSON.stringify({goals:P.goals||{},coins:P.coins}));
 // coins and mastery for other features (skins.js); spend() refuses when the player is short
 window.Wallet={coins:()=>P.coins,spend(n){n=Math.max(0,Math.round(n)||0);if(P.coins<n)return false;P.coins-=n;saveP();renderTop();return true},mastery:()=>P.mast};
 const _rl=renderLobby;window.renderLobby=()=>{_rl();renderTop()};renderTop();SCREENS.push('profile');if(!P.tut)setTimeout(()=>toast('New here? Try the Tutorial from the main menu'),1200);
@@ -18,6 +36,7 @@ $('profB').onclick=openProfile;
 function renderProfile(){const a=lvOf(P.xp),top=Object.entries(P.mast).sort((x,y)=>y[1].pts-x[1].pts).slice(0,3);
   $('profBody').innerHTML=`<div class="pf"><div class="pfl"><i>${a.l}</i><div><b>Account level ${a.l}</b><div class="xpb"><i style="width:${a.xp/a.need*100}%"></i></div><small>${a.xp} / ${a.need} XP to level ${a.l+1}</small></div></div>
     <div class="pfs"><span><b>${P.games}</b>games</span><span><b>${P.wins}</b>wins</span><span><b>${P.games?Math.round(P.wins/P.games*100):0}%</b>win rate</span><span><b>${P.coins}</b>coins</span></div></div>
+    <h2 class="kh">Ascent</h2><button class="ascm prof" type="button" data-asc="track">${Ascent.lobbyHTML(P.goals,today())}</button>
     <h2 class="kh">Favourite heroes</h2><div class="favs">${top.length?top.map(([k,m])=>`<div class="fav">${mini(k)}<b>${HEROES[k].name}</b><small>${mastName(m.pts)} · ${m.games} games · ${m.wins} wins</small></div>`).join(''):'<p class="nx">Play a match to start your hero mastery.</p>'}</div>
     <h2 class="kh">Match history</h2>${P.hist.length?`<table class="mh"><tr><th>Result</th><th>Hero</th><th>Mode</th><th>K/D/A</th><th>Time</th><th>When</th></tr>${P.hist.slice().reverse().map(m=>`<tr><td class="${m.win?'w':'l'}">${m.win?'Victory':'Defeat'}</td><td>${mini(m.hero)} ${HEROES[m.hero].name}</td><td>${m.mode}</td><td>${m.k}/${m.d}/${m.a}</td><td>${uiClock(m.t)}</td><td>${new Date(m.at).toLocaleDateString()}</td></tr>`).join('')}</table>`:'<p class="nx">No matches yet.</p>'}`}
 const mini=k=>`<span class="mp" style="--c:${HEROES[k].c1}">${portrait(HEROES[k])}</span>`;
@@ -53,13 +72,15 @@ const _end=UI.end;UI.end=win=>{if(!G.running)return;const me=G.me,mode=G.matchMo
   const score=h=>{statInit(h);return h.k*3+h.a*1.5-h.d+h.dmgDealt/1500+(h.earned||0)/800};const mvp=heroes().slice().sort((a,b)=>score(b)-score(a))[0];
   const coins=G.tut?0:40+me.k*8+me.a*3+(win?80:25),xp=G.tut?0:90+(win?60:0)+me.k*5,mp=G.tut?0:(win?30:15)+me.k*2;
   if(!G.tut){P.games++;if(win)P.wins++;P.coins+=coins;P.xp+=xp;const m=P.mast[me.key]=P.mast[me.key]||{pts:0,games:0,wins:0};const before=mastName(m.pts);m.pts+=mp;m.games++;if(win)m.wins++;
-    P.hist.push({hero:me.key,win,mode:MODES[mode]?MODES[mode].n:mode,k:me.k,d:me.d,a:me.a,t:G.T,at:Date.now()});if(P.hist.length>20)P.hist.shift();saveP();var up=mastName(m.pts)!==before?mastName(m.pts):''}
+    P.hist.push({hero:me.key,win,mode:MODES[mode]?MODES[mode].n:mode,k:me.k,d:me.d,a:me.a,t:G.T,at:Date.now()});if(P.hist.length>20)P.hist.shift();saveP();var up=mastName(m.pts)!==before?mastName(m.pts):'';
+    if(!(typeof NET!=='undefined'&&NET&&NET.spectate)){const towers=G.units.filter(u=>u.kind==='tower'&&u.dead&&u.team!==me.team&&u.team<2).length;
+      var goals=goalEvent({game:true,win:!!win,td:me.k+me.a,towers,hero:me.key,role:me.H.role,mvp:mvp===me,mast:mp,mastMax:Math.max(0,...Object.values(P.mast).map(x=>x.pts||0)),five:heroes().filter(h=>h.team===me.team).length>=5})}}
   const tl=G.tl||[],diff=tl.map(p=>me.team===0?p.g0-p.g1:p.g1-p.g0),mx=Math.max(500,...diff.map(Math.abs)),Wd=600,Hd=140;
   const pts=diff.map((d,i)=>`${(i/Math.max(1,diff.length-1)*Wd).toFixed(1)},${(Hd/2-d/mx*(Hd/2-8)).toFixed(1)}`).join(' ');
   $('ovX').innerHTML=`<div class="mvp">${mini(mvp.key)}<div><small>MVP</small><b>${mvp.H.name}${mvp===me?' (you)':''}</b><span>${mvp.k}/${mvp.d}/${mvp.a} · ${Math.round(mvp.dmgDealt/100)/10}k damage</span></div></div>
     <div class="os"><span><b>${me.k}/${me.d}/${me.a}</b>K/D/A</span><span><b>${Math.round((me.earned||0))}</b>gold earned</span><span><b>${Math.round(me.dmgDealt/100)/10}k</b>damage</span><span><b>${me.lv}</b>level</span></div>
     ${diff.length>2?`<figure class="gchart"><figcaption>Your team’s gold lead over the match</figcaption><svg viewBox="0 0 ${Wd} ${Hd}" preserveAspectRatio="none"><line x1="0" x2="${Wd}" y1="${Hd/2}" y2="${Hd/2}" stroke="rgba(243,234,216,.25)" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="#ffcf5a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><div class="gl"><span>+${Math.round(mx)}</span><span>−${Math.round(mx)}</span></div></figure>`:''}
-    ${G.tut?'':`<div class="rw"><span>+${coins} coins</span><span>+${xp} account XP</span><span>+${mp} ${me.H.name} mastery${up?' · now '+up+'!':''}</span></div>`}
+    ${G.tut?'':`<div class="rw"><span>+${coins} coins</span><span>+${xp} account XP</span><span>+${mp} ${me.H.name} mastery${up?' · now '+up+'!':''}</span></div>${Ascent.matchHTML(goals)}`}
     <button class="back" id="ovAgain">Play again</button>`;
   $('ovAgain').onclick=()=>{uiShow('draft');renderDraft()};G.tl=[];G.tut=false};
 

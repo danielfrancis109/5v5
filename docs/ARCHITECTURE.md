@@ -16,21 +16,22 @@
 10. `heroes2.js` (second roster of 25: data, so the gallery and the server catalog see all 50)
 11. `ui.js`
 12. `hud.js`
-13. `meta.js`
-14. `ultra.js` (level 10 ultimates: rules)
-15. `egg.js` (egg shards, the hatchling, Egg Hunt)
-16. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
-17. `gfx.js`
-18. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
-19. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
-20. `net.js` (online play; does nothing in a match against AI)
-21. `menu.js` (the main menu's ultimate badge and swipe)
-22. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
-23. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
-24. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
-25. `wartableui.js` (War Table: setup screen, table drawing and touch input)
-26. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
-27. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
+13. `ascent.js` (the Ascent, daily missions and achievements: rules and markup, no DOM)
+14. `meta.js`
+15. `ultra.js` (level 10 ultimates: rules)
+16. `egg.js` (egg shards, the hatchling, Egg Hunt)
+17. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
+18. `gfx.js`
+19. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+20. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
+21. `net.js` (online play; does nothing in a match against AI)
+22. `menu.js` (the main menu's ultimate badge and swipe)
+23. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+24. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+25. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
+26. `wartableui.js` (War Table: setup screen, table drawing and touch input)
+27. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
+28. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
 
 All are classic scripts sharing one global scope.
 

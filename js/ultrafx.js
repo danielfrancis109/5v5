@@ -97,15 +97,23 @@ const BURST={
 // a running list of heroes whose ultimate fired on screen, for the cut-in banner
 const CUT=[];let cutNow=null;
 const SPEC=()=>!G.me||G.me.kind==='spectator';   // the server runs this file too, with no screen
+// the cut-in only plays for an ultimate that matters to you: your own, one whose caster you can see on screen,
+// or an enemy's that can reach you from where it was cast (off screen or hidden in the fog)
+const ultReach=U=>U.t==='point'?(U.r||0)+300:Math.max(U.r||0,250);
+function ultCutFor(h){const me=G.me;if(!h||!me||h.dead&&h!==me)return false;if(h===me)return true;
+  if((h.team===me.team||h.vis)&&onCam(h.x,h.y,h.r||20))return true;
+  const U=ULT[h.key];return!!U&&h.team!==me.team&&!me.dead&&dist(h,me)<=ultReach(U)+(me.r||0)}
+globalThis.ultCutFor=ultCutFor;globalThis.ultCutShowing=()=>cutNow;   // read by the tests
 HOOK.update.push(dt=>{if(SPEC())return;
   for(const f of G.fx){if(UFX_SEEN.has(f))continue;UFX_SEEN.add(f);if(!DRAW[f.k])continue;
-    if(f.k==='ultcast'){const h=f.h;if(h&&(h===G.me||onCam(h.x,h.y,60)))CUT.push({h,key:f.key,col:f.col,t:0});if(h===G.me){shake(6);if(navigator.vibrate&&SET.haptics!==false)try{navigator.vibrate(40)}catch(e){}}}
+    if(f.k==='ultcast'){const h=f.h;if(ultCutFor(h))CUT.push({h,key:f.key,col:f.col,t:0});if(h===G.me){shake(6);if(navigator.vibrate&&SET.haptics!==false)try{navigator.vibrate(40)}catch(e){}}}
     if(BURST[f.k]&&onCam(f.x,f.y,200))BURST[f.k](f)}
   // heroes with a live ultimate keep giving off its element
   if(!G.me)return;for(const h of G.units){if(h.kind!=='hero'||h.dead||!(h.ultA>0)||!onCam(h.x,h.y,80))continue;const U=ULT[h.key];if(!U)continue;
     if(Math.random()<(gHi()?.6:.2)){if(h.ultK==='pyra')FX.embers(h.x,h.y,'#ff9d3a',2,30);else if(h.ultK==='volt')FX.sparks(h.x,h.y-16,'#ffe94d',2,200);else if(h.ultK==='kaida')FX.motes(h.x,h.y,'#ff9ec4',2,50,30);
       else if(h.ultK==='brakka')FX.embers(h.x,h.y,'#ff4a3a',1,24);else if(h.ultK==='talon')FX.motes(h.x,h.y,'#ffb0e0',1,30,50)}}
-  if(!cutNow&&CUT.length)cutNow=CUT.shift();if(cutNow){cutNow.t+=dt;if(cutNow.t>1.5)cutNow=null}if(CUT.length>3)CUT.splice(0,CUT.length-3)});
+  while(!cutNow&&CUT.length){const c=CUT.shift();if(ultCutFor(c.h))cutNow=c}   // a queued one that no longer matters is skipped
+  if(cutNow){cutNow.t+=dt;if(cutNow.t>1.5)cutNow=null}if(CUT.length>3)CUT.splice(0,CUT.length-3)});
 
 // ---------- lasting zones: floors under the units, domes and storms over them ----------
 const ZFLOOR={

@@ -81,6 +81,11 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - dodge skillshots and open fights with crowd control;
   - answer quick-chat pings.
 - **Progression:** account level, coins, hero mastery, match history, and optional hero unlocks (all heroes are free by default).
+- **Goals between matches** (Ascent button in the lobby, rules in `js/ascent.js`):
+  - **The Ascent**, a free reward track of ten levels. Each level has one goal, counted from the moment you reach it, and pays coins and a title shown on your profile: Recruit (finish a battle), Squire (5 takedowns), Skirmisher (win 2), Strategist (War Table top half), Vanguard (5 enemy towers), Champion (3 different heroes), Warlord (MVP), Master (150 mastery points), Conqueror (win 4) and Ascended (win a 5v5 with 10 takedowns). One game moves you up at most one level. Crests go bronze, silver, gold, then a crowned violet crest at level 10.
+  - **Daily missions:** three a day, picked from the date, with coins for each and a 100 coin bonus for all three.
+  - **Achievements:** eleven lifetime milestones, such as 25 battles, 100 takedowns, 25 towers, a War Table win and finishing the Ascent, each paid once.
+  - Battles here are Classic, duel, brawl, custom and online matches; the tutorial, Rush, Egg Hunt and Guardian Raid don't count. Progress lives in the browser profile, like coins.
 - **Skins:** every hero has six skins besides Classic: Frostforged, Emberheart and Wildgrove (300 coins), Nightshade (450), Gilded (800), and Veteran, earned by reaching Expert mastery with the hero. Pick one from the hero's page or with the Skin button on the draft screen. Your skin shows in matches, and online the other players see it too. Skins are looks only and are never sold for money.
 - **Interface:**
   - a main menu on painted citadel art, with the featured hero, a badge naming their level 10 ultimate, and swipe to change hero on a phone;
@@ -112,6 +117,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/kits.js` | Signature specials (taunt, transform, summons, walls and the rest) |
 | `js/ui.js` | Menus, hero gallery, draft, shop, battle HUD, mini games, main loop |
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
+| `js/ascent.js` | The Ascent (ten levels), daily missions and achievements: rules and markup, no DOM |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
 | `js/skins.js` | Skins: catalog, coins and ownership, the recolour (no DOM; the server loads it too) |
 | `js/skinsui.js` | Skins: picker, recoloured art and the skin in matches |

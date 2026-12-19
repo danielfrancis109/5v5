@@ -76,7 +76,7 @@ const PATTERNS={
     g.strokeStyle='rgba(150,220,255,.25)';g.lineWidth=2;for(let i=0;i<6;i++){const x=rnd()*TILE,y=rnd()*TILE;wrap(x,y,14,(X,Y)=>{g.beginPath();g.arc(X,Y,10,0,5);g.moveTo(X-6,Y);g.lineTo(X+6,Y);g.stroke()})}}}
 };
 // world scale of each pattern on the battlefield (1 = one 256px tile spans 256 world units; heroes are ~40 units tall)
-const PSCALE={snowcobble:.42,snow:.7,snowblue:.7,frozen:.6,ice:.9,cobble:.42,plaza:.5,grass:.7,forest:.7,autumn:.7,dirt:.6,sand:.6,water:.9,scorched:.7,rune:.7};
+const PSCALE={snowcobble:.3,snow:.7,snowblue:.7,frozen:.6,ice:.9,cobble:.3,plaza:.36,grass:.7,forest:.7,autumn:.7,dirt:.6,sand:.6,water:.9,scorched:.7,rune:.7};
 ENV.theme='summer';
 const SNOWMAP={forest:'snow',autumn:'snowblue',grass:'snow',dirt:'frozen',sand:'frozen',water:'ice',cobble:'snowcobble'};
 function pat(g,name,sc){if(sc==null&&ENV.theme==='snow'&&SNOWMAP[name])name=SNOWMAP[name];const img=ENV.images[name];let p;if(img&&img.complete)p=g.createPattern(img,'repeat');else{if(!ENV.tiles[name])ENV.tiles[name]=tile(PATTERNS[name].f,name.length*977+13);p=g.createPattern(ENV.tiles[name],'repeat')}
