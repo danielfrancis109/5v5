@@ -312,13 +312,23 @@ async function queueTests() {
     L.tick();
     const room = [...rooms.values()][0];
     assert.strictEqual(room.opts.mode, 'custom'); assert.strictEqual(room.opts.size, 2); assert.strictEqual(room.teamSize(), 2);
-    // everyone picks a hero: the start comes forward to 5 s
+    // everyone is here: the hero pick comes forward to 5 s. Heroes picked in the lobby carry over.
     const C = require('../room').catalog();
+    assert.ok(room.startAt - Date.now() <= 5000, 'the pick starts 5 s after everyone arrived');
     ps.forEach((p, i) => L.onMessage(p.ws, { t: 'pick', hero: C.heroes[i] }));
-    assert.ok(room.startAt - Date.now() <= 5000, 'starts 5 s after everyone picked');
-    // the countdown runs out (tests step it by hand)
+    // the countdown runs out (tests step it by hand): the hero pick, with fixed teams
     L.onMessage(ps[0].ws, { t: 'tick' });
+    assert.strictEqual(room.state, 'select');
+    const before = room.players.get(ps[0].ws.pid).team;
+    L.onMessage(ps[0].ws, { t: 'pick', team: 1 - before }); assert.strictEqual(room.players.get(ps[0].ws.pid).team, before, 'ranked teams stay fixed in the pick');
+    ps.forEach(p => L.onMessage(p.ws, { t: 'lock' }));
+    assert.ok(room.players.get(ps[1].ws.pid).locked);
+    // heroes lock, then the loading screen, then the match
+    L.onMessage(ps[0].ws, { t: 'tick' }); assert.strictEqual(room.state, 'loading');
+    ps.forEach(p => L.onMessage(p.ws, { t: 'ready' }));
+    if (room.state !== 'match') L.onMessage(ps[0].ws, { t: 'tick' });
     assert.strictEqual(room.state, 'match');
+    assert.strictEqual(ps.map(p => room.players.get(p.ws.pid).hero).join(), C.heroes.slice(0, 4).join(), 'everyone kept the hero they picked');
     assert.strictEqual(ps[2].ws.last('start').you > 0, true);
     const seatTeam = id => room.seats.find(s => s.pid === [...room.players.values()].find(q => q.accountId === id).pid).team;
     // a player drops: AI plays their hero on, and they can come back with the same account
@@ -352,6 +362,16 @@ async function queueTests() {
     r2.startAt = Date.now(); r2.autoStart();
     assert.strictEqual(r2.state, 'closed'); assert.strictEqual(inIt[1].ws.last('ranked').state, 'cancelled');
     inIt[0].ws.readyState = 1; s2.L.onMessage(inIt[0].ws, { t: 'rq', on: true }); assert.strictEqual(inIt[0].ws.last('rq').state, 'off', 'the no-show is kept out for a while');
+
+    // two more: one leaves during the hero pick, which calls the match off as well
+    const s3 = await setup(2);
+    for (const p of s3.ps) s3.L.onMessage(p.ws, { t: 'rq', on: true });
+    s3.c.t += 14; s3.L.tick();
+    const r3 = [...s3.rooms.values()][0];
+    s3.L.onMessage(s3.ps[0].ws, { t: 'tick' }); assert.strictEqual(r3.state, 'select');
+    s3.L.onClose(s3.ps[1].ws);
+    assert.strictEqual(r3.state, 'closed'); assert.strictEqual(s3.ps[0].ws.last('ranked').state, 'cancelled'); assert.strictEqual(s3.ps[0].ws.last('ranked').you, false);
+    assert.strictEqual(s3.M.size, 1, 'the player who stayed is back in the queue');
   });
 
   await test('casual rooms still work beside ranked, and signed-in players keep their account name', async () => {

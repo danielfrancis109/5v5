@@ -130,6 +130,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/ultra.js` | Level 10 ultimates for the first 25 heroes: rules, zones, AI use, and the unlock |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
+| `js/prematch.js` | Before a match: the hero lock-in countdown on the draft screen and the loading screen (against AI and online) |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
 | `js/account.js` | Signing in, your rank, the ranked queue and the leaderboard, on the Play online screen |
 | `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
@@ -142,7 +143,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `server/lobby.js` | What a connection can ask for outside a match: rooms, signing the connection in, the ranked queue |
 | `server/accounts.js`, `server/store.js`, `server/api.js` | Player accounts, the file they are kept in, and the HTTP API (`/api/…`) |
 | `server/ranked.js`, `server/matchmaker.js` | Skill rating, ranks and seasons; matchmaking by skill |
-| `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
+| `server/room.js` | One room: lobby, the hero pick and lock-in, the loading screen, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
 | `server/test/` | Tests with several simulated players (`npm test`) |
 | `server/deploy/` | VPS files: systemd service, Caddy HTTPS config, update script |

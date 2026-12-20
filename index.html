@@ -38,6 +38,33 @@ h1,h2,h3{text-wrap:balance}
 .rolechip{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:700;font-size:14px;background:color-mix(in srgb,var(--rc) 25%,transparent);color:var(--rc);border:1px solid var(--rc)}
 .gr{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:4px 8px;align-items:center;font-size:14px;color:var(--mute)}
 .gr div{height:7px;border-radius:4px;background:rgba(255,255,255,.08)}.gr div i{display:block;height:100%;border-radius:4px;background:var(--gold)}
+
+/* before a match: lock-in countdown and the loading screen (prematch.js) */
+.lockcd{font:800 16px "Barlow Condensed",sans-serif;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}.lockcd:empty{display:none}
+@media (max-width:560px){#draft .lockcd{position:absolute;top:-34px;right:max(16px,4vw);background:rgba(14,11,9,.95);padding:3px 10px;border-radius:9px;border:1px solid var(--line)}}
+.lockcd.hot,.onLockRow b.hot{color:#ff8a5c;animation:ldPulse 1s ease-in-out infinite}
+@keyframes ldPulse{50%{opacity:.55}}
+.onLockRow b{font:800 20px "Barlow Condensed",sans-serif;color:var(--gold);font-variant-numeric:tabular-nums;margin-right:8px}
+.onP .lk{color:#8fe3a2;font-weight:700}
+.hc.lockedpick{opacity:.45}
+#loading{display:flex;align-items:center;justify-content:center}#loading[hidden]{display:none!important}
+#ldBody{width:min(1100px,100%);margin:auto}
+#ldBody h1{font:900 clamp(26px,4vw,40px)/1.05 Cinzel,serif;margin:0;color:var(--gold);text-align:center}
+.ldSub{text-align:center;color:var(--mute);margin:6px 0 16px;font-size:17px}
+.ldTeams{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ldTeam h3{margin:0 0 8px;font:700 18px Cinzel,serif}.ldTeam.t0 h3{color:#7fb2ff}.ldTeam.t1 h3{color:#ff8a94}
+.ldP{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(140deg,rgba(46,33,23,.9),rgba(26,19,16,.9));overflow:hidden}
+.ldTeam.t0 .ldP{border-left:3px solid var(--blue)}.ldTeam.t1 .ldP{border-left:3px solid var(--red)}
+.ldP.you{box-shadow:0 0 0 2px var(--gold)}
+.ldA{flex:0 0 52px;width:52px;height:64px;border-radius:9px;overflow:hidden;background:#15110d;display:flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--rc) 60%,transparent)}
+.ldA svg,.ldA img{width:100%;height:100%;object-fit:cover}.ldA i{font:800 15px "Barlow Condensed",sans-serif;color:var(--mute);font-style:normal}
+.ldT{display:flex;flex-direction:column;min-width:0}.ldT b{font:700 17px Cinzel,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ldT span{color:#e2d4b8;font-size:15px}.ldT em{font-style:normal;font-size:11px;font-weight:800;background:var(--gold);color:#1b140c;border-radius:6px;padding:1px 5px;margin-left:4px}
+.ldT small{font-weight:700;font-size:13px}.ldOk{color:#8fe3a2}.ldWait{color:var(--gold)}.ldOff{color:#ff9aa4}
+.ldBar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.08)}.ldBar i{display:block;height:100%;background:var(--gold);transition:width .15s}
+.ldFoot{text-align:center;color:var(--mute);margin:14px 0 0}
+@media (max-width:640px){.ldTeams{gap:8px}.ldA{flex-basis:40px;width:40px;height:50px}.ldT b{font-size:15px}.ldT span{font-size:13px}.ldP{padding:6px 8px;gap:8px}}
+@media (max-height:520px) and (orientation:landscape){.ldP{margin-bottom:5px;padding:4px 8px}.ldA{flex-basis:34px;width:34px;height:40px}.ldSub{margin:2px 0 8px}#ldBody h1{font-size:24px}}
 /* rune pages: draft row and editor */
 #runes{align-items:stretch;flex-direction:column}#runes .srow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#runes .lab{color:var(--mute);margin-right:4px}
 #runes .rpEdit{border-style:dashed}
@@ -460,7 +487,7 @@ h1,h2,h3{text-wrap:balance}
 <div id="draft" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1 id="dTitle">Pick</h1></div>
   <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="chips" id="runes"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
-  <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button">Ban &amp; draft</button><button class="cta" id="dGo">Start</button></div>
+  <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button">Ban &amp; draft</button><span id="dLock" class="lockcd" aria-live="off"></span><button class="cta" id="dGo">Lock in</button></div>
 </div>
 <div id="ascent" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Ascent</h1></div><div id="ascBody"></div></div>
 <div id="runeEd" class="screen" hidden>
@@ -551,6 +578,7 @@ h1,h2,h3{text-wrap:balance}
   <div class="bar"><button class="back" id="onBack">Back</button><h1>Play online</h1></div>
   <div id="onBody"></div>
 </div>
+<div id="loading" class="screen" hidden><div id="ldBody" aria-live="polite"></div></div>
 <div id="over" class="screen" hidden><div><h1 id="ovT"></h1><p id="ovP"></p><div id="ovX"></div><button class="cta" id="again">Back to lobby</button></div></div>
 
 <style>
@@ -1332,6 +1360,7 @@ html{color-scheme:dark}
 <script src="js/gfx.js"></script>
 <script src="js/ultrafx.js"></script>
 <script src="js/heroes2.js"></script>
+<script src="js/prematch.js"></script>
 <script src="js/net.js"></script>
 <script src="js/account.js"></script>
 <script src="js/menu.js"></script>

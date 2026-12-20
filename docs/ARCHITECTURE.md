@@ -25,16 +25,17 @@
 19. `gfx.js`
 20. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
 21. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
-22. `net.js` (online play; does nothing in a match against AI)
+22. `prematch.js` (before a match: the hero lock-in countdown and the loading screen)
+23. `net.js` (online play; does nothing in a match against AI)
     then `account.js` (signing in and the ranked queue on the Play online screen)
-23. `menu.js` (the main menu's ultimate badge and swipe)
-24. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
-25. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
-26. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
-27. `wartableui.js` (War Table: setup screen, table drawing and touch input)
-28. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
-29. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
-30. `practice.js` (practice tool: sandbox match, target dummies, damage meter and its panel)
+24. `menu.js` (the main menu's ultimate badge and swipe)
+25. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+26. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+27. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
+28. `wartableui.js` (War Table: setup screen, table drawing and touch input)
+29. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
+30. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
+31. `practice.js` (practice tool: sandbox match, target dummies, damage meter and its panel)
 
 All are classic scripts sharing one global scope.
 

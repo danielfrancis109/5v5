@@ -13,6 +13,24 @@ Every lobby has a link (`https://your-domain/?room=ABCDE`) and a code to send to
 
 In a lobby each player picks a team (or watches), a hero, a lane, two different battle spells and a rune page. The host picks the mode, AI difficulty and map.
 
+### Before the match: lock in, then load together
+
+Starting a lobby (the host's **Start match**, or an open lobby's countdown running out) doesn't drop everyone into the match. Two steps come first, for every player at the same time:
+
+1. **Lock in.** Teams are set, and a countdown shows: **Heroes lock in 0:25**. Players can still change their hero, lane and spells, then tap **Lock in**. A locked hero can't change, though its lane and spells still can. Once everyone connected has locked in, the countdown drops to 3 seconds. When it runs out, everyone's pick locks, and anyone without a hero gets a free one.
+2. **Loading screen.** Every player sees both teams, with each player's hero and whether they're ready, and AI heroes in the empty seats. Each device loads the heroes' art, then tells the server it's ready. The match starts for everyone once all connected players are ready, after a short moment so the screen can be read.
+
+Nobody can hold the others back:
+
+- Someone who never becomes ready (a slow phone, a frozen tab) is waited for 20 seconds at most. Then the match starts, and they join it as soon as their page catches up.
+- Someone who drops out during the pick or the loading screen keeps their seat and hero. The AI plays it from the start of the match until they come back with the same link.
+- If every player leaves during the pick, the room goes back to the lobby.
+- Someone who joins after heroes have locked watches the match.
+
+Matches against AI do the same on the draft screen: the **Lock in** button and a 30 second countdown, then a short loading screen where every AI hero is ready at once.
+
+Messages: `{t:'lock'}` locks the player's hero during the pick, and `{t:'ready'}` says the loading screen is done. The room's state goes `lobby`, `select`, `loading`, `match`, and room updates carry `lockIn` and `loadIn` (milliseconds left) and each player's `locked` and `ready`.
+
 A pick sends `spells: [slot1, slot2]`. Older clients that send only `spell` still work: that value is spell 1, and spell 2 stays as it was when the two still differ. During a match the spell button sends `{a:'spell', slot, dir}`. `slot` 0 is spell 1 (F) and `slot` 1 is spell 2 (C). A message with no `slot` casts spell 1.
 
 A team, hero or rune pick also sends `runes`: the rune page picked on that device as `{k, s}`, or `null` for the hero's recommended page. Rune pages are built on the Classic 5v5 hero screen and saved in the browser; the server checks the page and falls back to the recommended one.
@@ -21,10 +39,10 @@ An open lobby starts by itself, like other 5v5 games:
 
 - The countdown starts at 45 seconds when the first player arrives, and drops to 5 seconds once every seat is taken.
 - Someone who joins near the end still gets 15 seconds to pick.
-- When it runs out, anyone who hasn't picked gets a free hero, and AI heroes play every empty seat.
+- When it runs out, the lock-in countdown above begins. Anyone who hasn't picked by its end gets a free hero, and AI heroes play every empty seat.
 - The host can tap **Start now**, or **More time** for 30 seconds more.
 
-A friends-only lobby waits for the host to tap **Start match**.
+A friends-only lobby waits for the host to tap **Start match**. Players don't need a hero before that, since the lock-in step gives everyone time to pick.
 
 Up to 10 players fit in a room. Extra people watch, and a player who drops out is played by the AI until they come back.
 
@@ -131,6 +149,10 @@ The service file sets these. Change them there, then run `sudo systemctl restart
 | `PORT` | 8080 | Port the game server listens on |
 | `HOST` | 0.0.0.0 (127.0.0.1 in the service file) | Address it listens on |
 | `QUICK_WAIT_MS` | 45000 | How long an open lobby waits for players before it starts, in milliseconds |
+| `SELECT_MS` | 25000 | How long players have to pick and lock in their heroes |
+| `LOCKED_MS` | 3000 | How long the pick still runs once everyone has locked in |
+| `LOAD_MS` | 20000 | The most the loading screen waits for a slow player |
+| `READY_HOLD_MS` | 1200 | The moment between everyone being ready and the match starting |
 | `DATA_DIR` | server/data (/var/lib/ascent-arena in the service file) | Where accounts are kept |
 | `TRUST_PROXY` | off (1 in the service file) | Read the player's address from Caddy, for the sign-in limits |
 | `MAX_ROOMS` | 30 | Rooms at once, ranked rooms included. Each match uses about 3 to 7 ms of CPU per step, so a 1-CPU VPS runs about 5 to 8 busy matches |
