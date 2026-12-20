@@ -27,6 +27,8 @@ function goalEvent(ev){if(window.__server)return null;const r=Ascent.record(P.go
   for(const x of r.ach.got)say.push(`Achievement: ${x.n}! +${x.coins} coins`);
   say.forEach((t,i)=>setTimeout(()=>toast(t),300+i*900));if(say.length&&window.Snd)Snd.play('lvl');renderTop();return r}
 window.goalEvent=goalEvent;window.goalState=()=>JSON.parse(JSON.stringify({goals:P.goals||{},coins:P.coins}));
+// coins and mastery for other features (skins.js); spend() refuses when the player is short
+window.Wallet={coins:()=>P.coins,spend(n){n=Math.max(0,Math.round(n)||0);if(P.coins<n)return false;P.coins-=n;saveP();renderTop();return true},mastery:()=>P.mast};
 const _rl=renderLobby;window.renderLobby=()=>{_rl();renderTop()};renderTop();SCREENS.push('profile');if(!P.tut)setTimeout(()=>toast('New here? Try the Tutorial from the main menu'),1200);
 function openProfile(){renderProfile();uiShow('profile')}
 $('profB').onclick=openProfile;
@@ -84,8 +86,8 @@ const _end=UI.end;UI.end=win=>{if(!G.running)return;const me=G.me,mode=G.matchMo
 
 // ---------- draft with bans and pick reveal (#42) ----------
 const _go=$('dGo').onclick;
-$('dGo').onclick=()=>{const d=uiDraft();if(!isUnlocked(d.dHero)){toast('That hero is locked');return}_go()};
-$('dBan').onclick=()=>{const d=uiDraft();if(!isUnlocked(d.dHero)){toast('That hero is locked');return}if(d.dMode==='rush'||d.dMode==='egghunt'||d.dMode==='raid'||matchOpts.mode==='duel'||matchOpts.mode==='brawl'||(matchOpts.mode==='custom'&&matchOpts.size<3)){toast('Bans are for Classic and large custom games');return}banPhase(d)};
+$('dGo').onclick=()=>{const d=uiDraft();if(d.dMode!=='practice'&&!isUnlocked(d.dHero)){toast('That hero is locked');return}_go()};
+$('dBan').onclick=()=>{const d=uiDraft();if(!isUnlocked(d.dHero)){toast('That hero is locked');return}if(d.dMode==='rush'||d.dMode==='egghunt'||d.dMode==='raid'||d.dMode==='practice'||matchOpts.mode==='duel'||matchOpts.mode==='brawl'||(matchOpts.mode==='custom'&&matchOpts.size<3)){toast('Bans are for Classic and large custom games');return}banPhase(d)};
 let BP=null;
 function banPhase(d){BP={d,ban:null};$('draftx').hidden=false;renderBan()}
 function renderBan(){const d=BP.d,ks=Object.keys(HEROES).filter(k=>k!==d.dHero);
