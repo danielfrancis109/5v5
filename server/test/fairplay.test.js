@@ -99,9 +99,12 @@ function casual(S, teams, size) {
   L.onMessage(ps[0].ws, { t: 'opts', opts: size === 1 ? { mode: 'duel' } : { mode: 'custom', size } });
   ps.slice(0, teams.length).forEach((p, i) => { if (i) L.onMessage(p.ws, { t: 'join', code: room.code, name: p.name }); L.onMessage(p.ws, { t: 'pick', team: teams[i], hero: C.heroes[i] }) });
   L.onMessage(ps[0].ws, { t: 'start' });
+  throughPick(L, ps[0].ws, room);
   assert.strictEqual(room.state, 'match', 'the match started: ' + JSON.stringify(ps[0].ws.last('err')));
   return room;
 }
+// the hero pick and the loading screen come before every match: tests step past them
+function throughPick(L, ws, room) { for (let i = 0; i < 3 && (room.state === 'lobby' || room.state === 'select' || room.state === 'loading'); i++) L.onMessage(ws, { t: 'tick' }) }
 const setT = (room, s) => vm.runInContext('G.T=' + s, room.ctx);
 const errOf = ws => (ws.last('err') || {}).m || '';
 
@@ -176,7 +179,7 @@ async function roomTests() {
     S.L.tick();
     const room = [...S.rooms.values()][0]; assert.ok(room && room.ranked);
     const C = catalog(); S.ps.forEach((p, i) => S.L.onMessage(p.ws, { t: 'pick', hero: C.heroes[i] }));
-    S.L.onMessage(S.ps[0].ws, { t: 'tick' }); assert.strictEqual(room.state, 'match');
+    throughPick(S.L, S.ps[0].ws, room); assert.strictEqual(room.state, 'match');
     setT(room, 15 * 60);
     const quitter = S.ps[0], team = room.players.get(quitter.ws.pid).seat.team;
     S.L.onMessage(quitter.ws, { t: 'ff' });
