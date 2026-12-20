@@ -54,7 +54,8 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
     return playerUpdate(h, dt) }}
 
   // ---------- match setup ----------
-  // players: [{pid, team, hero, lane, spell, spells}]. spells is [slot1, slot2]. An old client sends only spell, which is slot 1.
+  // players: [{pid, team, hero, lane, spell, spells, skin, runes}]. spells is [slot1, slot2]. An old client sends only spell, which is slot 1.
+  // runes is a rune page {k, s} or null for the hero's recommended page; RP.norm turns anything else into the recommended page.
   // Empty seats get AI heroes, as in a match against AI.
   SV.setup = function (o, players) {
     SET.diff = DIFF[o.diff] ? o.diff : 'normal';
@@ -76,6 +77,8 @@ const SV = {ev: [], byHero: new Map(), byPid: new Map(), over: null, tick: 0};
       let b = p.spells && ok(p.spells[1]) ? p.spells[1] : mate(a);
       if (a === b) b = mate(a);
       h.spells = [a, b]; h.spell = a; h.spellCds = [0, 0]; h.spellCd = 0;
+      if (typeof RP !== 'undefined') RP.set(h, p.runes || null);
+      if (typeof HERO_SKINS === 'object' && p.skin !== 'classic' && HERO_SKINS.valid(p.skin)) h.skin = p.skin;   // cosmetic: sent to every player with the unit
       G.units[G.units.indexOf(seat)] = h; taken.add(h);
       const P = {pid: p.pid, h, inp: {mx: 0, my: 0, atk: false, mode: null, auto: true}};
       SV.byHero.set(h, P); SV.byPid.set(p.pid, P);

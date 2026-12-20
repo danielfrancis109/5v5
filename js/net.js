@@ -36,8 +36,8 @@ function connect(first) {
 const myName = () => store.get('name', '') || 'Player';
 function onMsg(m) {
   switch (m.t) {
-    case 'joined': NET.code = m.code; NET.pid = m.pid; NET.cat = m.catalog; store.set('pid_' + m.code, m.pid); setRoomUrl(m.code); return;
-    case 'room': NET.room = m; NET.roomAt = performance.now(); if (!G.net || !G.running) renderOnline(); return;
+    case 'joined': NET.code = m.code; NET.pid = m.pid; NET.cat = m.catalog; store.set('pid_' + m.code, m.pid); setRoomUrl(m.code); stopLoad(); return;   // a rejoin loads again
+    case 'room': NET.room = m; NET.roomAt = performance.now(); if (!G.net || !G.running) { phase(); renderOnline() } return;
     case 'err': if (m.code === 'noroom') { NET.code = null; NET.room = null; setRoomUrl(null) } NET.err = m.m; if (G.net && G.running) UI.flash(m.m); else renderOnline(); return;
     case 'start': return beginMatch(m);
     case 's': return onSnap(m);
@@ -53,6 +53,28 @@ function setRoomUrl(code) { try { const u = new URL(location.href); if (code) u.
 const roomLink = () => { const u = new URL(/^https?:$/.test(location.protocol) ? location.href : SERVER + '/'); u.search = ''; u.hash = ''; u.searchParams.set('room', NET.code); return u.toString() };
 function leaveRoom() { send({t: 'leave'}); NET.code = null; NET.room = null; NET.err = ''; if (NET.ws) { const w = NET.ws; NET.ws = null; w.onclose = null; w.close() } setRoomUrl(null); endNet() }
 function endNet() { G.net = false; NET.started = false; NET.U.clear(); for (const k in NET.T) NET.T[k].clear(); clearWallRocks() }
+
+// ---------- before the match: the loading screen (prematch.js draws it) ----------
+// When heroes lock the room goes to 'loading'. This device loads the heroes' art, then tells the server it is
+// ready; the server starts the match for everyone once all are ready, or after a time limit.
+function stopLoad() { if (NET.loadStop) NET.loadStop(); NET.loadStop = null; NET.loading = false; NET.loadPct = 0 }
+function phase() {
+  const R = NET.room; if (!R) return;
+  const mine = R.players.find(p => p.pid === NET.pid) || {}, seated = mine.team === 0 || mine.team === 1;
+  if (R.state !== 'loading') {
+    if (NET.loading) stopLoad();
+    // the room went back to the lobby from the loading screen (everyone else left): show the room again
+    if (window.PM && !$('loading').hidden && !NET.started && (R.state === 'lobby' || R.state === 'select')) uiShow('online');
+    return;
+  }
+  if (!NET.loading) {
+    NET.loading = true; NET.loadPct = 0;
+    const done = () => { NET.loadPct = 1; NET.loadStop = null; if (seated && NET.room && NET.room.state === 'loading') send({t: 'ready'}); if (window.PM && NET.room && NET.room.state === 'loading') PM.renderOnline(NET.room, NET.pid, 1) };
+    if (window.PM && PM.preload) NET.loadStop = PM.preload(R.players.map(p => p.hero).filter(Boolean), pct => { NET.loadPct = pct; if (NET.room && NET.room.state === 'loading' && !NET.started) PM.renderOnline(NET.room, NET.pid, pct) }, done);
+    else done();
+  }
+  if (window.PM && !NET.started) PM.renderOnline(R, NET.pid, NET.loadPct);
+}
 
 // ---------- the online room screen ----------
 const SCR = window.SCREENS; if (SCR && !SCR.includes('online')) SCR.push('online');
@@ -71,6 +93,8 @@ function spellRows(me, C) {
   const d0 = SPELLS[cur[0]], d1 = SPELLS[cur[1]];
   return row(0) + (d0 ? `<small class="onMode">${esc(d0.d)}</small>` : '') + row(1) + (d1 ? `<small class="onMode">${esc(d1.d)}</small>` : '');
 }
+// the rune page goes with a team or hero pick, so the server always has the one picked on this device
+const withRunes = m => (typeof RP !== 'undefined' ? Object.assign(m, {runes: RP.payload()}) : m);
 function renderOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
@@ -85,7 +109,7 @@ function renderOnline() {
   const taken = new Set(R.players.filter(p => p.pid !== NET.pid && p.hero).map(p => p.hero)), O = R.opts;
   const chip = (on, attr, label) => `<button aria-pressed="${!!on}" ${attr}>${label}</button>`;
   const team = t => { const ps = R.players.filter(p => p.team === t), ai = Math.max(0, R.size - ps.length);
-    return `<div class="onTeam t${t}"><h3>${t ? 'Red team' : 'Blue team'} <small>${ps.length} of ${R.size}</small></h3>${ps.map(p => `<div class="onP${p.pid === NET.pid ? ' you' : ''}${p.online ? '' : ' off'}">${p.hero ? `<span class="onA">${portrait(HEROES[p.hero])}</span>` : '<span class="onA none">?</span>'}<b>${esc(p.name)}${p.pid === R.host && !R.ranked ? ' <small>host</small>' : ''}${p.rank ? ` <small class="acRank">${esc(p.rank)}</small>` : ''}</b><small>${p.hero ? esc(HEROES[p.hero].name) : 'Picking…'}${p.lane ? ' · ' + esc(LANE_N[p.lane] || '') : ''}</small></div>`).join('')}
+    return `<div class="onTeam t${t}"><h3>${t ? 'Red team' : 'Blue team'} <small>${ps.length} of ${R.size}</small></h3>${ps.map(p => `<div class="onP${p.pid === NET.pid ? ' you' : ''}${p.online ? '' : ' off'}">${p.hero ? `<span class="onA">${portrait(HEROES[p.hero])}</span>` : '<span class="onA none">?</span>'}<b>${esc(p.name)}${p.pid === R.host && !R.ranked ? ' <small>host</small>' : ''}${p.rank ? ` <small class="acRank">${esc(p.rank)}</small>` : ''}</b><small>${p.hero ? esc(HEROES[p.hero].name) : 'Picking…'}${p.lane ? ' · ' + esc(LANE_N[p.lane] || '') : ''}${R.state === 'select' ? (p.locked ? ' · <span class="lk">Locked in</span>' : p.online ? '' : ' · Offline') : ''}</small></div>`).join('')}
       ${ai ? `<div class="onP ai"><span class="onA none">AI</span><small>${ai} AI hero${ai > 1 ? 'es' : ''}</small></div>` : ''}${me.team !== t && R.state === 'lobby' && !R.ranked ? `<button class="back" data-on="team" data-v="${t}">Join ${t ? 'red' : 'blue'}</button>` : ''}</div>` };
   const watchers = R.players.filter(p => p.team !== 0 && p.team !== 1);
   const opts = host && R.state === 'lobby' && !R.ranked ? `<div class="chips">${C.modes ? C.modes.map(k => chip(O.mode === k, `data-on="opt" data-k="mode" data-v="${k}"`, esc(MODES[k].n))).join('') : ''}</div>
@@ -98,24 +122,38 @@ function renderOnline() {
   const seated = me.team === 0 || me.team === 1;
   // read the countdown before the hero grid, so the text matches the moment the room arrived
   const cdNow = cdText();
-  const pick = seated && R.state === 'lobby' ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
-    ${spellRows(me, C)}
-    <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
+  const picking = R.state === 'select', locked = picking && me.locked;
+  const lockRow = picking ? `<p class="onMode onCdRow onLockRow"><b id="onLockCd"${R.lockIn <= 5000 ? ' class="hot"' : ''}>${lockText()}</b>${seated ? (locked ? 'Locked in. Waiting for the other players.' : 'Pick your hero and lock in. When the time runs out, your pick locks in, or you get a free hero.') : 'Players are locking in their heroes.'}</p>` : '';
+  const pick = seated && (R.state === 'lobby' || picking) ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
+    ${spellRows(me, C)}${window.rpLobbyHTML ? rpLobbyHTML(me.hero) : ''}
+    <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}${locked && me.hero !== k ? ' lockedpick' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) || locked ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
-  const blocked = !ready.length ? 'Join a team to start' : !R.startIn && ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
+  // starting opens the hero pick, where everyone gets time to pick and lock in
+  const blocked = !ready.length ? 'Join a team to start' : '';
   const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdNow}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';
-  const pubRow = R.state !== 'lobby' ? '' : R.ranked ? `<p class="onMode"><b>Ranked match, ${R.size}v${R.size}.</b> Pick a hero. The match starts when everyone has picked or the countdown ends. Leaving now calls the match off for everyone and keeps you out of ranked for 5 minutes.</p>` : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
+  const pubRow = R.state !== 'lobby' && !(R.ranked && R.state === 'select') ? '' : R.ranked ? `<p class="onMode"><b>Ranked match, ${R.size}v${R.size}.</b> ${R.state === 'lobby' ? 'The hero pick starts once everyone has arrived. ' : ''}Leaving before heroes lock in calls the match off for everyone and keeps you out of ranked for 5 minutes.</p>` : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
     : `<p class="onMode">${R.pub ? 'Open lobby: players looking for a quick match are placed here.' : 'Friends-only lobby: people join with the link.'}</p>`;
-  const foot = R.ranked ? (R.state === 'match' ? '<button class="cta" data-on="watch">Back to the match</button>' : '<p class="onMode">Pick a hero, or one is picked for you at the start.</p>') : R.state === 'match' ? `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`
+  const myHero = me.hero && HEROES[me.hero];
+  const foot = R.state === 'match' ? (R.ranked ? '<button class="cta" data-on="watch">Back to the match</button>' : `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`)
+    : R.state === 'loading' ? `<p class="onMode">Heroes are locked in. Loading the match…</p>`
+    : picking ? (seated && !locked ? `<button class="cta" data-on="lock" ${myHero ? '' : 'disabled'}>${myHero ? 'Lock in ' + esc(myHero.name) : 'Pick a hero to lock in'}</button>` : '')
+    : R.ranked ? '<p class="onMode">The hero pick starts once everyone is here. You can pick a hero now if you like.</p>'
     : host ? `${R.startIn ? '<button class="back" data-on="wait">More time</button>' : ''}<button class="cta" data-on="start" ${blocked ? 'disabled' : ''}>${blocked || (R.startIn ? 'Start now' : 'Start match')}</button>`
-    : `<p class="onMode">${R.startIn ? 'Pick a hero, or one is picked for you at the start.' : blocked || 'Waiting for the host to start'}</p>`;
+    : `<p class="onMode">${R.startIn ? 'Pick a hero now if you like. Everyone gets time to lock in before the match.' : blocked || 'Waiting for the host to start'}</p>`;
   el.innerHTML = `${err}<div class="onShare"${R.ranked ? ' hidden' : ''}><div><small>Room</small><b>${esc(R.code)}</b></div><input readonly value="${esc(roomLink())}" aria-label="Room link"><button class="back" data-on="copy">Copy link</button>${navigator.share ? '<button class="back" data-on="share">Share</button>' : ''}${NET.pingMs ? `<small>${NET.pingMs} ms</small>` : ''}</div>
-    ${pubRow}${cd}${opts}<div class="onTeams">${team(0)}${team(1)}</div>${watchers.length ? `<p class="onMode">Watching: ${watchers.map(p => esc(p.name)).join(', ')}</p>` : ''}${seated || R.state !== 'lobby' ? '' : '<p class="onMode">Pick a team to play.</p>'}
+    ${pubRow}${cd}${lockRow}${opts}<div class="onTeams">${team(0)}${team(1)}</div>${watchers.length ? `<p class="onMode">Watching: ${watchers.map(p => esc(p.name)).join(', ')}</p>` : ''}${seated || R.state !== 'lobby' ? '' : '<p class="onMode">Pick a team to play.</p>'}
     ${pick}<div class="dfoot onFoot">${seated && R.state === 'lobby' && !R.ranked ? `<button class="back" data-on="team" data-v="-1">Watch instead</button>` : ''}${foot}</div>`;
 }
 // the countdown of an open lobby, from the server's last word on it
 function cdText() { const R = NET.room; if (!R || !R.startIn) return ''; const s = Math.max(0, Math.ceil((R.startIn - (performance.now() - NET.roomAt)) / 1000)); return s ? 'Match starts in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '.' : 'Starting…' }
-setInterval(() => { const e = $('onCd'); if (e && !$('online').hidden) e.textContent = cdText() }, 250);
+// the hero lock-in countdown
+function lockText() { const R = NET.room; if (!R || R.state !== 'select') return ''; return 'Heroes lock in ' + PMmmss(R.lockIn - (performance.now() - NET.roomAt)) }
+const PMmmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0') };
+setInterval(() => {
+  const e = $('onCd'); if (e && !$('online').hidden) e.textContent = cdText();
+  const l = $('onLockCd'); if (l && !$('online').hidden) { l.textContent = lockText(); const R = NET.room; if (l.classList && R) l.classList.toggle('hot', R.lockIn - (performance.now() - NET.roomAt) <= 5000) }
+  const f = $('ldFoot'), R = NET.room; if (f && window.PM && R && R.state === 'loading' && $('loading') && !$('loading').hidden) f.textContent = PM.loadFoot(R, performance.now() - NET.roomAt);
+}, 250);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-on]'); if (!b || !b.closest('#online')) return;
   const k = b.dataset.on, v = b.dataset.v, R = NET.room;
@@ -125,9 +163,10 @@ document.addEventListener('click', e => {
     if (k === 'join' && code.length < 4) { NET.err = 'Type the room code from the link.'; return renderOnline() }
     NET.err = ''; connect(() => send(k !== 'join' ? {t: k, name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
   }
-  else if (k === 'team') send({t: 'pick', team: +v});
-  else if (k === 'hero') send({t: 'pick', hero: v, lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
+  else if (k === 'team') send(withRunes({t: 'pick', team: +v}));
+  else if (k === 'hero') send(withRunes({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]}));
   else if (k === 'lane') send({t: 'pick', lane: v});
+  else if (k === 'runes' && window.rpPick) send({t: 'pick', runes: rpPick(v)});
   else if (k === 'spell') {
     const mine = (R.players.find(p => p.pid === NET.pid) || {});
     const cur = spellPair(mine);
@@ -139,6 +178,7 @@ document.addEventListener('click', e => {
   }
   else if (k === 'opt') send({t: 'opts', opts: {[b.dataset.k]: v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v}});
   else if (k === 'start') send({t: 'start'});
+  else if (k === 'lock') send({t: 'lock'});
   else if (k === 'wait') send({t: 'wait'});
   else if (k === 'pub') send({t: 'opts', opts: {pub: v === 'true'}});
   else if (k === 'watch') { if (NET.started) enterMatch(); else send({t: 'join', code: NET.code, pid: NET.pid, name: myName()}) }
@@ -157,6 +197,9 @@ document.addEventListener('click', e => { const b = e.target.closest('#again,#ov
 function beginMatch(m) {
   NET.U.clear(); for (const k in NET.T) NET.T[k].clear(); clearWallRocks();
   NET.you = m.you || 0; NET.spectate = !NET.you; NET.started = false; NET.opts = m.opts; NET.wantFull = true;
+  stopLoad();
+  // a watcher goes from the loading screen back to the room, where Watch opens the match
+  if (NET.spectate && window.PM && !$('loading').hidden) showOnline();
   if (typeof closeShop === 'function' && !$('shop').hidden) closeShop();
   Object.assign(G, {units: [], projs: [], fx: [], timers: [], fields: [], camps: [], runes: [], parts: [], pings: [], traps: [], walls: [], arenas: [], shards: [], eggBits: [0, 0], seal: [0, 0], colT: [0, 0], eggT: 0, eggStall: 0, eggOn: 0, T: 0, kills: [0, 0], net: true, running: false, paused: false, hitstop: 0, mode: 'classic'});
   if (ENV.theme !== m.opts.theme) ENV.theme = m.opts.theme;

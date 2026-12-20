@@ -52,7 +52,9 @@ function makeLobby(o) {
       const id = ws.account.id, until = locked.get(id) || 0;
       if (until > now()) return send(ws, { t: 'rq', state: 'off', m: 'You left a ranked lobby, so the ranked queue opens again in ' + Math.ceil((until - now()) / 60000) + ' min.', until });
       if (ws.room) {
-        if (ws.room.state === 'match' && ws.room.players.get(ws.pid) && ws.room.players.get(ws.pid).seat) return send(ws, { t: 'rq', state: 'off', m: 'Finish your match first.' });
+        const me = ws.room.players.get(ws.pid), st = ws.room.state;
+        // a seat in a match, or on its loading screen, is kept for this player: they finish that first
+        if (me && (me.seat || (st === 'loading' && (me.team === 0 || me.team === 1)))) return send(ws, { t: 'rq', state: 'off', m: 'Finish your match first.' });
         ws.room.leave(ws); ws.room = null;
       }
       const old = mm.q.get(id);
