@@ -28,6 +28,8 @@ cd server && npm install && npm start
 
 Tap **Quick match** to join an open lobby with other players, or create a lobby of your own and send its link to friends. Open lobbies start on a short countdown, and AI heroes play the empty seats. [docs/ONLINE.md](docs/ONLINE.md) explains how it works and how to put it on a VPS with HTTPS.
 
+Sign in on the same screen (a name and a password, no email) to play **ranked**: matches only against players near your rank, a skill rating, tiers from Iron to Master, 5 placement matches, seasons and a leaderboard. [docs/ACCOUNTS.md](docs/ACCOUNTS.md) covers the rules and the account API.
+
 ## iPhone and iPad
 
 - **Add to Home Screen:** open the game's web address in Safari, tap Share, then Add to Home Screen. It opens full screen with its own icon and plays offline after the first visit.
@@ -49,10 +51,11 @@ Tap **Quick match** to join an open lobby with other players, or create a lobby 
 | Active item | Item button | G |
 | Recall to base | Home | B |
 | Shop | Shop | P |
+| Practice tool panel (practice mode only) | Practice button beside Shop | T |
 | Look around the map | Tap and drag the minimap | |
 | Ping | Hold on the minimap | |
 
-Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spell key. Pick the two spells on the hero screen; they are saved in this browser. An older saved spell becomes spell 1, and spell 2 starts as Heal (or Flicker, if spell 1 is already Heal).
+Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spell key. Pick the two spells and your rune page on the hero screen; they are saved in this browser. An older saved spell becomes spell 1, and spell 2 starts as Heal (or Flicker, if spell 1 is already Heal).
 
 ## Features
 
@@ -73,8 +76,10 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
+  - a practice tool (on the Mini games screen): pick any hero (locked or not) on the full map with no fog, then set your level, add gold, reset or turn off cooldowns, turn on god mode, spawn target dummies or AI enemies at your level, send or switch off minion waves, and read a damage meter that shows each combo's damage, time and damage per second;
   - 5 mini games: Hero Cards (a real-time card battle with all 50 heroes), War Table (an auto-battler: draft heroes from a shared shop, place them, and outlast up to seven AI commanders), Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
+- **Rune pages:** pick a page before a match, under the battle spells. A page is one keystone (Warpath, Ember Strike, Starfall, Swift Step, Stoneheart or Aegis, one suited to each role) and three stat shards (Offense, Flex, Defense). **Recommended** uses your hero's role page; **Edit pages** builds and names up to six of your own, saved in this browser. AI heroes use their role's page, and online players bring the page they picked.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;
   - roam to help other lanes;
@@ -86,6 +91,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - **Daily missions:** three a day, picked from the date, with coins for each and a 100 coin bonus for all three.
   - **Achievements:** eleven lifetime milestones, such as 25 battles, 100 takedowns, 25 towers, a War Table win and finishing the Ascent, each paid once.
   - Battles here are Classic, duel, brawl, custom and online matches; the tutorial, Rush, Egg Hunt and Guardian Raid don't count. Progress lives in the browser profile, like coins.
+- **Skins:** every hero has six skins besides Classic: Frostforged, Emberheart and Wildgrove (300 coins), Nightshade (450), Gilded (800), and Veteran, earned by reaching Expert mastery with the hero. Pick one from the hero's page or with the Skin button on the draft screen. Your skin shows in matches, and online the other players see it too. Skins are looks only and are never sold for money.
 - **Interface:**
   - a main menu on painted citadel art, with the featured hero, a badge naming their level 10 ultimate, and swipe to change hero on a phone;
   - kill feed, scoreboard and death recap;
@@ -119,16 +125,23 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, drawing the Settings menu, interface modes |
 | `js/ascent.js` | The Ascent (ten levels), daily missions and achievements: rules and markup, no DOM |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
+| `js/skins.js` | Skins: catalog, coins and ownership, the recolour (no DOM; the server loads it too) |
+| `js/skinsui.js` | Skins: picker, recoloured art and the skin in matches |
 | `js/ultra.js` | Level 10 ultimates for the first 25 heroes: rules, zones, AI use, and the unlock |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
 | `js/net.js` | Online play in the browser: the room screen, sending input, and showing the world the server sends |
+| `js/account.js` | Signing in, your rank, the ranked queue and the leaderboard, on the Play online screen |
 | `js/menu.js` | The main menu's ultimate badge on the featured hero, and swipe to change hero |
 | `js/cards.js` | Hero Cards mini game rules: cards from every hero, the arena, towers, Aether and the AI opponent |
 | `js/cardsui.js` | Hero Cards screens: deck builder, the battle arena and touch controls |
 | `js/wartable.js` | War Table mini game rules: shop, shared pool, gold, levels, stars, bonuses, fights and the AI commanders |
 | `js/wartableui.js` | War Table screens: setup, the table, the shop and touch controls |
+| `js/practice.js` | Practice tool: sandbox setup, level, gold and cooldown controls, target dummies, AI enemies, the damage meter and its panel |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
+| `server/lobby.js` | What a connection can ask for outside a match: rooms, signing the connection in, the ranked queue |
+| `server/accounts.js`, `server/store.js`, `server/api.js` | Player accounts, the file they are kept in, and the HTTP API (`/api/…`) |
+| `server/ranked.js`, `server/matchmaker.js` | Skill rating, ranks and seasons; matchmaking by skill |
 | `server/room.js` | One room: lobby, picks, the match loop and who gets which update |
 | `server/sandbox.js`, `server/hooks.js` | Run the game scripts on the server, and turn the world into small updates and events |
 | `server/test/` | Tests with several simulated players (`npm test`) |
@@ -156,7 +169,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 
 ## Roadmap
 
-- **Online:** quick match and lobbies from a link work now. Accounts, skill-based matchmaking, ranked play and server-side fog of war are next.
+- **Online:** quick match, lobbies from a link, accounts and ranked play with skill-based matchmaking work now. Friends and parties, report and honor (built on accounts), password reset by email and server-side fog of war are next.
 - **iPhone app:** wrap the page with Capacitor and set `window.AA_SERVER` to the VPS address (see [docs/ONLINE.md](docs/ONLINE.md)).
 - **Art:** more environment tile paintings, on top of the hero and monster sprites already in the battle.
 - **Match length:** with the slow starting speed, AI-only test matches ran past 30 minutes. Late-game tower damage or faster minions would shorten them.

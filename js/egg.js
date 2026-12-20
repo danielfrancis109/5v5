@@ -22,7 +22,7 @@ function oneLane(){return G.lanesOn&&G.lanesOn.length===1}
 function featTier(){const m=G.matchMode||G.mode||'classic';
   if(m==='egghunt')return 'egg';
   if(m==='raid')return 'raid';
-  if(m==='duel'||m==='rush'||m==='sim'||G.tut)return 'off';
+  if(m==='duel'||m==='rush'||m==='sim'||m==='practice'||G.tut)return 'off';
   const size=m==='custom'?(G.teamSize||1):(MODES[m]?MODES[m].size:5);
   if(size<3)return 'off';
   if(m==='brawl'||size<5)return 'brawl';

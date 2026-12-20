@@ -11,9 +11,11 @@ A player taps **Play online** and chooses one of two ways in:
 
 Every lobby has a link (`https://your-domain/?room=ABCDE`) and a code to send to friends, open or not.
 
-In a lobby each player picks a team (or watches), a hero, a lane and two different battle spells. The host picks the mode, AI difficulty and map.
+In a lobby each player picks a team (or watches), a hero, a lane, two different battle spells and a rune page. The host picks the mode, AI difficulty and map.
 
 A pick sends `spells: [slot1, slot2]`. Older clients that send only `spell` still work: that value is spell 1, and spell 2 stays as it was when the two still differ. During a match the spell button sends `{a:'spell', slot, dir}`. `slot` 0 is spell 1 (F) and `slot` 1 is spell 2 (C). A message with no `slot` casts spell 1.
+
+A team, hero or rune pick also sends `runes`: the rune page picked on that device as `{k, s}`, or `null` for the hero's recommended page. Rune pages are built on the Classic 5v5 hero screen and saved in the browser; the server checks the page and falls back to the recommended one.
 
 An open lobby starts by itself, like other 5v5 games:
 
@@ -25,6 +27,10 @@ An open lobby starts by itself, like other 5v5 games:
 A friends-only lobby waits for the host to tap **Start match**.
 
 Up to 10 players fit in a room. Extra people watch, and a player who drops out is played by the AI until they come back.
+
+## Accounts and ranked
+
+Players can sign in with a name and a password on the Play online screen and look for a ranked match: only players near their rank, equal teams, no AI. [ACCOUNTS.md](ACCOUNTS.md) has the rules, the settings and the API. Accounts are kept in `accounts.json` in `DATA_DIR` (`/var/lib/ascent-arena` on the VPS): back that file up.
 
 ## Run it on your own computer
 
@@ -112,6 +118,8 @@ Open `https://your-domain` and tap **Play online**.
 sudo /opt/ascent-arena/server/deploy/update.sh
 ```
 
+If an update changes `deploy/ascent-arena.service` (the accounts update did: it adds the accounts folder), copy it again first: `sudo cp /opt/ascent-arena/server/deploy/ascent-arena.service /etc/systemd/system/ && sudo systemctl daemon-reload`.
+
 This pulls the newest `main` from GitHub and restarts the server. Matches being played end at the restart.
 
 ## Settings
@@ -123,7 +131,9 @@ The service file sets these. Change them there, then run `sudo systemctl restart
 | `PORT` | 8080 | Port the game server listens on |
 | `HOST` | 0.0.0.0 (127.0.0.1 in the service file) | Address it listens on |
 | `QUICK_WAIT_MS` | 45000 | How long an open lobby waits for players before it starts, in milliseconds |
-| `MAX_ROOMS` | 30 | Rooms at once. Each match uses about 3 to 7 ms of CPU per step, so a 1-CPU VPS runs about 5 to 8 busy matches |
+| `DATA_DIR` | server/data (/var/lib/ascent-arena in the service file) | Where accounts are kept |
+| `TRUST_PROXY` | off (1 in the service file) | Read the player's address from Caddy, for the sign-in limits |
+| `MAX_ROOMS` | 30 | Rooms at once, ranked rooms included. Each match uses about 3 to 7 ms of CPU per step, so a 1-CPU VPS runs about 5 to 8 busy matches |
 
 ## The iPhone app later
 
@@ -137,7 +147,7 @@ With that set, the app connects to your VPS even though its pages load from insi
 
 ## Limits for now
 
-- No accounts or skill ratings: quick match places players by who is waiting, not by skill. A player is remembered per room in the browser, so they can reload or come back to the same hero.
+- Quick match and lobbies place players by who is waiting, not by skill; only ranked matches by skill. A player without an account is remembered per room in the browser, so they can reload or come back to the same hero.
 - Fog of war is drawn on each player's screen, so the server sends every unit's position. A determined cheater could read hidden positions.
 - Chat is the set quick messages only, so nothing anyone types reaches other players.
 - One server process holds every room in memory. A restart ends the matches being played.

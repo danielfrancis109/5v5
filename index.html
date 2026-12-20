@@ -38,6 +38,21 @@ h1,h2,h3{text-wrap:balance}
 .rolechip{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:700;font-size:14px;background:color-mix(in srgb,var(--rc) 25%,transparent);color:var(--rc);border:1px solid var(--rc)}
 .gr{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:4px 8px;align-items:center;font-size:14px;color:var(--mute)}
 .gr div{height:7px;border-radius:4px;background:rgba(255,255,255,.08)}.gr div i{display:block;height:100%;border-radius:4px;background:var(--gold)}
+/* rune pages: draft row and editor */
+#runes{align-items:stretch;flex-direction:column}#runes .srow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#runes .lab{color:var(--mute);margin-right:4px}
+#runes .rpEdit{border-style:dashed}
+.rpSum{display:flex;gap:10px;align-items:center;color:var(--mute)}.rpSum b{color:var(--ink)}.rpSum small{display:block;font-size:13px;max-width:70ch}
+.rpE{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--rc) 70%,#fff8e6),color-mix(in srgb,var(--rc) 55%,#1b140c) 70%);border:2px solid color-mix(in srgb,var(--rc) 50%,#ffe7ad);box-shadow:inset 0 1px 0 rgba(255,250,230,.5),0 0 12px color-mix(in srgb,var(--rc) 45%,transparent)}
+.rpE.big{width:52px;height:52px}.rpE svg{width:62%;height:62%;fill:#1b140c;stroke:#1b140c}
+.rpTabs button{max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpName{display:flex;flex-direction:column;gap:4px;color:var(--mute);max-width:320px;margin:4px 0 6px}.rpName input{min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#16130f;color:var(--ink);font:inherit;font-size:17px}
+.rpKeys{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:6px 0 12px}
+.rpK{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid rgba(214,176,96,.32);background:linear-gradient(180deg,#2a241c,#16130f);box-shadow:inset 0 1px 0 rgba(255,236,196,.16)}
+.rpK .rpE{grid-row:span 2}.rpK b{font:700 18px Cinzel,serif;color:var(--gold)}.rpK small{color:var(--mute)}.rpK span:last-child{grid-column:1/-1;color:#e2d4b8;font-size:14px;margin-top:4px}
+.rpK.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 18px color-mix(in srgb,var(--rc) 55%,transparent)}
+.rpRow{align-items:center}.rpRow .lab{flex-basis:100%;color:var(--mute)}.rpRow button{display:flex;flex-direction:column;align-items:flex-start;border-radius:14px;padding:6px 14px}.rpRow button small{font-weight:500;opacity:.8}
+.rpNote{color:var(--mute);max-width:70ch}#rpFoot{justify-content:flex-end}#rpFoot .back{margin-right:auto}
+@media (max-width:640px){.rpKeys{grid-template-columns:1fr}.rpRow button{flex:1 1 30%}}
 </style></head><body>
 <canvas id="cv"></canvas>
 
@@ -87,7 +102,7 @@ h1,h2,h3{text-wrap:balance}
       </div>
       <div class="mrow slim">
         <button class="mode slim asc" id="ascB" type="button" aria-label="Ascent: levels, daily missions and achievements"></button>
-        <button class="mode slim" data-go="mini" type="button"><b>Mini games</b><span>Hero cards, egg hunt, guardian raid, rush</span></button>
+        <button class="mode slim" data-go="mini" type="button"><b>Mini games</b><span>Hero cards, practice tool, egg hunt, guardian raid, rush</span></button>
       </div>
     </div>
     <nav class="dock" aria-label="Menu">
@@ -444,15 +459,21 @@ h1,h2,h3{text-wrap:balance}
 <div id="detail" hidden></div>
 <div id="draft" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1 id="dTitle">Pick</h1></div>
-  <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
+  <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="chips" id="runes"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
   <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button">Ban &amp; draft</button><button class="cta" id="dGo">Start</button></div>
 </div>
 <div id="ascent" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Ascent</h1></div><div id="ascBody"></div></div>
+<div id="runeEd" class="screen" hidden>
+  <div class="bar"><button class="back" id="rpBack" type="button">Back</button><h1>Rune pages</h1></div>
+  <div id="rpBody"></div>
+  <div class="dfoot" id="rpFoot"></div>
+</div>
 <div id="profile" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Profile</h1></div><div id="profBody"></div></div>
 <div id="mini" class="screen" hidden>
   <div class="bar"><button class="back" data-go="lobby">Back</button><h1>Mini games</h1></div>
   <button class="cbfeat" id="cbOpen" type="button"><span class="cbf-txt"><small>Campaign</small><b>Hero Cards</b><span>Thirty stages in three chapters, chests, and a deck you build. Elixir refills to 10. Win towers, unlock every card, and spend gold to level them.</span></span><span class="cbf-art" id="cbFeatArt" aria-hidden="true"></span></button>
   <button class="cbfeat wtfeat" id="wtOpen" type="button"><span class="cbf-txt"><small>New</small><b>War Table</b><span>Draft heroes from a shared shop, place them on the table and watch them fight. Earn gold every round, level up, join three copies into a star hero, and outlast up to seven AI commanders.</span></span><span class="cbf-art" id="wtFeatArt" aria-hidden="true"></span></button>
+  <button class="cbfeat ptfeat" id="ptB" type="button"><span class="cbf-txt"><small>Sandbox</small><b>Practice tool</b><span>Pick any hero and try it out with no pressure. Set your level, add gold, reset or turn off cooldowns, spawn target dummies and enemies, and read your combo damage on the meter.</span></span><span class="cbf-art ptart" aria-hidden="true"></span></button>
   <div class="mgl" id="mgList"></div>
 </div>
 <div id="wt" class="screen" hidden>
@@ -1138,6 +1159,15 @@ html{color-scheme:dark}
 .onCard small,.onMode{color:var(--mute);flex-basis:100%}
 #online .dfoot{position:static;bottom:auto;margin:12px 0 24px}
 .onErr{color:#ff9aa4;font-weight:700}
+.acCard h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin:0}
+.acCard input{font-size:16px}
+.acRank{display:inline-block;padding:2px 8px;border-radius:999px;font:700 12px/1.4 var(--display);letter-spacing:.04em;background:rgba(255,255,255,.1);color:var(--gold);white-space:nowrap}
+.acRank.t-iron{color:#b9b3ad}.acRank.t-bronze{color:#d99a6c}.acRank.t-silver{color:#d8dde3}.acRank.t-gold{color:#ffd36b}.acRank.t-platinum{color:#7fe0d0}.acRank.t-diamond{color:#9cc4ff}.acRank.t-master{color:#e7a3ff}.acRank.t-unranked{color:var(--mute)}
+.acMsg{color:var(--gold);font-weight:700;flex-basis:100%}
+.acQ{flex-basis:100%;margin:0}.acQ b{font:800 22px var(--display);margin-right:8px;color:var(--gold)}
+.acBoard{flex-basis:100%}.acBoard ol{margin:6px 0 0;padding-left:1.6em;display:grid;gap:4px}.acBoard li small{color:var(--mute)}
+.acRes{font-weight:700;color:var(--gold)}
+.acDel{flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;border-top:1px solid rgba(255,120,130,.35);padding-top:12px}
 .onShare{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .onShare b{font:800 26px var(--display);letter-spacing:.14em;display:block}
 .onTeams{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -1215,6 +1245,26 @@ html{color-scheme:dark}
   <div class="hint" id="msg"></div>
   <div id="tip" hidden></div><div id="feed"></div><div id="tut" hidden></div><div id="fps" hidden></div><div id="lbar" hidden><b>Drag buttons to move them</b><button data-l="s-">Size −</button><button data-l="s+">Size +</button><button data-l="o-">Fade</button><button data-l="o+">Solid</button><button data-l="reset">Reset</button><button data-l="done" class="dn">Done</button></div><div id="qwheel" hidden></div><div id="chat"></div><div id="timers"></div><div id="recap" hidden></div>
 </div>
+<style>
+/* Practice tool: a feature tile on the Mini games screen; in a practice match the Practice button and damage meter join the gold row, and the panel opens below it */
+.ptfeat{background:linear-gradient(120deg,#2a1610,#1a1310 55%,#3a2614)}
+.ptart{display:block;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle,#c8302c 0 12%,#f4ead6 12% 26%,#c8302c 26% 40%,#f4ead6 40% 54%,#c8302c 54% 68%,#e9d3a6 68% 72%,transparent 73%)}
+#prB{color:#1b140c;background:linear-gradient(180deg,#ffe08a,#d9a640);border-color:#6a4a1c;font-weight:800}
+#prB[aria-expanded="true"]{background:linear-gradient(180deg,#fff2c2,#ffcf5a)}
+#prMeter{max-width:min(60vw,340px);padding:4px 9px;border-radius:9px;background:rgba(12,9,7,.72);border:1px solid rgba(255,207,90,.35);color:#f3ead8;font:600 14px/1.15 'Barlow Condensed',sans-serif;pointer-events:none}
+#prMeter[hidden]{display:none}#prMeter b{color:#ffcf5a;font-size:16px}#prMeter small{display:block;color:#cbb994;font-size:12px}#prMeter.live{border-color:#ffcf5a}
+#prPanel{position:fixed;z-index:7;top:calc(env(safe-area-inset-top,0px) + 100px);left:calc(env(safe-area-inset-left,0px) + 10px);width:min(330px,calc(100vw - 20px));
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - 110px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px;border-radius:14px;
+  background:rgba(16,12,10,.94);border:1px solid rgba(230,197,106,.45);box-shadow:0 10px 30px rgba(0,0,0,.6);color:#f3ead8;font:600 14px 'Barlow Condensed',sans-serif;pointer-events:auto}
+#prPanel[hidden]{display:none}
+#prPanel .prh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}#prPanel .prh b{font:800 17px var(--display,Cinzel),serif;letter-spacing:.04em}
+#prPanel .prg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+#prPanel .lab{flex:1 0 100%;color:#cbb994;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#prPanel button{min-height:38px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid rgba(230,197,106,.4);background:#2a1f16;color:#f3ead8;font:700 14px 'Barlow Condensed',sans-serif}
+#prPanel button[aria-pressed="true"]{background:#5a4318;border-color:#ffcf5a;color:#ffe9b0}#prPanel button:disabled{opacity:.4}
+#prPanel .prn{margin:6px 0 0;color:#a8977a;font-size:12px}
+@media (max-height:500px){#prPanel{top:calc(env(safe-area-inset-top,0px) + 88px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - 94px)}#prPanel button{min-height:36px}}
+</style>
 <div id="shop" class="screen" hidden>
   <div class="sh"><h2>Shop</h2><span class="gold" id="sGold">0</span><input id="sSearch" type="search" placeholder="Search items" aria-label="Search items"><button class="back" id="sClose">Back to battle</button></div>
   <div class="slots" id="slots"></div><div class="tabs" id="tabs"></div><div class="items" id="items"></div>
@@ -1278,15 +1328,20 @@ html{color-scheme:dark}
 <script src="js/ultra.js"></script>
 <script src="js/egg.js"></script>
 <script src="js/colossus.js"></script>
+<script src="js/runes.js"></script>
 <script src="js/gfx.js"></script>
 <script src="js/ultrafx.js"></script>
 <script src="js/heroes2.js"></script>
 <script src="js/net.js"></script>
+<script src="js/account.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/cardsui.js"></script>
 <script src="js/wartable.js"></script>
 <script src="js/wartableui.js"></script>
+<script src="js/skins.js"></script>
+<script src="js/skinsui.js"></script>
+<script src="js/practice.js"></script>
 <script>
 // Offline + Home Screen install. Skipped inside the iOS app (Capacitor serves the files itself)
 // and anywhere service workers are blocked, such as a sandboxed preview.
