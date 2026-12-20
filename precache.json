@@ -145,6 +145,7 @@
  "icons/icon-512.png",
  "icons/icon-maskable-512.png",
  "index.html",
+ "js/account.js",
  "js/art.js",
  "js/ascent.js",
  "js/cards.js",

@@ -116,7 +116,7 @@ function browserClient(port, search) {
 }
 
 function startServer() {
-  const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: '0', HOST: '127.0.0.1', QUICK_WAIT_MS: '2500', TEST_CLOCK: '1', TEST_SEED: process.env.TEST_SEED || '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: '0', HOST: '127.0.0.1', QUICK_WAIT_MS: '2500', TEST_CLOCK: '1', ACCOUNTS_MEMORY: '1', TEST_SEED: process.env.TEST_SEED || '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   p.log = () => log;
   p.ready = new Promise((res, rej) => {
