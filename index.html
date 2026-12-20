@@ -1132,6 +1132,15 @@ html{color-scheme:dark}
 .onCard small,.onMode{color:var(--mute);flex-basis:100%}
 #online .dfoot{position:static;bottom:auto;margin:12px 0 24px}
 .onErr{color:#ff9aa4;font-weight:700}
+.acCard h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;margin:0}
+.acCard input{font-size:16px}
+.acRank{display:inline-block;padding:2px 8px;border-radius:999px;font:700 12px/1.4 var(--display);letter-spacing:.04em;background:rgba(255,255,255,.1);color:var(--gold);white-space:nowrap}
+.acRank.t-iron{color:#b9b3ad}.acRank.t-bronze{color:#d99a6c}.acRank.t-silver{color:#d8dde3}.acRank.t-gold{color:#ffd36b}.acRank.t-platinum{color:#7fe0d0}.acRank.t-diamond{color:#9cc4ff}.acRank.t-master{color:#e7a3ff}.acRank.t-unranked{color:var(--mute)}
+.acMsg{color:var(--gold);font-weight:700;flex-basis:100%}
+.acQ{flex-basis:100%;margin:0}.acQ b{font:800 22px var(--display);margin-right:8px;color:var(--gold)}
+.acBoard{flex-basis:100%}.acBoard ol{margin:6px 0 0;padding-left:1.6em;display:grid;gap:4px}.acBoard li small{color:var(--mute)}
+.acRes{font-weight:700;color:var(--gold)}
+.acDel{flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;border-top:1px solid rgba(255,120,130,.35);padding-top:12px}
 .onShare{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .onShare b{font:800 26px var(--display);letter-spacing:.14em;display:block}
 .onTeams{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -1295,11 +1304,14 @@ html{color-scheme:dark}
 <script src="js/ultrafx.js"></script>
 <script src="js/heroes2.js"></script>
 <script src="js/net.js"></script>
+<script src="js/account.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/cardsui.js"></script>
 <script src="js/wartable.js"></script>
 <script src="js/wartableui.js"></script>
+<script src="js/skins.js"></script>
+<script src="js/skinsui.js"></script>
 <script src="js/practice.js"></script>
 <script>
 // Offline + Home Screen install. Skipped inside the iOS app (Capacitor serves the files itself)

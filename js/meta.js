@@ -27,6 +27,8 @@ function goalEvent(ev){if(window.__server)return null;const r=Ascent.record(P.go
   for(const x of r.ach.got)say.push(`Achievement: ${x.n}! +${x.coins} coins`);
   say.forEach((t,i)=>setTimeout(()=>toast(t),300+i*900));if(say.length&&window.Snd)Snd.play('lvl');renderTop();return r}
 window.goalEvent=goalEvent;window.goalState=()=>JSON.parse(JSON.stringify({goals:P.goals||{},coins:P.coins}));
+// coins and mastery for other features (skins.js); spend() refuses when the player is short
+window.Wallet={coins:()=>P.coins,spend(n){n=Math.max(0,Math.round(n)||0);if(P.coins<n)return false;P.coins-=n;saveP();renderTop();return true},mastery:()=>P.mast};
 const _rl=renderLobby;window.renderLobby=()=>{_rl();renderTop()};renderTop();SCREENS.push('profile');if(!P.tut)setTimeout(()=>toast('New here? Try the Tutorial from the main menu'),1200);
 function openProfile(){renderProfile();uiShow('profile')}
 $('profB').onclick=openProfile;
