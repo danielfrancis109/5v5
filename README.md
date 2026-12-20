@@ -51,6 +51,7 @@ Sign in on the same screen (a name and a password, no email) to play **ranked**:
 | Active item | Item button | G |
 | Recall to base | Home | B |
 | Shop | Shop | P |
+| Practice tool panel (practice mode only) | Practice button beside Shop | T |
 | Look around the map | Tap and drag the minimap | |
 | Ping | Hold on the minimap | |
 
@@ -75,6 +76,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
+  - a practice tool (on the Mini games screen): pick any hero (locked or not) on the full map with no fog, then set your level, add gold, reset or turn off cooldowns, turn on god mode, spawn target dummies or AI enemies at your level, send or switch off minion waves, and read a damage meter that shows each combo's damage, time and damage per second;
   - 5 mini games: Hero Cards (a real-time card battle with all 50 heroes), War Table (an auto-battler: draft heroes from a shared shop, place them, and outlast up to seven AI commanders), Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
@@ -133,6 +135,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/cardsui.js` | Hero Cards screens: deck builder, the battle arena and touch controls |
 | `js/wartable.js` | War Table mini game rules: shop, shared pool, gold, levels, stars, bonuses, fights and the AI commanders |
 | `js/wartableui.js` | War Table screens: setup, the table, the shop and touch controls |
+| `js/practice.js` | Practice tool: sandbox setup, level, gold and cooldown controls, target dummies, AI enemies, the damage meter and its panel |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
 | `server/lobby.js` | What a connection can ask for outside a match: rooms, signing the connection in, the ranked queue |
 | `server/accounts.js`, `server/store.js`, `server/api.js` | Player accounts, the file they are kept in, and the HTTP API (`/api/…`) |

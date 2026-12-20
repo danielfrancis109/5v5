@@ -33,6 +33,7 @@
 26. `wartableui.js` (War Table: setup screen, table drawing and touch input)
 27. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
 28. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
+29. `practice.js` (practice tool: sandbox match, target dummies, damage meter and its panel)
 
 All are classic scripts sharing one global scope.
 
@@ -155,3 +156,14 @@ There is no real-money store. Coins come from matches, as for hero unlocks.
 - **Picker:** a Skin button on the hero page (Heroes screen) and in the draft's pick bar opens `#skinx`: an animated preview, each skin's card with its price or progress, and Buy or Equip. Veteran skins you have reached are granted at the end of each match and when the picker opens.
 - Tests: `server/test/skins.test.js` covers prices and refusals, saving, equipping, mastery skins, the recolour, that a skin never changes a match (the same seeded match with and without one), and that a skin reaches the other players online.
 
+## Practice tool
+
+A sandbox match, opened from the Practice tool tile on the Mini games screen. The draft screen opens with `dMode` set to `practice`, every hero can be picked (locks are skipped), and `startGame` calls `beginPractice(hero)` instead of `setupWorld`.
+
+- `practice.js` builds the global `PR`. `beginPractice` sets up the classic map with only your hero, no fog, night, egg shards or Seal Guardians, minion waves off and 1500 gold.
+- `PR.setLevel`, `addGold`, `resetCds`, `fullHeal`, `addDummy`, `addFoe`, `clearSpawns`, `setDummyHp`, `sendWave` and `setWaves` change the match; `PR.noCd` and `PR.god` are toggles checked every frame. Setting a level spends skill points the way the AI does and resets training points when you go down.
+- Target dummies are enemy heroes with the `dummy` flag. Wrappers on `hurt`, `die`, `calc`, `gainXp`, `aiUpdate`, `towerUpdate` and `minionUpdate` keep them still, keep towers and minions off them, give them the chosen health, and reset them to full instead of dying. Enemies from `addFoe` are AI heroes at your level that are removed when they die.
+- The damage meter counts what you do to dummies and enemies, including from your summons. A combo ends after 4 seconds without a hit, and the dummy heals then.
+- The panel (`#prPanel`) opens from the Practice button beside Shop or with T. Every button carries a `data-pr` action; `PR.panelHTML` builds it so tests can check that each one has a handler.
+- Practice gives no coins, experience, mastery, Ascent or mission progress, or match history (the `UI.end` wrapper skips the rewards), and other modes are untouched (each wrapper checks `G.matchMode`).
+- Tests: `server/test/practice.test.js`.
