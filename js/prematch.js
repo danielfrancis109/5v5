@@ -16,7 +16,8 @@ let lockEnd = 0, lockTimer = null;
 PM.lockLeft = () => lockEnd ? Math.max(0, lockEnd - Date.now()) : 0;
 PM.lockText = () => 'Locks in ' + mmss(PM.lockLeft());
 function paintLock() { const e = $('dLock'); if (!e) return; e.textContent = lockEnd ? PM.lockText() : ''; if (e.classList) e.classList.toggle('hot', !!lockEnd && PM.lockLeft() <= 5000) }
-PM.draftOpen = () => { clearInterval(lockTimer); lockEnd = Date.now() + PM.cfg.lockMs; lockTimer = setInterval(lockTick, 200); paintLock() };
+PM.draftOpen = () => { if (window.uiDraft && uiDraft().dMode === 'practice') return PM.draftClose();   // the practice tool has no countdown
+  clearInterval(lockTimer); lockEnd = Date.now() + PM.cfg.lockMs; lockTimer = setInterval(lockTick, 200); paintLock() };
 PM.draftClose = () => { clearInterval(lockTimer); lockTimer = null; lockEnd = 0; paintLock() };
 function lockTick() { if (!lockEnd) return; paintLock(); if (PM.lockLeft() <= 0) { PM.draftClose(); autoLock() } }
 // the time ran out: lock in whatever is picked. A ban or reveal step in progress is finished first.

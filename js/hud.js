@@ -1,4 +1,4 @@
-const HUDPARTS=[['stats','stats bar'],['level','level and XP'],['items','item bar, quick-buy and buffs'],['timers','objective timers'],['minimap','minimap'],['feed','kill feed'],['chat','chat button and messages'],['extra','extra buttons (Minion, Tower, Ward, item)']];
+const HUDPARTS=SettingsMenu.HUDPARTS;
 // ===== Ascent Arena — battle HUD extras and settings =====
 {
 const $=id=>document.getElementById(id),esc=uiEsc,clock=uiClock;
@@ -28,9 +28,9 @@ function timers(){const t=[];for(const c of G.camps)if(MON[c.k].boss)t.push([MON
   $('timers').innerHTML=t.map(([n,v,up])=>`<span class="${up?'up':''}">${n}<b>${v}</b></span>`).join('')}
 
 // ---------- hide parts of the screen: Full / Minimal / Clean, or pick each part in Settings ----------
-const HUDPRESET={full:[],min:['stats','timers','chat','items'],clean:['stats','timers','chat','items','extra','feed','minimap','level']};
-function applyHud(){SET.hide=SET.hide||{};for(const[k]of HUDPARTS)document.body.classList.toggle('h-'+k,!!SET.hide[k]);const m=SET.hudMode||'full';$('eyeB').title='Interface: '+({full:'Full',min:'Minimal',clean:'Clean',custom:'Custom'})[m];$('eyeB').dataset.m=m}
-$('eyeB').onclick=()=>{const order=['full','min','clean'],cur=order.indexOf(SET.hudMode);const m=order[(cur+1)%3];SET.hudMode=m;SET.hide={};for(const k of HUDPRESET[m])SET.hide[k]=true;saveSet();applyHud();
+const HUDPRESET=SettingsMenu.HUDPRESET;
+function applyHud(){SET.hide=SET.hide||{};for(const[k]of HUDPARTS)document.body.classList.toggle('h-'+k,!!SET.hide[k]);const m=SET.hudMode||'full';$('eyeB').title='Interface: '+SettingsMenu.HUDNAME[m];$('eyeB').dataset.m=m}
+$('eyeB').onclick=()=>{const order=['full','min','clean'],cur=order.indexOf(SET.hudMode);const m=order[(cur+1)%3];SET.hudMode=m;SET.hide=SettingsMenu.hidePreset(m);saveSet();applyHud();
   UI.flash(({full:'Full interface',min:'Minimal interface: stats, timers, chat and item bar hidden',clean:'Clean interface: only movement, skills and health'})[m])};
 // ---------- per-frame HUD work ----------
 let acc=0;
@@ -42,21 +42,30 @@ HOOK.frame.push(dt=>{document.body.classList.toggle('battle',!!G.running);if(!G.
 for(const[id,m]of[['hitM','minion'],['hitT','tower']]){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();input.mode=m;b.setPointerCapture(e.pointerId)});
   for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{if(input.mode===m)input.mode=null})}
 
-// ---------- settings (#37, #45, #50) ----------
-const ROWS=[['Camera zoom','zoom','range',.75,1.4,.05],['Interface size','ui','range',.8,1.3,.05],['Sound effects','sfx','range',0,1,.05],['Music','music','range',0,1,.05],
-  ['Floating joystick (off = fixed)','joyFixed','flip'],['Auto-attack when standing still','autoAtk','check'],['High-quality effects','fx','fx'],['Colour-blind team colours (blue / orange)','cb','check'],
-  ['Free play: all heroes unlocked','free','check'],
-  ...HUDPARTS.map(([k,l])=>['Show '+l,k,'show']),['Screen shake','shake','check'],['Show frame rate','fps','check'],['Customize button layout (during a match)','layout','action']];
-function renderSettings(){$('setBody').innerHTML=ROWS.map(([l,k,t,a,b,st])=>{const v=SET[k];if(t==='action')return`<div class="sr ck"><span>${l}</span><button class="back" data-act="${k}">Edit</button></div>`;
-  if(t==='range')return`<label class="sr"><span>${l}<b>${k==='zoom'||k==='ui'?Math.round(v*100)+'%':Math.round(v*100)+'%'}</b></span><input type="range" data-s="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
-  const on=t==='show'?!SET.hide[k]:t==='flip'?!v:t==='fx'?v==='high':!!v;return`<label class="sr ck"><span>${l}</span><input type="checkbox" data-s="${k}" data-t="${t}" ${on?'checked':''}></label>`}).join('')}
-$('setBody').addEventListener('input',e=>{const i=e.target,k=i.dataset.s;if(!k)return;if(i.type==='range')SET[k]=+i.value;else{const t=i.dataset.t;if(t==='show'){SET.hide[k]=!i.checked;SET.hudMode='custom';applyHud()}else SET[k]=t==='flip'?!i.checked:t==='fx'?(i.checked?'high':'low'):i.checked}saveSet();renderSettings();if(k==='free'&&window.renderLobby)renderLobby()});
+// ---------- settings (#37, #45, #50): one menu with tabs; rows and their rules live in js/settingsmenu.js ----------
+const SM=SettingsMenu;let setTab='game';
+const noteH=r=>r.note?`<small>${r.note}</small>`:'';
+function rowHtml(r){const v=SM.get(SET,r);switch(r.kind){
+  case'head':return`<h3 class="sh">${r.label}</h3>`;
+  case'range':return`<label class="sr"><span>${r.label}<b>${SM.pct(v)}</b></span><input type="range" data-k="${r.key}" min="${r.min}" max="${r.max}" step="${r.step}" value="${v}"></label>`;
+  case'toggle':case'show':return`<label class="sr ck"><span>${r.label}${noteH(r)}</span><input type="checkbox" data-k="${r.key}" ${v?'checked':''}></label>`;
+  case'choice':case'hud':{const i=SM.optIndex(SET,r),note=r.kind==='hud'?`<small>${i<0?'Custom: you picked the parts below':'Or pick each part below'}</small>`:noteH(r);
+    return`<div class="sr ck"><span>${r.label}${note}</span><div class="chips seg" role="group" aria-label="${r.label}">${r.opts.map((o,j)=>`<button type="button" data-k="${r.key}" data-i="${j}" aria-pressed="${j===i}">${o[1]}</button>`).join('')}</div></div>`}
+  case'action':return`<div class="sr ck"><span>${r.label}${noteH(r)}</span><button class="back" type="button" data-act="${r.key}">${r.button}</button></div>`}return''}
+function renderSettings(){$('setTabs').innerHTML=SM.TABS.map(t=>`<button type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id===setTab}" aria-pressed="${t.id===setTab}">${t.label}</button>`).join('');
+  $('setBody').innerHTML=SM.tab(setTab).rows.map(rowHtml).join('')}
+function setRow(r,val){const out=SM.set(SET,r,val);saveSet();if(out.hud)applyHud();if(out.lobby&&window.renderLobby)renderLobby();if(out.modes&&typeof renderModes==='function'&&$('modes')&&!$('modes').hidden)renderModes(false)}
+$('setTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab=b.dataset.tab;renderSettings();$('settings').scrollTop=0});
+// sliders update their own number while dragging, so the slider under the finger is never replaced
+$('setBody').addEventListener('input',e=>{const i=e.target,r=SM.row(i.dataset.k);if(!r||i.type!=='range')return;setRow(r,i.value);const b=i.closest('.sr').querySelector('b');if(b)b.textContent=SM.pct(SM.get(SET,r))});
+$('setBody').addEventListener('change',e=>{const i=e.target,r=SM.row(i.dataset.k);if(!r||i.type!=='checkbox')return;setRow(r,i.checked);renderSettings()});
+$('setBody').addEventListener('click',e=>{const a=e.target.closest('[data-act=layout]');if(a){window.editLayout();return}
+  const b=e.target.closest('button[data-i]'),r=b&&SM.row(b.dataset.k);if(!r)return;setRow(r,+b.dataset.i);renderSettings()});
 let pausedBySet=false;
 function openSettings(){renderSettings();$('settings').hidden=false;if(G.running&&!G.paused){G.paused=true;pausedBySet=true}}
 $('setClose').onclick=()=>{$('settings').hidden=true;if(pausedBySet){G.paused=false;pausedBySet=false}};
 for(const b of document.querySelectorAll('[data-settings]'))b.onclick=openSettings;
-$('setBody').addEventListener('click',e=>{const b=e.target.closest('[data-act=layout]');if(b)window.editLayout()});
-$('setReset').onclick=()=>{Object.assign(SET,SET_DEF);saveSet();renderSettings()};
+$('setReset').onclick=()=>{SM.reset(SET,SET_DEF);saveSet();applyHud();if(window.renderLobby)renderLobby();renderSettings()};
 
 // ---------- phone polish: fullscreen and rotate prompt (#49) ----------
 // the iOS app and a Home Screen install are already full screen, and iPhone has no fullscreen API

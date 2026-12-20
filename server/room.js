@@ -25,15 +25,24 @@ const SELECT_MS = +process.env.SELECT_MS || (TESTING ? 400 : 25000);       // ho
 const LOCKED_MS = process.env.LOCKED_MS != null ? +process.env.LOCKED_MS : (TESTING ? 0 : 3000);   // once everyone has locked in
 const LOAD_MS = +process.env.LOAD_MS || (TESTING ? 1500 : 20000);          // the most the loading screen waits for a slow player
 const READY_HOLD_MS = process.env.READY_HOLD_MS != null ? +process.env.READY_HOLD_MS : (TESTING ? 0 : 1200);   // everyone ready: a moment to see it
+// a ranked lobby waits this long for every player to arrive; a missing player calls the match off.
+// Once everyone is there the hero pick (with its lock-in countdown) begins.
+const RANKED_PICK = +process.env.RANKED_PICK_MS || 45000;
 
-// heroes, spells and modes come from the game files themselves
+// heroes, spells, modes and skin lines come from the game files themselves
 let CATALOG = null;
 function catalog() {
   if (!CATALOG) CATALOG = vm.runInContext(
-    '({heroes:Object.keys(HEROES),spells:Object.keys(SPELLS),lanes:LANE_KEYS,modes:Object.keys(MODES).filter(m=>m!=="brawl"),diffs:Object.keys(DIFF)})', makeContext());
+    '({heroes:Object.keys(HEROES),spells:Object.keys(SPELLS),lanes:LANE_KEYS,modes:Object.keys(MODES).filter(m=>m!=="brawl"),diffs:Object.keys(DIFF),skins:typeof HERO_SKINS==="object"?HERO_SKINS.order:[]})', makeContext());
   return CATALOG;
 }
 
+// A rune page from a client: null (recommended), or {k, s:[0-2, 0-2, 0-2]}. The match checks the keystone itself (RP.norm).
+function cleanRunes(r) {
+  if (!r || typeof r !== 'object' || typeof r.k !== 'string' || r.k.length > 16 || !Array.isArray(r.s) || r.s.length !== 3) return null;
+  const s = r.s.map(v => (v === 0 || v === 1 || v === 2 ? v : 0));
+  return { k: r.k, s };
+}
 const spellOk = (list, k) => typeof k === 'string' && list.includes(k);
 const mateSpell = a => a === 'heal' ? 'flicker' : 'heal';
 // Two distinct catalog spells. A lone spell (old clients) is slot 1; the other slot stays if it still differs.
@@ -61,6 +70,10 @@ class Room {
   constructor(code, o) {
     this.code = code;
     this.pub = !!(o && o.pub);    // open: quick match players can be placed here
+    // ranked: {teams: [[accountId…], [accountId…]], onEnd(room, winner), onCancel(room, dodgerIds)}.
+    // Only those accounts can join, their teams are fixed, and there is no AI: an empty seat cancels the match.
+    this.ranked = o && o.ranked ? o.ranked : null;
+    this.roster = new Map();      // accountId -> team, in a ranked room
     this.created = Date.now();
     this.startAt = 0; this.cd = null;
     this.players = new Map();     // pid -> {pid, name, team, hero, lane, spell, spells, ws, seat, locked, ready}
@@ -70,17 +83,27 @@ class Room {
     this.phaseAt = 0; this.phaseT = null;   // when the pick or the loading screen ends
     this.opts = { mode: 'classic', size: 5, lanes: 4, fog: true, night: true, speed: 1, theme: 'summer', diff: 'normal' };
     this.ctx = null; this.SV = null; this.timer = null; this.emptySince = Date.now();
+    if (this.ranked) {
+      this.ranked.teams.forEach((ids, t) => ids.forEach(id => this.roster.set(id, t)));
+      const size = this.ranked.teams[0].length;
+      Object.assign(this.opts, size === 5 ? { mode: 'classic' } : size === 1 ? { mode: 'duel' } : { mode: 'custom', size, lanes: Math.min(4, size) });
+      this.startAt = Date.now() + RANKED_PICK;
+    }
   }
 
   // ---------- people ----------
   join(ws, msg) {
+    const acct = ws.account || null;
+    if (this.ranked && (!acct || !this.roster.has(acct.id))) return this.err(ws, 'This ranked match is only for the players in it.');
     let p = msg.pid && this.players.get(msg.pid);
-    if (p) { if (p.ws && p.ws !== ws) { try { p.ws.close(4000, 'Opened in another tab') } catch (e) {} } p.ws = ws; p.name = cleanName(msg.name || p.name) }
+    if (p && p.accountId && (!acct || acct.id !== p.accountId)) p = null;   // a signed-in seat is only taken back by the same account
+    if (!p && acct) p = [...this.players.values()].find(o => o.accountId === acct.id) || null;
+    if (p) { if (p.ws && p.ws !== ws) { try { p.ws.close(4000, 'Opened in another tab') } catch (e) {} } p.ws = ws; if (!p.accountId) p.name = cleanName(msg.name || p.name) }
     else {
       if (this.players.size >= MAX_PLAYERS) return this.err(ws, 'This room is full (10 players).');
-      // seats are fixed once heroes lock: someone new watches the loading screen and the match
-      const team = this.state === 'lobby' || this.state === 'select' ? this.openTeam() : -1;
-      p = { pid: newPid(), name: cleanName(msg.name), team, hero: null, lane: null, spell: 'flicker', spells: ['flicker', 'heal'], ws, seat: null, locked: false, ready: false };
+      // seats are fixed once heroes lock: someone new watches the loading screen and the match. Ranked teams come from the match maker.
+      const team = this.ranked ? this.roster.get(acct.id) : this.state === 'lobby' || this.state === 'select' ? this.openTeam() : -1;
+      p = { pid: newPid(), name: cleanName(acct ? acct.name : msg.name), team, hero: null, lane: null, spell: 'flicker', spells: ['flicker', 'heal'], ws, seat: null, locked: false, ready: false, accountId: acct ? acct.id : null };
       this.players.set(p.pid, p);
       if (this.startAt && this.state === 'lobby' && p.team >= 0) this.startAt = Math.max(this.startAt, Date.now() + LATE_JOIN_MS);
     }
@@ -101,6 +124,8 @@ class Room {
     const p = this.players.get(ws.pid); if (!p || p.ws !== ws) return;
     p.ws = null;
     if (this.state === 'match' && p.seat) this.SV.setAI(p.pid, true);   // the hero plays on as AI
+    // leaving a ranked lobby or its hero pick calls the match off (from the loading screen on, the AI plays the hero until they are back)
+    if (this.ranked && (this.state === 'lobby' || this.state === 'select')) return this.cancel([p.accountId]);
     // once the pick has begun a seated player keeps their seat and hero: the AI plays it until they are back
     const keep = p.seat || ((this.state === 'select' || this.state === 'loading') && (p.team === 0 || p.team === 1));
     if (!keep) this.players.delete(p.pid);
@@ -114,7 +139,7 @@ class Room {
   seated() { return [...this.players.values()].filter(p => p.ws && (p.team === 0 || p.team === 1)).length }
   seatsOpen() { return 2 * this.teamSize() - [...this.players.values()].filter(p => p.team === 0 || p.team === 1).length }
   // can quick match place someone here?
-  canQuickJoin() { return this.pub && this.state === 'lobby' && this.players.size < MAX_PLAYERS && this.seatsOpen() > 0 }
+  canQuickJoin() { return this.pub && !this.ranked && this.state === 'lobby' && this.players.size < MAX_PLAYERS && this.seatsOpen() > 0 }
   teamSize() { return this.opts.mode === 'duel' ? 1 : this.opts.mode === 'custom' ? this.opts.size : 5 }
   laneList() { const C = catalog(); if (this.opts.mode === 'duel') return ['upm']; const l = this.opts.mode === 'custom' ? C.lanes.slice(0, this.opts.lanes) : C.lanes; return this.teamSize() >= 3 ? [...l, 'jungle'] : l }
 
@@ -125,6 +150,7 @@ class Room {
     switch (m.t) {
       case 'pick': {
         if (this.state !== 'lobby' && this.state !== 'select') return;
+        if (this.ranked) { if (m.team != null) delete m.team; if (typeof m.name === 'string') delete m.name }   // ranked teams and names are fixed
         const picking = this.state === 'select';   // teams are set; heroes, lanes and spells can still change
         if (picking && m.team !== undefined && m.team !== p.team) this.err(ws, 'Teams are set while heroes are picked.');
         else if (m.team === 0 || m.team === 1) { const n = [...this.players.values()].filter(o => o !== p && o.team === m.team).length; if (n < this.teamSize()) p.team = m.team; else this.err(ws, 'That team is full.') }
@@ -139,11 +165,13 @@ class Room {
           p.spells = pairSpells(C.spells, Array.isArray(m.spells) ? m.spells : m.spell, typeof m.spell === 'string' ? m.spell : p.spell, keep);
           p.spell = p.spells[0];
         }
+        if ('runes' in m) p.runes = cleanRunes(m.runes);
+        if (typeof m.skin === 'string') p.skin = (C.skins || []).includes(m.skin) ? m.skin : 'classic';   // cosmetic only
         if (typeof m.name === 'string') p.name = cleanName(m.name);
         return this.broadcastRoom();
       }
       case 'opts': {
-        if (this.state !== 'lobby' || p.pid !== this.host || !m.opts) return;
+        if (this.state !== 'lobby' || p.pid !== this.host || !m.opts || this.ranked) return;
         const o = m.opts, O = this.opts;
         if (C.modes.includes(o.mode)) O.mode = o.mode;
         if ([1, 2, 3, 4, 5].includes(o.size)) O.size = o.size;
@@ -158,7 +186,7 @@ class Room {
         return this.broadcastRoom();
       }
       case 'start': {
-        if (this.state !== 'lobby' || p.pid !== this.host) return;
+        if (this.state !== 'lobby' || p.pid !== this.host || this.ranked) return;
         const seated = [...this.players.values()].filter(q => q.ws && (q.team === 0 || q.team === 1));
         if (!seated.length) return this.err(ws, 'Pick a team first.');
         return this.beginSelect();   // the hero pick counts down; whoever has not picked by then gets a free hero
@@ -175,7 +203,7 @@ class Room {
         return this.broadcastRoom();
       }
       case 'wait': {   // the host gives an open lobby more time to fill
-        if (this.state !== 'lobby' || p.pid !== this.host || !this.startAt) return;
+        if (this.state !== 'lobby' || p.pid !== this.host || !this.startAt || this.ranked) return;
         this.startAt = Math.min(Date.now() + 120000, this.startAt + 30000);
         return this.broadcastRoom();
       }
@@ -201,6 +229,14 @@ class Room {
   // pick begins (see beginSelect), and AI heroes take every empty seat when the match starts.
   armCountdown() {
     clearTimeout(this.cd); this.cd = null;
+    if (this.ranked) {
+      if (this.state !== 'lobby') return;
+      const now = Date.now(), seated = [...this.players.values()].filter(q => q.team === 0 || q.team === 1);
+      // everyone is here: the hero pick begins shortly (heroes picked in the lobby carry over)
+      if (seated.length === this.roster.size && seated.every(q => q.ws)) this.startAt = Math.min(this.startAt, now + FULL_WAIT);
+      this.cd = setTimeout(() => this.autoStart(), Math.max(0, this.startAt - now));
+      return;
+    }
     if (!this.pub || this.state !== 'lobby' || !this.seated()) { this.startAt = 0; return }
     const now = Date.now();
     if (!this.startAt) this.startAt = now + QUICK_WAIT;
@@ -209,9 +245,14 @@ class Room {
   }
   autoStart() {
     this.cd = null;
-    if (!this.pub || this.state !== 'lobby') return;
+    if ((!this.pub && !this.ranked) || this.state !== 'lobby') return;
     if (Date.now() < this.startAt - 20) return this.armCountdown();
     const seated = [...this.players.values()].filter(q => q.ws && (q.team === 0 || q.team === 1));
+    if (this.ranked) {   // everyone has to be here: a missing player calls the match off
+      const here = new Set(seated.map(q => q.accountId));
+      const missing = [...this.roster.keys()].filter(id => !here.has(id));
+      if (missing.length) return this.cancel(missing);
+    }
     if (!seated.length) { this.startAt = 0; return this.broadcastRoom() }
     this.beginSelect();
   }
@@ -238,7 +279,7 @@ class Room {
     if (this.state !== 'select') return;
     clearTimeout(this.phaseT); this.phaseT = null;
     const seated = this.seatedAll();
-    if (!seated.some(q => q.ws)) return this.toLobby();   // every player left during the pick
+    if (!seated.some(q => q.ws)) return this.ranked ? this.cancel(seated.map(q => q.accountId)) : this.toLobby();   // every player left during the pick
     const C = catalog(), taken = new Set(seated.map(q => q.hero).filter(Boolean));
     for (const q of seated) {
       if (!q.hero) { const free = C.heroes.filter(k => !taken.has(k)); q.hero = free[testIndex(free.length)]; taken.add(q.hero) }
@@ -259,7 +300,7 @@ class Room {
     if (this.state !== 'loading') return;
     clearTimeout(this.phaseT); this.phaseT = null; this.phaseAt = 0;
     const seated = this.seatedAll();
-    if (!seated.some(q => q.ws)) return this.toLobby();
+    if (!seated.some(q => q.ws)) return this.ranked ? this.cancel(seated.map(q => q.accountId)) : this.toLobby();   // everyone left before the start
     this.startMatch(seated);
   }
 
@@ -270,7 +311,7 @@ class Room {
     this.ctx = makeContext();
     this.SV = vm.runInContext('SV', this.ctx);
     const lanes = this.laneList();
-    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells })));
+    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, skin: q.skin, runes: q.runes || null })));
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     // someone who dropped out during the pick or the loading screen: the AI plays their hero until they are back
@@ -326,26 +367,46 @@ class Room {
       p.needFull = false;
       ws.send('{"t":"s","s":' + s + ',"e":[' + parts.join(',') + ']}');
     }
-    if (this.SV.over != null && !this.endAt) this.endAt = Date.now() + END_HOLD_MS;
+    if (this.SV.over != null && !this.endAt) {
+      this.endAt = Date.now() + END_HOLD_MS;
+      if (this.ranked && !this.reported) {
+        this.reported = true;
+        const teams = [0, 1].map(t => (this.seats || []).filter(s => s.team === t).map(s => (this.players.get(s.pid) || {}).accountId).filter(Boolean));
+        try { this.ranked.onEnd && this.ranked.onEnd(this, this.SV.over, teams) } catch (e) { console.error('room', this.code, 'ranked result failed:', e) }
+      }
+    }
     if (this.endAt && Date.now() > this.endAt) this.toLobby();
   }
   toLobby() {
     clearTimeout(this.timer); this.timer = null;
     clearTimeout(this.phaseT); this.phaseT = null; this.phaseAt = 0;
+    if (this.ranked) {   // a ranked room is used for one match only
+      for (const p of this.players.values()) { this.send(p.ws, { t: 'ranked', state: 'over', code: this.code }); if (p.ws && p.ws.room === this) p.ws.room = null }
+      return this.close();
+    }
     this.state = 'lobby'; this.ctx = null; this.SV = null; this.seats = null; this.endAt = 0; this.startAt = 0;
     for (const p of [...this.players.values()]) { p.seat = null; p.locked = false; p.ready = false; if (!p.ws) this.players.delete(p.pid) }
     if (this.host && !this.players.has(this.host)) { const n = [...this.players.values()][0]; this.host = n ? n.pid : null }
     this.broadcastRoom();
   }
-  close() { clearTimeout(this.timer); clearTimeout(this.cd); clearTimeout(this.phaseT); this.state = 'closed'; this.ctx = null; this.SV = null }
+  close() { clearTimeout(this.timer); clearTimeout(this.cd); clearTimeout(this.phaseT); this.state = 'closed'; this.ctx = null; this.SV = null; this.emptySince = this.emptySince || Date.now() }
+  // a ranked lobby or hero pick that cannot go on: tell everyone, and let the server put the others back in the queue
+  cancel(dodgers) {
+    if (this.state !== 'lobby' && this.state !== 'select' && this.state !== 'loading') return;
+    const ids = (dodgers || []).filter(Boolean);
+    for (const p of this.players.values()) { this.send(p.ws, { t: 'ranked', state: 'cancelled', you: ids.includes(p.accountId) }); if (p.ws && p.ws.room === this) p.ws.room = null }
+    this.close();
+    try { this.ranked.onCancel && this.ranked.onCancel(this, ids) } catch (e) { console.error('room', this.code, 'ranked cancel failed:', e) }
+  }
 
   // ---------- sending ----------
   roomInfo() {
     return { t: 'room', code: this.code, host: this.host, state: this.state, opts: this.opts, size: this.teamSize(), lanes: this.laneList(),
-      pub: this.pub, startIn: this.startAt ? Math.max(0, this.startAt - Date.now()) : 0,
+      pub: this.pub, ranked: !!this.ranked, startIn: this.startAt ? Math.max(0, this.startAt - Date.now()) : 0,
       // ms left to lock in heroes, or the most the loading screen still waits
       lockIn: this.state === 'select' ? Math.max(0, this.phaseAt - Date.now()) : 0, loadIn: this.state === 'loading' ? Math.max(0, this.phaseAt - Date.now()) : 0,
-      players: [...this.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, hero: p.hero, lane: p.lane, spell: p.spell, spells: p.spells || [p.spell || 'flicker', 'heal'], online: !!p.ws, n: p.seat ? p.seat.n : 0, locked: !!p.locked, ready: !!p.ready })) };
+      players: [...this.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, hero: p.hero, lane: p.lane, spell: p.spell, spells: p.spells || [p.spell || 'flicker', 'heal'], online: !!p.ws, n: p.seat ? p.seat.n : 0, locked: !!p.locked, ready: !!p.ready,
+        acct: !!p.accountId, rank: this.ranked && this.ranked.rankOf ? this.ranked.rankOf(p.accountId) : undefined })) };
   }
   broadcastRoom() { this.armCountdown(); const s = JSON.stringify(this.roomInfo()); for (const p of this.players.values()) if (p.ws && p.ws.readyState === 1) p.ws.send(s) }
   send(ws, o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)) }

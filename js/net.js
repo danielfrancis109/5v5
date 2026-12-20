@@ -20,12 +20,12 @@ function connect(first) {
   if (!SERVER) { NET.err = 'Online play needs the game server. Open the game from its web address.'; return renderOnline() }
   if (NET.ws) { try { NET.ws.onclose = null; NET.ws.close() } catch (e) {} }
   const ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/ws'); NET.ws = ws;
-  ws.onopen = () => { NET.retry = 0; NET.err = ''; first(ws) };
+  ws.onopen = () => { NET.retry = 0; NET.err = ''; if (window.ACCOUNT) ACCOUNT.onOpen(send); first(ws) };   // signed in: say so first (js/account.js)
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch (x) { return } onMsg(m) };
   ws.onclose = ev => {
     if (NET.ws !== ws) return; NET.ws = null;
     if (ev.code === 4000) { NET.err = 'This room is open in another tab.'; NET.code = null; return renderOnline() }
-    if (!NET.code) return renderOnline();
+    if (!NET.code) { if (window.ACCOUNT) ACCOUNT.queue = null; return renderOnline() }
     // try again, and take the hero back if a match is on
     NET.retry++; if (NET.retry > 8) { NET.err = 'Lost the connection to the server.'; if (G.net) UI.banner('Connection lost'); return renderOnline() }
     if (G.net && G.running) UI.flash('Reconnecting…'); NET.err = 'Reconnecting…'; renderOnline();
@@ -42,6 +42,7 @@ function onMsg(m) {
     case 'start': return beginMatch(m);
     case 's': return onSnap(m);
     case 'pong': NET.pingMs = Math.round(performance.now() - m.c); return;
+    case 'auth': case 'rq': case 'ranked': if (window.ACCOUNT) ACCOUNT.onMsg(m); return;   // accounts and ranked: js/account.js
   }
 }
 setInterval(() => { if (NET.ws && NET.code) send({t: 'ping', c: performance.now()}) }, 3000);
@@ -78,6 +79,7 @@ function phase() {
 const SCR = window.SCREENS; if (SCR && !SCR.includes('online')) SCR.push('online');
 function showOnline() { uiShow('online'); renderOnline() }
 window.showOnline = showOnline;
+window.renderOnlineNow = () => renderOnline();
 function spellPair(me) {
   const a = me && me.spells && me.spells[0] || me && me.spell || 'flicker';
   let b = me && me.spells && me.spells[1] || (a === 'heal' ? 'flicker' : 'heal');
@@ -90,11 +92,13 @@ function spellRows(me, C) {
   const d0 = SPELLS[cur[0]], d1 = SPELLS[cur[1]];
   return row(0) + (d0 ? `<small class="onMode">${esc(d0.d)}</small>` : '') + row(1) + (d1 ? `<small class="onMode">${esc(d1.d)}</small>` : '');
 }
+// the rune page goes with a team or hero pick, so the server always has the one picked on this device
+const withRunes = m => (typeof RP !== 'undefined' ? Object.assign(m, {runes: RP.payload()}) : m);
 function renderOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
   if (!R || !NET.code) {
-    el.innerHTML = `${err}<div class="onCard"><label>Your name<input id="onName" maxlength="16" value="${esc(store.get('name', ''))}" placeholder="Player"></label>
+    el.innerHTML = `${err}${window.ACCOUNT ? ACCOUNT.card() : ''}<div class="onCard"><label>Your name<input id="onName" maxlength="16" value="${esc(store.get('name', ''))}" placeholder="Player"></label>
       <button class="cta" data-on="quick">Quick match</button><small>Puts you in an open lobby with other players, or starts one. The match starts on a short countdown, and AI heroes fill the empty seats.</small></div>
       <div class="onCard"><button class="back" data-on="create">Create a lobby</button><small>Your own lobby with a link to send to friends. You choose whether quick match players can join too.</small></div>
       <div class="onCard"><label>Room code<input id="onCode" maxlength="5" autocapitalize="characters" placeholder="ABCDE"></label><button class="back" data-on="join">Join</button></div>`;
@@ -104,10 +108,10 @@ function renderOnline() {
   const taken = new Set(R.players.filter(p => p.pid !== NET.pid && p.hero).map(p => p.hero)), O = R.opts;
   const chip = (on, attr, label) => `<button aria-pressed="${!!on}" ${attr}>${label}</button>`;
   const team = t => { const ps = R.players.filter(p => p.team === t), ai = Math.max(0, R.size - ps.length);
-    return `<div class="onTeam t${t}"><h3>${t ? 'Red team' : 'Blue team'} <small>${ps.length} of ${R.size}</small></h3>${ps.map(p => `<div class="onP${p.pid === NET.pid ? ' you' : ''}${p.online ? '' : ' off'}">${p.hero ? `<span class="onA">${portrait(HEROES[p.hero])}</span>` : '<span class="onA none">?</span>'}<b>${esc(p.name)}${p.pid === R.host ? ' <small>host</small>' : ''}</b><small>${p.hero ? esc(HEROES[p.hero].name) : 'Picking…'}${p.lane ? ' · ' + esc(LANE_N[p.lane] || '') : ''}${R.state === 'select' ? (p.locked ? ' · <span class="lk">Locked in</span>' : p.online ? '' : ' · Offline') : ''}</small></div>`).join('')}
-      ${ai ? `<div class="onP ai"><span class="onA none">AI</span><small>${ai} AI hero${ai > 1 ? 'es' : ''}</small></div>` : ''}${me.team !== t && R.state === 'lobby' ? `<button class="back" data-on="team" data-v="${t}">Join ${t ? 'red' : 'blue'}</button>` : ''}</div>` };
+    return `<div class="onTeam t${t}"><h3>${t ? 'Red team' : 'Blue team'} <small>${ps.length} of ${R.size}</small></h3>${ps.map(p => `<div class="onP${p.pid === NET.pid ? ' you' : ''}${p.online ? '' : ' off'}">${p.hero ? `<span class="onA">${portrait(HEROES[p.hero])}</span>` : '<span class="onA none">?</span>'}<b>${esc(p.name)}${p.pid === R.host && !R.ranked ? ' <small>host</small>' : ''}${p.rank ? ` <small class="acRank">${esc(p.rank)}</small>` : ''}</b><small>${p.hero ? esc(HEROES[p.hero].name) : 'Picking…'}${p.lane ? ' · ' + esc(LANE_N[p.lane] || '') : ''}${R.state === 'select' ? (p.locked ? ' · <span class="lk">Locked in</span>' : p.online ? '' : ' · Offline') : ''}</small></div>`).join('')}
+      ${ai ? `<div class="onP ai"><span class="onA none">AI</span><small>${ai} AI hero${ai > 1 ? 'es' : ''}</small></div>` : ''}${me.team !== t && R.state === 'lobby' && !R.ranked ? `<button class="back" data-on="team" data-v="${t}">Join ${t ? 'red' : 'blue'}</button>` : ''}</div>` };
   const watchers = R.players.filter(p => p.team !== 0 && p.team !== 1);
-  const opts = host && R.state === 'lobby' ? `<div class="chips">${C.modes ? C.modes.map(k => chip(O.mode === k, `data-on="opt" data-k="mode" data-v="${k}"`, esc(MODES[k].n))).join('') : ''}</div>
+  const opts = host && R.state === 'lobby' && !R.ranked ? `<div class="chips">${C.modes ? C.modes.map(k => chip(O.mode === k, `data-on="opt" data-k="mode" data-v="${k}"`, esc(MODES[k].n))).join('') : ''}</div>
     ${O.mode === 'custom' ? `<div class="chips"><span class="lab">Team size</span>${[1, 2, 3, 4, 5].map(v => chip(O.size === v, `data-on="opt" data-k="size" data-v="${v}"`, v + 'v' + v)).join('')}</div>
       <div class="chips"><span class="lab">Lanes</span>${[1, 2, 3, 4].map(v => chip(O.lanes === v, `data-on="opt" data-k="lanes" data-v="${v}"`, v)).join('')}</div>
       <div class="chips"><span class="lab">Fog of war</span>${chip(O.fog, 'data-on="opt" data-k="fog" data-v="true"', 'On')}${chip(!O.fog, 'data-on="opt" data-k="fog" data-v="false"', 'Off')}<span class="lab">Day and night</span>${chip(O.night, 'data-on="opt" data-k="night" data-v="true"', 'On')}${chip(!O.night, 'data-on="opt" data-k="night" data-v="false"', 'Off')}</div>
@@ -120,23 +124,24 @@ function renderOnline() {
   const picking = R.state === 'select', locked = picking && me.locked;
   const lockRow = picking ? `<p class="onMode onCdRow onLockRow"><b id="onLockCd"${R.lockIn <= 5000 ? ' class="hot"' : ''}>${lockText()}</b>${seated ? (locked ? 'Locked in. Waiting for the other players.' : 'Pick your hero and lock in. When the time runs out, your pick locks in, or you get a free hero.') : 'Players are locking in their heroes.'}</p>` : '';
   const pick = seated && (R.state === 'lobby' || picking) ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
-    ${spellRows(me, C)}
+    ${spellRows(me, C)}${window.rpLobbyHTML ? rpLobbyHTML(me.hero) : ''}
     <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}${locked && me.hero !== k ? ' lockedpick' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) || locked ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
   // starting opens the hero pick, where everyone gets time to pick and lock in
   const blocked = !ready.length ? 'Join a team to start' : '';
   const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdNow}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';
-  const pubRow = R.state !== 'lobby' ? '' : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
+  const pubRow = R.state !== 'lobby' && !(R.ranked && R.state === 'select') ? '' : R.ranked ? `<p class="onMode"><b>Ranked match, ${R.size}v${R.size}.</b> ${R.state === 'lobby' ? 'The hero pick starts once everyone has arrived. ' : ''}Leaving before heroes lock in calls the match off for everyone and keeps you out of ranked for 5 minutes.</p>` : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
     : `<p class="onMode">${R.pub ? 'Open lobby: players looking for a quick match are placed here.' : 'Friends-only lobby: people join with the link.'}</p>`;
   const myHero = me.hero && HEROES[me.hero];
-  const foot = R.state === 'match' ? `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`
+  const foot = R.state === 'match' ? (R.ranked ? '<button class="cta" data-on="watch">Back to the match</button>' : `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`)
     : R.state === 'loading' ? `<p class="onMode">Heroes are locked in. Loading the match…</p>`
     : picking ? (seated && !locked ? `<button class="cta" data-on="lock" ${myHero ? '' : 'disabled'}>${myHero ? 'Lock in ' + esc(myHero.name) : 'Pick a hero to lock in'}</button>` : '')
+    : R.ranked ? '<p class="onMode">The hero pick starts once everyone is here. You can pick a hero now if you like.</p>'
     : host ? `${R.startIn ? '<button class="back" data-on="wait">More time</button>' : ''}<button class="cta" data-on="start" ${blocked ? 'disabled' : ''}>${blocked || (R.startIn ? 'Start now' : 'Start match')}</button>`
     : `<p class="onMode">${R.startIn ? 'Pick a hero now if you like. Everyone gets time to lock in before the match.' : blocked || 'Waiting for the host to start'}</p>`;
-  el.innerHTML = `${err}<div class="onShare"><div><small>Room</small><b>${esc(R.code)}</b></div><input readonly value="${esc(roomLink())}" aria-label="Room link"><button class="back" data-on="copy">Copy link</button>${navigator.share ? '<button class="back" data-on="share">Share</button>' : ''}${NET.pingMs ? `<small>${NET.pingMs} ms</small>` : ''}</div>
+  el.innerHTML = `${err}<div class="onShare"${R.ranked ? ' hidden' : ''}><div><small>Room</small><b>${esc(R.code)}</b></div><input readonly value="${esc(roomLink())}" aria-label="Room link"><button class="back" data-on="copy">Copy link</button>${navigator.share ? '<button class="back" data-on="share">Share</button>' : ''}${NET.pingMs ? `<small>${NET.pingMs} ms</small>` : ''}</div>
     ${pubRow}${cd}${lockRow}${opts}<div class="onTeams">${team(0)}${team(1)}</div>${watchers.length ? `<p class="onMode">Watching: ${watchers.map(p => esc(p.name)).join(', ')}</p>` : ''}${seated || R.state !== 'lobby' ? '' : '<p class="onMode">Pick a team to play.</p>'}
-    ${pick}<div class="dfoot onFoot">${seated && R.state === 'lobby' ? `<button class="back" data-on="team" data-v="-1">Watch instead</button>` : ''}${foot}</div>`;
+    ${pick}<div class="dfoot onFoot">${seated && R.state === 'lobby' && !R.ranked ? `<button class="back" data-on="team" data-v="-1">Watch instead</button>` : ''}${foot}</div>`;
 }
 // the countdown of an open lobby, from the server's last word on it
 function cdText() { const R = NET.room; if (!R || !R.startIn) return ''; const s = Math.max(0, Math.ceil((R.startIn - (performance.now() - NET.roomAt)) / 1000)); return s ? 'Match starts in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '.' : 'Starting…' }
@@ -157,9 +162,10 @@ document.addEventListener('click', e => {
     if (k === 'join' && code.length < 4) { NET.err = 'Type the room code from the link.'; return renderOnline() }
     NET.err = ''; connect(() => send(k !== 'join' ? {t: k, name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
   }
-  else if (k === 'team') send({t: 'pick', team: +v});
-  else if (k === 'hero') send({t: 'pick', hero: v, lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
+  else if (k === 'team') send(withRunes({t: 'pick', team: +v}));
+  else if (k === 'hero') send(withRunes({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]}));
   else if (k === 'lane') send({t: 'pick', lane: v});
+  else if (k === 'runes' && window.rpPick) send({t: 'pick', runes: rpPick(v)});
   else if (k === 'spell') {
     const mine = (R.players.find(p => p.pid === NET.pid) || {});
     const cur = spellPair(mine);
@@ -181,8 +187,8 @@ document.addEventListener('click', e => {
 $('onBack').addEventListener('click', () => { leaveRoom(); uiShow('lobby') });
 $('onlineB').addEventListener('click', () => { NET.err = ''; showOnline() });
 // after a match, the result screen leads back to the room instead of the lobby
-document.addEventListener('click', e => { const b = e.target.closest('#again,#ovAgain,#quit'); if (!b || !NET.code) return;
-  e.stopImmediatePropagation(); e.preventDefault();
+document.addEventListener('click', e => { const b = e.target.closest('#again,#ovAgain,#quit'); if (!b || !(NET.code || NET.afterRanked)) return;
+  e.stopImmediatePropagation(); e.preventDefault(); NET.afterRanked = false;
   if (b.id === 'quit') { leaveRoom(); G.running = false; uiShow('lobby'); return }
   endNet(); G.running = false; showOnline() }, true);
 
