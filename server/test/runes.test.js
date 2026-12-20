@@ -159,7 +159,7 @@ test('draft row and editor: pick Recommended or a page, build a page, rename, us
       els.runes.onclick(ev({rp:'0'}));const picked=D.sel;els.runes.onclick(ev({rp:'-1'}));
       return{row0,made,ed0,used,row1,me,afterDel,picked,back:D.sel}}
     finally{document.getElementById=gid;window.renderDraft=rd;D.pages=keep.pages;D.sel=keep.sel;localStorage.removeItem('aa_runepages')}})()`);
-  assert.ok(/aria-pressed="true" data-rp="-1">Recommended/.test(r.row0) && /Edit pages/.test(r.row0) && /Stoneheart/.test(r.row0), 'the draft row starts on Recommended');
+  assert.ok(/<option value="-1" selected>Recommended/.test(r.row0) && /data-rpsel/.test(r.row0) && /Edit pages/.test(r.row0) && /Stoneheart/.test(r.row0), 'the draft row is a Runes dropdown that starts on Recommended');
   assert.strictEqual(r.made, 1, 'opening the editor with no pages makes one');
   assert.ok((r.ed0.match(/class="rpK[ "]/g) || []).length === 6 && /Stat shards/.test(r.ed0), 'six keystones and the shard rows');
   assert.deepStrictEqual(r.used.page.s, [1, 0, 2]); assert.strictEqual(r.used.page.k, 'ember');

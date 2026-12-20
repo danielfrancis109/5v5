@@ -122,7 +122,7 @@ cv.addEventListener('pointerdown',e=>{if(!G.running)return;const r=mmRect();if(e
 cv.addEventListener('pointermove',e=>{if(!G.look)return;const r=mmRect();G.look={x:Math.max(0,Math.min(1,(e.clientX-r.x)/r.s))*W,y:Math.max(0,Math.min(1,(e.clientY-r.y)/r.s))*H}});
 const mmEnd=()=>{if(mmHold){clearTimeout(mmHold.t);mmHold=null}G.look=null};cv.addEventListener('pointerup',mmEnd);cv.addEventListener('pointercancel',mmEnd);
 
-// difficulty picker in the draft screen
+// difficulty picker in the draft screen: a dropdown first in the options grid
 {const _rm=renderModes;renderModes=function(rush){_rm(rush);const cu=document.getElementById('custom');if(rush||!cu)return;
-  cu.insertAdjacentHTML('beforeend',`<div class="chips"><span class="lab">AI difficulty</span>${['easy','normal','hard'].map(d=>`<button aria-pressed="${SET.diff===d}" data-diff="${d}">${d[0].toUpperCase()+d.slice(1)}</button>`).join('')}</div>`)}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-diff]');if(b){SET.diff=b.dataset.diff;saveSet();renderModes(false)}});
+  cu.insertAdjacentHTML('afterbegin',FLD.sel('AI difficulty','data-fdiff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],SET.diff))}}
+document.addEventListener('change',e=>{const s=e.target&&e.target.closest&&e.target.closest('[data-fdiff]');if(s){SET.diff=s.value;saveSet()}});

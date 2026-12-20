@@ -116,13 +116,13 @@ const overlaps=(A,B)=>!!(A&&B&&A.x<B.x+B.w&&B.x<A.x+A.w&&A.y<B.y+B.h&&B.y<A.y+A.
 // lobby size: you plus 3, 5 or 7 AI rivals (saved as the number of commanders)
 let size=store.get('wtn',4),level=store.get('wtlv','normal');if(!WT.LOBBY.includes(size))size=4;
 function openSetup(){showScreen('wt');
-  $('wtSize').innerHTML=WT.LOBBY.map(n=>`<button type="button" data-n="${n}" aria-pressed="${n===size}">${n-1} rivals</button>`).join('');
-  $('wtLv').innerHTML=['easy','normal','hard'].map(l=>`<button type="button" data-l="${l}" aria-pressed="${l===level}">${l[0].toUpperCase()+l.slice(1)} AI</button>`).join('');
+  $('wtSize').innerHTML=FLD.seg('Lobby size',WT.LOBBY.map(n=>[n,(n-1)+' rivals']),size,n=>`data-n="${n}"`);
+  $('wtLv').innerHTML=FLD.seg("Rivals' skill",['easy','normal','hard'].map(l=>[l,l[0].toUpperCase()+l.slice(1)+' AI']),level,l=>`data-l="${l}"`);
   const r=store.get('wtrec',{games:0,wins:0,top:0,best:0});
   $('wtRec').textContent=r.games?`${r.games} played · ${r.wins} won · best place ${r.best||'-'} · top half ${r.top} times`:'No games played yet.'}
 function wireSetup(){
-  $('wtSize').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;size=+b.dataset.n;store.set('wtn',size);for(const x of $('wtSize').children)x.setAttribute('aria-pressed',x===b)};
-  $('wtLv').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;level=b.dataset.l;store.set('wtlv',level);for(const x of $('wtLv').children)x.setAttribute('aria-pressed',x===b)};
+  $('wtSize').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;size=+b.dataset.n;store.set('wtn',size);for(const x of $('wtSize').querySelectorAll('[data-n]'))x.setAttribute('aria-pressed',x===b)};
+  $('wtLv').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;level=b.dataset.l;store.set('wtlv',level);for(const x of $('wtLv').querySelectorAll('[data-l]'))x.setAttribute('aria-pressed',x===b)};
   $('wtGo').onclick=()=>start();
   $('wtOpen').onclick=openSetup}
 

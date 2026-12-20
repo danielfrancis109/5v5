@@ -71,12 +71,17 @@ function setupMatch(o){const M=MODES[o.mode]||MODES.classic,custom=o.mode==='cus
     const mine=[...roles];const mi=mine.indexOf(lane);if(mi>=0)mine.splice(mi,1);else mine.pop();for(let i=0;i<size-1;i++)G.units.push(mkHero(pick(),0,true,mine[i]||L[0]));for(let i=0;i<size;i++)G.units.push(mkHero(pick(),1,true,roles[i]||L[0]));
     if(o.mode==='brawl')for(const h of heroes()){h.gold=1200;h.lv=4;h.sp=3;calc(h);if(h.ai)aiLearn(h);h.hp=h.maxHp;h.sh=h.st.sh;if(h.ai)aiSpend&&(h.pts=3,aiSpend(h));else h.pts=3}}
   return hero}
+// lanes you can start in for the picked mode (the Position dropdown in the draft screen)
+function lanesAllowed(){const c=matchOpts;if(c.mode==='custom'){const L=LANE_KEYS.slice(0,c.lanes);return c.size>=3?[...L,'jungle']:L}const M=MODES[c.mode]||MODES.classic;return M.lanes?M.lanes.slice():[...LANE_KEYS,'jungle']}
+// the setup screen: modes as one segmented strip, every option as a small dropdown (js/fields.js)
 function renderModes(rush){const el=document.getElementById('modes'),cu=document.getElementById('custom');if(!el)return;el.hidden=cu.hidden=!!rush;if(rush)return;
-  el.innerHTML=Object.entries(MODES).map(([k,m])=>`<button aria-pressed="${k===matchOpts.mode}" data-mode="${k}">${m.n}</button>`).join('')+`<small class="spd">${MODES[matchOpts.mode].d}</small>`;
-  const c=matchOpts,ch=(lab,key,vals,fmt)=>`<div class="chips"><span class="lab">${lab}</span>${vals.map(v=>`<button aria-pressed="${c[key]===v}" data-opt="${key}" data-v="${v}">${fmt?fmt(v):v}</button>`).join('')}</div>`;
-  cu.innerHTML=(c.mode==='custom'?ch('Team size','size',[1,2,3,4,5],v=>v+'v'+v)+ch('Lanes','lanes',[1,2,3,4])+ch('Fog of war','fog',[true,false],v=>v?'On':'Off')+ch('Day and night','night',[true,false],v=>v?'On':'Off')+ch('Game speed','speed',[1,1.5,2],v=>v+'x'):'')+ch('Map','theme',['summer','snow'],v=>v==='snow'?'Winter':'Summer');
-  const lanesOn=c.mode==='custom'?LANE_KEYS.slice(0,c.lanes):MODES[c.mode].lanes;const lb=document.getElementById('lanes');lb.hidden=c.mode==='duel'||c.mode==='brawl';
-  for(const b of lb.querySelectorAll('[data-l]'))b.hidden=lanesOn?!(lanesOn.includes(b.dataset.l)||(b.dataset.l==='jungle'&&c.mode==='custom'&&c.size>=3)):false;
-  document.getElementById('dTitle').textContent=MODES[c.mode].n+(c.mode==='brawl'?': your hero is picked at random':': pick your hero'+(c.mode==='duel'?'':' and position'))}
-document.addEventListener('click',e=>{const m=e.target.closest('[data-mode]'),o=e.target.closest('[data-opt]');if(m){matchOpts.mode=m.dataset.mode;renderModes()}
-  if(o){const k=o.dataset.opt,v=o.dataset.v;matchOpts[k]=v==='true'?true:v==='false'?false:isNaN(+v)?v:+v;renderModes()}});
+  const c=matchOpts,F=FLD,M=MODES[c.mode]||MODES.classic;
+  el.innerHTML=F.seg('Game mode',Object.entries(MODES).map(([k,m])=>[k,m.n]),c.mode,k=>`data-mode="${k}"`,'modeseg');
+  const ch=(lab,key,vals,fmt)=>F.sel(lab,`data-fopt="${key}"`,vals.map(v=>[v,fmt?fmt(v):v]),c[key]);
+  cu.innerHTML=ch('Map','theme',['summer','snow'],v=>v==='snow'?'Winter':'Summer')+(c.mode==='custom'?ch('Team size','size',[1,2,3,4,5],v=>v+'v'+v)+ch('Lanes','lanes',[1,2,3,4],v=>v+(v>1?' lanes':' lane'))+ch('Fog of war','fog',[true,false],v=>v?'On':'Off')+ch('Day and night','night',[true,false],v=>v?'On':'Off')+ch('Game speed','speed',[1,1.5,2],v=>v+'x'):'');
+  document.getElementById('lanes').hidden=c.mode==='duel'||c.mode==='brawl';
+  document.getElementById('dTitle').textContent=M.n;const sub=document.getElementById('dSub');if(sub)sub.textContent=M.d}
+// a change of mode can change the lanes, the hero grid (hidden in Brawl) and the footer, so the whole screen redraws
+const refreshSetup=()=>{if(typeof window.renderDraft==='function')window.renderDraft();else renderModes()};
+document.addEventListener('click',e=>{const m=e.target.closest('[data-mode]');if(m&&m.closest('#modes')){matchOpts.mode=m.dataset.mode;refreshSetup()}});
+document.addEventListener('change',e=>{const s=e.target&&e.target.closest&&e.target.closest('[data-fopt]');if(!s)return;matchOpts[s.dataset.fopt]=FLD.parse(s.value);refreshSetup()});

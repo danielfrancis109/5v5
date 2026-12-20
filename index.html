@@ -485,9 +485,11 @@ h1,h2,h3{text-wrap:balance}
 </div>
 <div id="detail" hidden></div>
 <div id="draft" class="screen" hidden>
-  <div class="bar"><button class="back" data-go="lobby">Back</button><h1 id="dTitle">Pick</h1></div>
-  <div class="chips" id="modes"></div><div id="custom"></div><div class="chips" id="lanes"></div><div class="chips" id="spells"></div><div class="chips" id="runes"></div><div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
-  <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button">Ban &amp; draft</button><span id="dLock" class="lockcd" aria-live="off"></span><button class="cta" id="dGo">Lock in</button></div>
+  <div class="bar"><button class="back" data-go="lobby">Back</button><div class="dHead"><h1 id="dTitle">Pick</h1><small id="dSub"></small></div></div>
+  <div id="modes"></div>
+  <div class="fgrid" id="dOpts"><div id="custom"></div><div id="lanes"></div><div id="spells"></div><div id="runes"></div></div>
+  <div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
+  <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button" aria-label="Ban and draft">Ban<span class="dBanW"> &amp; draft</span></button><span id="dLock" class="lockcd" aria-live="off"></span><button class="cta" id="dGo">Lock in</button></div>
 </div>
 <div id="ascent" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Ascent</h1></div><div id="ascBody"></div></div>
 <div id="runeEd" class="screen" hidden>
@@ -507,8 +509,8 @@ h1,h2,h3{text-wrap:balance}
   <div class="bar"><button class="back" data-go="mini">Back</button><h1>War Table</h1></div>
   <div class="wtsetup">
     <p class="cbmeta">Every commander starts with 100 health. Each round you buy heroes from your shop and place them, and they fight a rival's table on their own. Lose and you take damage. The last commander standing wins.</p>
-    <h2 class="cbh2">Lobby size</h2><div class="chips" id="wtSize"></div>
-    <h2 class="cbh2">Rivals' skill</h2><div class="chips" id="wtLv"></div>
+    <div class="wtopts"><div><h2 class="cbh2">Lobby size</h2><div id="wtSize"></div></div>
+    <div><h2 class="cbh2">Rivals' skill</h2><div id="wtLv"></div></div></div>
     <p class="cbmeta" id="wtRec"></p>
     <div class="cbact"><button class="cta" id="wtGo" type="button">Start</button></div>
     <ul class="wtrules">
@@ -564,7 +566,7 @@ h1,h2,h3{text-wrap:balance}
   <div class="cbtop"><div><h2 class="cbh2">Your deck</h2><p class="cbmeta" id="cbAvg"></p></div>
     <div class="cbact"><button class="back" id="cbAuto" type="button">Build one for me</button><button class="cta" id="cbGo" type="button">Battle</button></div></div>
   <div class="cbdeck" id="cbDeck"></div>
-  <div class="chips" id="cbLv"></div><p class="cbmeta" id="cbRec"></p>
+  <div id="cbLv"></div><p class="cbmeta" id="cbRec"></p>
   <div class="cbwrap"><div><div class="tabs" id="cbTabs"></div><div class="cbgrid" id="cbGrid"></div></div><aside id="cbInfo"></aside></div>
 </div>
 <div id="cbplay" class="screen" hidden><canvas id="cbc"></canvas>
@@ -1362,10 +1364,84 @@ html{color-scheme:dark}
 .ultd::before{content:"10";position:absolute;left:12px;top:50%;translate:0 -50%;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 14px Cinzel,serif;color:#1b140c;background:radial-gradient(circle at 35% 30%,#fff,var(--uc,#ffcf5a) 55%,color-mix(in srgb,var(--uc,#ffcf5a) 50%,#000));box-shadow:0 0 16px var(--uc,#ffcf5a)}
 .ultd b{font:700 19px var(--display,Cinzel),serif}.ultd small{color:var(--uc,#ffcf5a);font-weight:700}.ultd span{color:#e2d4b8}
 @media (prefers-reduced-motion:reduce){#featUlt,#featUlt .ub,#bU.ready{animation:none!important}}
+
+/* ---------- compact setup controls (js/fields.js) ----------
+   Setup screens use small dropdowns, one segmented strip for a short choice, and spell slots
+   that open a picker sheet, so a phone shows every option on one screen. */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(calc(50% - 4px),170px),1fr));gap:6px 8px;margin:6px 0 10px;max-width:900px}
+#dOpts>div{display:contents}
+.fld{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:50px;margin:0;padding:5px 30px 5px 11px;border-radius:12px;
+  border:1px solid rgba(214,176,96,.42);background:linear-gradient(180deg,rgba(255,236,196,.09),rgba(14,10,12,.9));box-shadow:inset 0 1px 0 rgba(255,236,196,.16);
+  text-align:left;color:var(--ink);font:inherit}
+label.fld{justify-content:flex-start}
+.fld:hover{border-color:rgba(255,224,150,.72)}
+.fld>span{position:relative;z-index:1;display:block;font:700 11px/1.25 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#cbb994;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld>b{display:block;font:700 17px/1.2 'Barlow Condensed',system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld select{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:19px 30px 4px 11px;border:0;border-radius:12px;background:transparent;color:var(--ink);
+  font:700 17px/1.2 'Barlow Condensed',system-ui,sans-serif;-webkit-appearance:none;appearance:none;cursor:pointer;text-overflow:ellipsis}
+.fld select:focus{outline:none}.fld select option{background:#1b1612;color:#f6edd8}
+.fld:focus-within,button.fld:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.fld::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-6px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg);pointer-events:none}
+.fldb::after{margin-top:-4px;transform:rotate(-45deg)}
+.fld.wide{grid-column:1/-1}
+.seg{display:flex;gap:3px;padding:3px;margin:0 0 6px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;border-radius:13px;
+  border:1px solid rgba(214,176,96,.42);background:rgba(8,6,8,.66);box-shadow:inset 0 1px 0 rgba(255,236,196,.12)}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;min-height:38px;padding:2px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);box-shadow:none;
+  font:700 16px/1.1 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}
+.seg button[aria-pressed=true]{background:linear-gradient(180deg,#ffe7a3,#e0a84a);color:#1b140c;box-shadow:inset 0 1px 0 rgba(255,255,240,.6)}
+.seg.modeseg{width:100%;max-width:560px}
+.fgrid .rpSum{grid-column:1/-1;gap:8px;min-width:0;font-size:14px;line-height:1.25}
+.fgrid .rpSum span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fgrid .rpE{width:26px;height:26px}
+/* the match setup screen: one short header row that stays put, then modes, options and heroes */
+#draft.screen{padding-top:0}
+#draft .bar{position:sticky;top:0;z-index:7;flex-wrap:nowrap;gap:10px;margin:0 calc(-1 * max(4vw,16px)) 8px;padding:max(10px,env(safe-area-inset-top)) max(4vw,16px) 8px;
+  background:rgba(10,8,9,.97);border-bottom:1px solid rgba(214,176,96,.22)}
+#draft .bar .back{flex:none;min-height:40px;padding:4px 14px}
+.dHead{display:flex;flex-direction:column;min-width:0;flex:1}
+#draft .bar h1{font-size:clamp(20px,2.6vw,30px);line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:nowrap}
+#dSub{color:var(--mute);font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#draft #dTabs{top:calc(max(10px,env(safe-area-inset-top)) + 49px)}
+#dOpts{margin-bottom:8px}
+.dpA.dpQ{display:grid;place-items:center;font:900 26px Cinzel,serif;color:var(--gold);background:rgba(255,207,90,.1)}
+/* the spell picker sheet */
+.fsheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(4,3,6,.62);touch-action:pan-y}
+.fsheet-card{width:min(560px,100%);max-height:86vh;overflow-y:auto;border-radius:18px 18px 0 0;border:1px solid rgba(214,176,96,.45);border-bottom:0;
+  background:linear-gradient(180deg,#2a2118,#120e0c);padding:12px max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  box-shadow:0 -12px 40px rgba(0,0,0,.6);animation:fsUp .2s ease-out}
+@keyframes fsUp{from{transform:translateY(24px);opacity:0}}
+@media (min-width:700px) and (min-height:500px){.fsheet{align-items:center}.fsheet-card{border-radius:18px;border-bottom:1px solid rgba(214,176,96,.45)}}
+.fsheet-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.fsheet-h b{font:700 20px Cinzel,serif;color:var(--gold)}
+.fsheet-h .back{min-height:40px;padding:4px 16px}
+.fsk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,104px),1fr));gap:6px}
+.fsk button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:4px 6px;border-radius:12px;
+  border:1px solid rgba(214,176,96,.36);background:linear-gradient(180deg,rgba(255,236,196,.08),rgba(14,10,12,.9));color:var(--ink)}
+.fsk button b{font:700 17px/1.1 'Barlow Condensed',system-ui,sans-serif}.fsk button small{font-size:12px;color:var(--mute)}
+.fsk button[aria-pressed=true]{background:linear-gradient(180deg,#ffe7a3,#e0a84a);color:#1b140c;border-color:#fff2c8}.fsk button[aria-pressed=true] small{color:#4a3a20}
+.fsk button.oth{border-style:dashed}
+.fsd{margin:10px 2px 0;min-height:2.6em;color:#e2d4b8;font-size:15px;line-height:1.3}.fsd b{color:var(--gold)}
+/* mini game setup rows */
+.wtopts{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0}.wtopts .cbh2{font-size:16px;margin:0 0 4px}
+#cbLv{margin:2px 0 4px}.cbfilt{margin:4px 0 8px}
+.fgrid .rpEditB{margin-left:auto;flex:none;min-height:36px;padding:2px 12px;border-radius:10px;border:1px solid rgba(214,176,96,.45);
+  background:linear-gradient(180deg,rgba(255,236,196,.1),rgba(14,10,12,.9));color:var(--ink);font-weight:700}
+/* the draft's role filter as one strip, like the mode strip */
+#draft #dTabs{gap:3px;padding:3px;margin:0 0 8px;width:max-content;max-width:100%;border-radius:13px;border:1px solid rgba(214,176,96,.42);background:rgba(10,8,9,.94);scrollbar-width:none}
+#draft #dTabs::-webkit-scrollbar{display:none}
+#draft #dTabs button{min-height:36px;padding:2px 12px;border:0;border-radius:10px;background:transparent;box-shadow:none;font-size:16px}
+#draft #dTabs button[aria-pressed=true]{background:linear-gradient(180deg,#ffe7a3,#e0a84a);color:#1b140c}
+/* the draft footer: the pick on one line, so the buttons keep their size */
+#draft .dfoot{gap:8px}
+#dPick{min-width:0}#dPick>div:not(.dpA){min-width:0}
+#dPick b,#dPick small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){.dBanW{display:none}#dPick>div:not(.dpA){min-width:56px}#draft .dfoot .cta{padding:8px 16px;font-size:17px}#draft #dBan{padding:6px 12px}#dPick .dpA{width:40px;height:46px}}
 </style>
 <script src="js/data.js"></script>
 <script src="js/art.js"></script>
 <script src="js/env.js"></script>
+<script src="js/fields.js"></script>
 <script src="js/engine.js"></script>
 <div id="board" hidden><div class="bwrap"><div class="bar"><h1>Scoreboard</h1><button class="back" id="boardClose">Close</button></div><div id="boardBody"></div></div></div>
 <div id="settings" hidden><div class="swrap"><div class="bar"><h1>Settings</h1><button class="back" id="setReset">Reset</button><button class="back" id="setClose">Done</button></div><div class="tabs stabs" id="setTabs" role="tablist" aria-label="Settings sections"></div><div id="setBody" role="tabpanel"></div></div></div>

@@ -98,7 +98,7 @@ window.openSkins=open;
 const btn=k=>{const l=HERO_SKINS.equipped(k);return`<button class="back skbtn" type="button" data-skopen="${k}" aria-label="Skin: ${esc(L[l].n)}. Choose a skin"><span>Skin</span><small>${esc(L[l].n)}</small></button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-skopen]');if(b){e.preventDefault();open(b.dataset.skopen)}});
 {const _od=window.openDetail;window.openDetail=k=>{_od(k);const d=$('detail'),body=d&&d.querySelector('.dBody h2');if(body&&!d.querySelector('[data-skopen]'))body.insertAdjacentHTML('afterend',`<div class="skrow">${btn(k)}</div>`)}}
-function pickBar(){const p=$('dPick');if(!p||p.querySelector('[data-skopen]'))return;const k=uiDraft().dHero;if(HEROES[k])p.insertAdjacentHTML('beforeend',btn(k))}
+function pickBar(){const p=$('dPick');if(!p||p.querySelector('[data-skopen]')||(window.draftRandom&&draftRandom()))return;const k=uiDraft().dHero;if(HEROES[k])p.insertAdjacentHTML('beforeend',btn(k))}
 function refresh(){const p=$('dPick');if(p){const b=p.querySelector('[data-skopen]');if(b)b.remove();pickBar()}
   const d=$('detail');if(d&&!d.hidden){const b=d.querySelector('[data-skopen]');if(b)b.outerHTML=btn(b.dataset.skopen)}}
 try{new MutationObserver(pickBar).observe($('dPick'),{childList:true})}catch(e){}
