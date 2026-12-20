@@ -43,6 +43,7 @@ function onMsg(m) {
     case 's': return onSnap(m);
     case 'pong': NET.pingMs = Math.round(performance.now() - m.c); return;
     case 'auth': case 'rq': case 'ranked': if (window.ACCOUNT) ACCOUNT.onMsg(m); return;   // accounts and ranked: js/account.js
+    case 'ff': case 'fp': if (window.FAIRPLAY && FAIRPLAY.onMsg) FAIRPLAY.onMsg(m); return;   // surrender votes, honor and reports: js/fairplayui.js
   }
 }
 setInterval(() => { if (NET.ws && NET.code) send({t: 'ping', c: performance.now()}) }, 3000);

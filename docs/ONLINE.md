@@ -48,7 +48,11 @@ Up to 10 players fit in a room. Extra people watch, and a player who drops out i
 
 ## Accounts and ranked
 
-Players can sign in with a name and a password on the Play online screen and look for a ranked match: only players near their rank, equal teams, no AI. [ACCOUNTS.md](ACCOUNTS.md) has the rules, the settings and the API. Accounts are kept in `accounts.json` in `DATA_DIR` (`/var/lib/ascent-arena` on the VPS): back that file up.
+Players can sign in with a name and a password on the Play online screen and look for a ranked match: only players near their rank, equal teams, no AI. [ACCOUNTS.md](ACCOUNTS.md) has the rules, the settings and the API. Accounts are kept in `accounts.json` in `DATA_DIR` (`/var/lib/ascent-arena` on the VPS), and player reports in `reports.json` beside it: back both files up.
+
+## Surrender, honor and reports
+
+A team can vote to surrender from 15:00, and after a match players can honor a teammate or report a player. [FAIRPLAY.md](FAIRPLAY.md) has the rules, how an admin reads reports (`ADMIN_NAMES` and `/admin.html`) and the API.
 
 ## Run it on your own computer
 
@@ -155,6 +159,7 @@ The service file sets these. Change them there, then run `sudo systemctl restart
 | `READY_HOLD_MS` | 1200 | The moment between everyone being ready and the match starting |
 | `DATA_DIR` | server/data (/var/lib/ascent-arena in the service file) | Where accounts are kept |
 | `TRUST_PROXY` | off (1 in the service file) | Read the player's address from Caddy, for the sign-in limits |
+| `ADMIN_NAMES` | none | Accounts that can read player reports at `/admin.html` ([FAIRPLAY.md](FAIRPLAY.md)) |
 | `MAX_ROOMS` | 30 | Rooms at once, ranked rooms included. Each match uses about 3 to 7 ms of CPU per step, so a 1-CPU VPS runs about 5 to 8 busy matches |
 
 ## The iPhone app later
@@ -165,7 +170,7 @@ The game page is already built to run full screen on a phone. To ship it in the 
 <script>window.AA_SERVER = 'https://your-domain'</script>
 ```
 
-With that set, the app connects to your VPS even though its pages load from inside the app. Room links then open the web version unless you also set up universal links for the app. Apple asks for an Apple Developer account, privacy details and, for an online game, a way to report players.
+With that set, the app connects to your VPS even though its pages load from inside the app. Room links then open the web version unless you also set up universal links for the app. Apple asks for an Apple Developer account, privacy details and, for an online game, a way to report players: the result screen has one, and admins read the reports at `/admin.html` ([FAIRPLAY.md](FAIRPLAY.md)).
 
 ## Limits for now
 

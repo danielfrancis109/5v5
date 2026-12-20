@@ -156,6 +156,8 @@
  "js/egg.js",
  "js/engine.js",
  "js/env.js",
+ "js/fairplay.js",
+ "js/fairplayui.js",
  "js/gfx.js",
  "js/heroes2.js",
  "js/hud.js",

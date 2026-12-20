@@ -19,6 +19,7 @@ class Limiter {
 
 function makeApi(o) {
   const { accounts, ranked } = o;
+  const extra = (o.routes || []).filter(Boolean);   // more calls from other features: async fn(ctx) -> true when answered
   const now = o.now || Date.now;
   const trustProxy = o.trustProxy != null ? o.trustProxy : process.env.TRUST_PROXY === '1';
   const lim = {
@@ -108,6 +109,8 @@ function makeApi(o) {
     if (p === '/api/ranked/leaderboard' && M === 'GET') {
       return send(res, 200, { season: ranked.season(), players: ranked.leaderboard(+url.searchParams.get('limit') || 50) });
     }
+    const ctx = { req, res, url, p, M, ip, me, readBody: () => readBody(req), send: (status, body) => send(res, status, body) };
+    for (const r of extra) if (await r(ctx)) return;
     return fail(res, 404, 'not_found', 'No such API call.');
   }
 }
