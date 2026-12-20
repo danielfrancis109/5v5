@@ -172,11 +172,14 @@ function loadSpellPick(){let saved=null;try{saved=JSON.parse(localStorage.getIte
   let a='flicker';try{const o=JSON.parse(localStorage.getItem('aa_spell'));if(SPELLS[o])a=o}catch(e){}return normPair(a,spellMate(a))}
 window.dSpells=loadSpellPick();window.dSpell=window.dSpells[0];
 function saveSpellPick(){window.dSpell=window.dSpells[0];try{localStorage.setItem('aa_spells',JSON.stringify(window.dSpells));localStorage.setItem('aa_spell',JSON.stringify(window.dSpells[0]))}catch(e){}}
+// put spell k in slot; the other slot takes the old one if k was there, so the two never match
+function pickSpell(slot,k){const o=slot^1;if(!SPELLS[k])return;if(dSpells[o]===k)dSpells[o]=dSpells[slot];dSpells[slot]=k;if(dSpells[0]===dSpells[1])dSpells[o]=spellMate(k);saveSpellPick()}
+// draft screen: two small slots; each opens the picker sheet (js/fields.js) with what every spell does
 function renderSpells(){const el=document.getElementById('spells');if(!el)return;
-  const row=slot=>`<div class="srow"><span class="lab">Spell ${slot+1} · ${SPELL_KEY[slot]}</span>`+Object.entries(SPELLS).map(([k,s])=>`<button type="button" aria-pressed="${k===dSpells[slot]}" data-spell="${k}" data-slot="${slot}" title="${s.d}">${s.n}</button>`).join('')+`</div><small class="spd">${SPELLS[dSpells[slot]].d}</small>`;
-  el.innerHTML=row(0)+row(1);
-  el.onclick=e=>{const b=e.target.closest('[data-spell]');if(!b)return;const slot=+b.dataset.slot===1?1:0,k=b.dataset.spell,o=slot^1;
-    if(!SPELLS[k])return;if(dSpells[o]===k)dSpells[o]=dSpells[slot];dSpells[slot]=k;if(dSpells[0]===dSpells[1])dSpells[o]=spellMate(k);saveSpellPick();renderSpells()}}
+  el.innerHTML=[0,1].map(s=>FLD.spellSlot(s,SPELL_KEY[s],SPELLS[dSpells[s]].n,`data-spslot="${s}" title="${SPELLS[dSpells[s]].d}"`)).join('');
+  el.onclick=e=>{const b=e.target.closest('[data-spslot]');if(!b)return;const slot=+b.dataset.spslot===1?1:0;
+    FLD.spellSheet({title:`Spell ${slot+1} · ${SPELL_KEY[slot]} key`,spells:SPELLS,keys:Object.keys(SPELLS),cur:dSpells[slot],other:dSpells[slot^1],
+      onPick:k=>{pickSpell(slot,k);renderSpells();return[dSpells[slot],dSpells[slot^1]]}})}}
 HOOK.frame.push(()=>{if(!G.running||!G.me)return;const me=G.me;ensureSpells(me);
   [['spB',0],['spC',1]].forEach(([id,i])=>{const b=document.getElementById(id);if(!b||!b.querySelector)return;const S=SPELLS[me.spells[i]];if(!S)return;const cd=me.spellCds[i]||0;
     const sp=b.querySelector('span'),em=b.querySelector('em');if(sp)sp.textContent=cd>0?'':S.n;if(em)em.textContent=cd>0?Math.ceil(cd):'';if(b.style&&b.style.setProperty)b.style.setProperty('--p',Math.max(0,cd/S.cd))})});

@@ -86,10 +86,12 @@ const emblem=(k,big)=>`<span class="rpE${big?' big':''}" style="--rc:${RP.KEYS[k
 const curHero=()=>window.uiDraft?uiDraft().dHero:null;
 let edit=0;
 // draft screen row
+// draft screen: a Runes dropdown, then one line with the page in use and an Edit pages button
 function renderRunes(){const el=$('runes');if(!el||!el.style)return;const D=RP.D,hero=curHero(),p=RP.forHero(hero),K=RP.KEYS[p.k];
-  el.innerHTML=`<div class="srow"><span class="lab">Runes</span><button type="button" aria-pressed="${D.sel<0}" data-rp="-1">Recommended</button>${D.pages.map((q,i)=>`<button type="button" aria-pressed="${D.sel===i}" data-rp="${i}">${esc(q.n)}</button>`).join('')}<button type="button" class="rpEdit" data-rp="edit">Edit pages</button></div>
-    <div class="rpSum">${emblem(p.k)}<span><b>${esc(K.n)}</b> · ${esc(RP.sum(p))}<small>${esc(K.d)}</small></span></div>`;
-  el.onclick=e=>{const b=e.target.closest('[data-rp]');if(!b)return;const v=b.dataset.rp;if(v==='edit'){openEditor();return}D.sel=Math.max(-1,Math.min(D.pages.length-1,+v));RP.save();renderRunes()}}
+  el.innerHTML=FLD.sel('Runes','data-rpsel',[[-1,'Recommended'],...D.pages.map((q,i)=>[i,q.n])],D.sel)+`<div class="rpSum" title="${esc(K.d)}">${emblem(p.k)}<span><b>${esc(K.n)}</b> · ${esc(RP.sum(p))}</span><button type="button" class="rpEditB" data-rp="edit">Edit pages</button></div>`;
+  const pick=v=>{D.sel=Math.max(-1,Math.min(D.pages.length-1,+v));RP.save();renderRunes()};
+  el.onclick=e=>{const b=e.target.closest('[data-rp]');if(!b)return;const v=b.dataset.rp;if(v==='edit'){openEditor();return}pick(v)};
+  el.onchange=e=>{const s=e.target&&e.target.closest&&e.target.closest('[data-rpsel]');if(s)pick(s.value)}}
 window.renderRunes=renderRunes;
 if(typeof renderSpells==='function'){const _rs=renderSpells;renderSpells=function(){_rs();renderRunes()};window.renderSpells=renderSpells}
 // editor
@@ -117,8 +119,9 @@ const body=$('runeEd');if(body&&body.addEventListener){body.addEventListener('cl
   body.addEventListener('change',e=>{if(e.target&&e.target.id==='rpName'){const p=RP.D.pages[edit];if(p&&!p.n.trim()){p.n='Page '+(edit+1);RP.save();renderEditor()}}})}
 const back=$('rpBack');if(back&&back.addEventListener)back.addEventListener('click',closeEditor);
 // online lobby: the same choice, as chips
+// online lobby: the same choice, as a dropdown (net.js sends it on change)
 window.rpLobbyHTML=hero=>{const D=RP.D,p=RP.forHero(hero&&HEROES[hero]?hero:null),K=RP.KEYS[p.k];
-  return`<div class="chips"><span class="lab">Runes</span><button aria-pressed="${D.sel<0}" data-on="runes" data-v="-1">Recommended</button>${D.pages.map((q,i)=>`<button aria-pressed="${D.sel===i}" data-on="runes" data-v="${i}">${esc(q.n)}</button>`).join('')}</div><small class="onMode">${esc(K.n)} · ${esc(RP.sum(p))}. Build pages from Classic 5v5's hero screen.</small>`};
+  return FLD.sel('Runes','data-onsel="runes"',[[-1,'Recommended'],...D.pages.map((q,i)=>[i,q.n])],D.sel)+`<div class="rpSum" title="${esc(K.d)}">${emblem(p.k)}<span><b>${esc(K.n)}</b> · ${esc(RP.sum(p))}</span></div>`};
 window.rpEditor={open:openEditor,click:onEdit,close:closeEditor,get page(){return edit}};   // the tests drive the editor through this
 window.rpPick=v=>{const D=RP.D;D.sel=Math.max(-1,Math.min(D.pages.length-1,+v));RP.save();return RP.payload()};
 }

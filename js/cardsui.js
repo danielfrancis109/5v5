@@ -55,12 +55,12 @@ function renderInfo(){const c=info&&CB.card(info),box=$('cbInfo');if(!box)return
   ${c.sk.map(s=>`<li><b>${esc(s.n)}</b><small>every ${Math.round(s.cdc)}s</small><span>${esc(s.d)}</span></li>`).join('')}</ul></div>`}
 function openDeck(){fixDeck();showScreen('cards');
   $('cbTabs').innerHTML=['All',...ROLES,'Troops','Beasts','Guardians','Spells'].map(r=>`<button type="button" data-t="${r}" aria-pressed="${r===tab}">${r}</button>`).join('');
-  $('cbLv').innerHTML=['easy','normal','hard'].map(l=>`<button type="button" data-l="${l}" aria-pressed="${l===level}">${l[0].toUpperCase()+l.slice(1)} AI</button>`).join('');
+  $('cbLv').innerHTML=FLD.seg('Rival AI',['easy','normal','hard'].map(l=>[l,l[0].toUpperCase()+l.slice(1)+' AI']),level,l=>`data-l="${l}"`);
   const r=store.get('cbrec',{w:0,l:0,d:0});$('cbRec').textContent=r.w+r.l+r.d?`Record: ${r.w} won, ${r.l} lost, ${r.d} drawn`:'';
   renderDeck()}
 function wire(){
   $('cbTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;for(const x of $('cbTabs').children)x.setAttribute('aria-pressed',x===b);renderDeck()};
-  $('cbLv').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;level=b.dataset.l;store.set('cblv',level);for(const x of $('cbLv').children)x.setAttribute('aria-pressed',x===b)};
+  $('cbLv').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;level=b.dataset.l;store.set('cblv',level);for(const x of $('cbLv').querySelectorAll('[data-l]'))x.setAttribute('aria-pressed',x===b)};
   const toggle=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;info=k;
     if(deck.includes(k))deck=deck.filter(x=>x!==k);else if(deck.length<8)deck.push(k);else{deck[deck.length-1]=k}save()};
   $('cbGrid').onclick=toggle;$('cbDeck').onclick=toggle;
@@ -358,7 +358,7 @@ function renderCamp(){if(!camp||!$('cbStages'))return;const gold=camp.gold|0,ch=
     $('cbDecks').innerHTML=`<div class="cbdeckbuild"><div><p class="cbmeta">Deck ${camp.deckI+1} of ${camp.decks.length} · ${d.length} cards · average elixir <b>${CB.campAvg(d)}</b></p><p class="cbmeta">Tap a slot, then a card. Or drag a card onto a slot.</p>
       <div class="cbdeck" id="cbBuild">${d.map((k,i)=>`<div class="cbslot${i===(camp._slot||0)?' sel':''}" data-slot="${i}">${tile(CB.card(k),'')}</div>`).join('')}</div>
       <div class="cbact"><button class="back" type="button" id="cbDeckPrev">Previous</button><button class="back" type="button" id="cbDeckNew">Save another deck</button><button class="cta" type="button" id="cbFree">Free battle</button></div></div>
-      <div class="cbpool"><div class="chips" id="cbFilt">${['All','Tank','Fighter','Assassin','Mage','Marksman','Support'].map(r=>`<button type="button" data-fr="${r}" aria-pressed="${r===roleF}">${r}</button>`).join('')}${[0,1,2,3,4,5,6,7,8].map(n=>`<button type="button" data-fc="${n}" aria-pressed="${n===costF}">${n?n+' elixir':'Any cost'}</button>`).join('')}</div>
+      <div class="cbpool"><div class="fgrid cbfilt" id="cbFilt">${FLD.sel('Role','data-cfr',['All','Tank','Fighter','Assassin','Mage','Marksman','Support'].map(r=>[r,r==='All'?'All roles':r]),roleF)}${FLD.sel('Cost','data-cfc',[0,1,2,3,4,5,6,7,8].map(n=>[n,n?n+' elixir':'Any cost']),costF)}</div>
       <p class="cbmeta">Unlocked · tap or drag into the deck</p><div class="cbgrid">${pool.map(c=>tile(c,'')).join('')||'<p class="cbmeta">Every matching unlocked card is already in this deck.</p>'}</div>
       <p class="cbmeta">Locked · each card says how to get it</p><div class="cbgrid cbcollect">${lockedTiles||'<p class="cbmeta">Nothing locked matches this filter.</p>'}</div></div></div>`}
 }
@@ -394,6 +394,8 @@ function wireCamp(){const root=$('cbmap');if(!root||root.dataset.wired)return;ro
   let hold=null;
   root.addEventListener('pointerdown',e=>{const b=e.target.closest('#cbDecks .cbgrid .cbc');if(b)hold=b.dataset.k});
   root.addEventListener('pointerup',e=>{if(!hold)return;const slot=e.target.closest('[data-slot]');if(slot&&camp.unlocked.includes(hold)){const d=CB.activeDeck(camp);d[+slot.dataset.slot]=hold;if(CB.campSetDeck(camp,camp.deckI,d)){saveCamp();renderCamp()}}hold=null});
+  // deck filters are two dropdowns (js/fields.js)
+  root.addEventListener('change',e=>{const s=e.target&&e.target.closest&&e.target.closest('[data-cfr],[data-cfc]');if(!s)return;if(s.dataset.cfr!=null)camp._role=s.value;else camp._cost=+s.value;renderCamp()});
   root.addEventListener('click',e=>{const tab=e.target.closest('[data-ct]');if(tab){campTab=tab.dataset.ct;if($('cbReward'))$('cbReward').hidden=true;renderCamp();return}
     const st=e.target.closest('[data-stage]');if(st&&!st.disabled)startStage(+st.dataset.stage);
     const slot=e.target.closest('[data-slot]');if(slot){camp._slot=+slot.dataset.slot;renderCamp();return}

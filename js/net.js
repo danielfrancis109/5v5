@@ -88,11 +88,18 @@ function spellPair(me) {
   if (b === a) b = a === 'heal' ? 'flicker' : 'heal';
   return [a, b];
 }
+// two small spell slots; each opens the picker sheet (js/fields.js)
 function spellRows(me, C) {
-  const cur = spellPair(me), keys = (C && C.spells) || Object.keys(SPELLS);
-  const row = slot => `<div class="chips"><span class="lab">Spell ${slot + 1} · ${slot ? 'C' : 'F'}</span>${keys.map(k => `<button aria-pressed="${cur[slot] === k}" data-on="spell" data-slot="${slot}" data-v="${k}">${esc(SPELLS[k] ? SPELLS[k].n : k)}</button>`).join('')}</div>`;
-  const d0 = SPELLS[cur[0]], d1 = SPELLS[cur[1]];
-  return row(0) + (d0 ? `<small class="onMode">${esc(d0.d)}</small>` : '') + row(1) + (d1 ? `<small class="onMode">${esc(d1.d)}</small>` : '');
+  const cur = spellPair(me);
+  return [0, 1].map(slot => FLD.spellSlot(slot, slot ? 'C' : 'F', SPELLS[cur[slot]] ? SPELLS[cur[slot]].n : cur[slot], `data-on="spslot" data-slot="${slot}"`)).join('');
+}
+// put spell v in slot; the other slot takes the old one if v was there
+function nextSpells(me, slot, v) {
+  const cur = spellPair(me), other = slot ^ 1;
+  if (cur[other] === v) cur[other] = cur[slot];
+  cur[slot] = v;
+  if (cur[0] === cur[1]) cur[other] = v === 'heal' ? 'flicker' : 'heal';
+  return cur;
 }
 // the rune page goes with a team or hero pick, so the server always has the one picked on this device
 const withRunes = m => (typeof RP !== 'undefined' ? Object.assign(m, {runes: RP.payload()}) : m);
@@ -109,31 +116,30 @@ function drawOnline() {
   }
   const me = R.players.find(p => p.pid === NET.pid) || {}, host = R.host === NET.pid, C = NET.cat || {heroes: Object.keys(HEROES), spells: Object.keys(SPELLS)};
   const taken = new Set(R.players.filter(p => p.pid !== NET.pid && p.hero).map(p => p.hero)), O = R.opts;
-  const chip = (on, attr, label) => `<button aria-pressed="${!!on}" ${attr}>${label}</button>`;
   const team = t => { const ps = R.players.filter(p => p.team === t), ai = Math.max(0, R.size - ps.length);
     return `<div class="onTeam t${t}"><h3>${t ? 'Red team' : 'Blue team'} <small>${ps.length} of ${R.size}</small></h3>${ps.map(p => `<div class="onP${p.pid === NET.pid ? ' you' : ''}${p.online ? '' : ' off'}">${p.hero ? `<span class="onA">${portrait(HEROES[p.hero])}</span>` : '<span class="onA none">?</span>'}<b>${esc(p.name)}${p.pid === R.host && !R.ranked ? ' <small>host</small>' : ''}${p.rank ? ` <small class="acRank">${esc(p.rank)}</small>` : ''}</b><small>${p.hero ? esc(HEROES[p.hero].name) : 'Picking…'}${p.lane ? ' · ' + esc(LANE_N[p.lane] || '') : ''}${R.state === 'select' ? (p.locked ? ' · <span class="lk">Locked in</span>' : p.online ? '' : ' · Offline') : ''}</small></div>`).join('')}
       ${ai ? `<div class="onP ai"><span class="onA none">AI</span><small>${ai} AI hero${ai > 1 ? 'es' : ''}</small></div>` : ''}${me.team !== t && R.state === 'lobby' && !R.ranked ? `<button class="back" data-on="team" data-v="${t}">Join ${t ? 'red' : 'blue'}</button>` : ''}</div>` };
   const watchers = R.players.filter(p => p.team !== 0 && p.team !== 1);
-  const opts = host && R.state === 'lobby' && !R.ranked ? `<div class="chips">${C.modes ? C.modes.map(k => chip(O.mode === k, `data-on="opt" data-k="mode" data-v="${k}"`, esc(MODES[k].n))).join('') : ''}</div>
-    ${O.mode === 'custom' ? `<div class="chips"><span class="lab">Team size</span>${[1, 2, 3, 4, 5].map(v => chip(O.size === v, `data-on="opt" data-k="size" data-v="${v}"`, v + 'v' + v)).join('')}</div>
-      <div class="chips"><span class="lab">Lanes</span>${[1, 2, 3, 4].map(v => chip(O.lanes === v, `data-on="opt" data-k="lanes" data-v="${v}"`, v)).join('')}</div>
-      <div class="chips"><span class="lab">Fog of war</span>${chip(O.fog, 'data-on="opt" data-k="fog" data-v="true"', 'On')}${chip(!O.fog, 'data-on="opt" data-k="fog" data-v="false"', 'Off')}<span class="lab">Day and night</span>${chip(O.night, 'data-on="opt" data-k="night" data-v="true"', 'On')}${chip(!O.night, 'data-on="opt" data-k="night" data-v="false"', 'Off')}</div>
-      <div class="chips"><span class="lab">Game speed</span>${[1, 1.5, 2].map(v => chip(O.speed === v, `data-on="opt" data-k="speed" data-v="${v}"`, v + 'x')).join('')}</div>` : ''}
-    <div class="chips"><span class="lab">AI difficulty</span>${['easy', 'normal', 'hard'].map(v => chip(O.diff === v, `data-on="opt" data-k="diff" data-v="${v}"`, v[0].toUpperCase() + v.slice(1))).join('')}<span class="lab">Map</span>${chip(O.theme === 'summer', 'data-on="opt" data-k="theme" data-v="summer"', 'Summer')}${chip(O.theme === 'snow', 'data-on="opt" data-k="theme" data-v="snow"', 'Winter')}</div>`
+  const pubSel = host && R.state === 'lobby' && !R.ranked ? FLD.sel('Quick match players can join', 'data-onsel="pub"', [[true, 'Yes'], [false, 'No, friends only']], !!R.pub, 'wide') : '';
+  const osel = (lab, key, vals, fmt) => FLD.sel(lab, `data-onsel="opt" data-k="${key}"`, vals.map(v => [v, fmt ? fmt(v) : v]), O[key]);
+  const opts = host && R.state === 'lobby' && !R.ranked ? `${C.modes ? FLD.seg('Game mode', C.modes.map(k => [k, MODES[k].n]), O.mode, k => `data-on="opt" data-k="mode" data-v="${k}"`, 'modeseg') : ''}
+    <div class="fgrid">${osel('AI difficulty', 'diff', ['easy', 'normal', 'hard'], v => v[0].toUpperCase() + v.slice(1))}${osel('Map', 'theme', ['summer', 'snow'], v => v === 'snow' ? 'Winter' : 'Summer')}
+    ${O.mode === 'custom' ? osel('Team size', 'size', [1, 2, 3, 4, 5], v => v + 'v' + v) + osel('Lanes', 'lanes', [1, 2, 3, 4], v => v + (v > 1 ? ' lanes' : ' lane')) + osel('Fog of war', 'fog', [true, false], v => v ? 'On' : 'Off') + osel('Day and night', 'night', [true, false], v => v ? 'On' : 'Off') + osel('Game speed', 'speed', [1, 1.5, 2], v => v + 'x') : ''}
+    ${pubSel}</div>`
     : `<p class="onMode">${esc((MODES[O.mode] || MODES.classic).n)} · AI ${esc(O.diff)}${O.mode === 'custom' ? ` · ${O.size}v${O.size}, ${O.lanes} lane${O.lanes > 1 ? 's' : ''}` : ''}</p>`;
   const seated = me.team === 0 || me.team === 1;
   // read the countdown before the hero grid, so the text matches the moment the room arrived
   const cdNow = cdText();
   const picking = R.state === 'select', locked = picking && me.locked;
   const lockRow = picking ? `<p class="onMode onCdRow onLockRow"><b id="onLockCd"${R.lockIn <= 5000 ? ' class="hot"' : ''}>${lockText()}</b>${seated ? (locked ? 'Locked in. Waiting for the other players.' : 'Pick your hero and lock in. When the time runs out, your pick locks in, or you get a free hero.') : 'Players are locking in their heroes.'}</p>` : '';
-  const pick = seated && (R.state === 'lobby' || picking) ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
-    ${spellRows(me, C)}${window.rpLobbyHTML ? rpLobbyHTML(me.hero) : ''}
+  const pick = seated && (R.state === 'lobby' || picking) ? `<h2 class="onH">Your hero</h2><div class="fgrid">${FLD.sel('Position', 'data-onsel="lane"', R.lanes.map(l => [l, LANE_N[l] || l]), me.lane || R.lanes[0])}
+    ${spellRows(me, C)}${window.rpLobbyHTML ? rpLobbyHTML(me.hero) : ''}</div>
     <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}${locked && me.hero !== k ? ' lockedpick' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) || locked ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
   // starting opens the hero pick, where everyone gets time to pick and lock in
   const blocked = !ready.length ? 'Join a team to start' : '';
   const cd = R.state === 'lobby' && R.startIn ? `<p class="onMode onCdRow"><b id="onCd">${cdNow}</b> ${R.size * 2 - R.players.filter(p => p.team === 0 || p.team === 1).length > 0 ? 'Empty seats are played by AI.' : 'Every seat is taken.'}</p>` : '';
-  const pubRow = R.state !== 'lobby' && !(R.ranked && R.state === 'select') ? '' : R.ranked ? `<p class="onMode"><b>Ranked match, ${R.size}v${R.size}.</b> ${R.state === 'lobby' ? 'The hero pick starts once everyone has arrived. ' : ''}Leaving before heroes lock in calls the match off for everyone and keeps you out of ranked for 5 minutes.</p>` : host ? `<div class="chips"><span class="lab">Quick match players can join</span>${chip(R.pub, 'data-on="pub" data-v="true"', 'Yes')}${chip(!R.pub, 'data-on="pub" data-v="false"', 'No, friends only')}</div>`
+  const pubRow = R.state !== 'lobby' && !(R.ranked && R.state === 'select') ? '' : R.ranked ? `<p class="onMode"><b>Ranked match, ${R.size}v${R.size}.</b> ${R.state === 'lobby' ? 'The hero pick starts once everyone has arrived. ' : ''}Leaving before heroes lock in calls the match off for everyone and keeps you out of ranked for 5 minutes.</p>` : host ? ''
     : `<p class="onMode">${R.pub ? 'Open lobby: players looking for a quick match are placed here.' : 'Friends-only lobby: people join with the link.'}</p>`;
   const myHero = me.hero && HEROES[me.hero];
   const foot = R.state === 'match' ? (R.ranked ? '<button class="cta" data-on="watch">Back to the match</button>' : `<p class="onMode">A match is being played in this room. You can watch it, and you will be in the next one.</p><button class="cta" data-on="watch">Watch</button>`)
@@ -169,14 +175,12 @@ document.addEventListener('click', e => {
   else if (k === 'hero') send(withRunes({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]}));
   else if (k === 'lane') send({t: 'pick', lane: v});
   else if (k === 'runes' && window.rpPick) send({t: 'pick', runes: rpPick(v)});
-  else if (k === 'spell') {
-    const mine = (R.players.find(p => p.pid === NET.pid) || {});
-    const cur = spellPair(mine);
-    const slot = b.dataset.slot === '1' ? 1 : 0, other = slot ^ 1;
-    if (cur[other] === v) cur[other] = cur[slot];
-    cur[slot] = v;
-    if (cur[0] === cur[1]) cur[other] = v === 'heal' ? 'flicker' : 'heal';
-    send({t: 'pick', spells: cur, spell: cur[0]});
+  else if (k === 'spell') { const cur = nextSpells(R.players.find(p => p.pid === NET.pid), b.dataset.slot === '1' ? 1 : 0, v); send({t: 'pick', spells: cur, spell: cur[0]}) }
+  else if (k === 'spslot') {
+    const slot = b.dataset.slot === '1' ? 1 : 0, keys = (NET.cat && NET.cat.spells) || Object.keys(SPELLS);
+    let pair = spellPair(R.players.find(p => p.pid === NET.pid));
+    FLD.spellSheet({title: `Spell ${slot + 1} · ${slot ? 'C' : 'F'} key`, spells: SPELLS, keys, cur: pair[slot], other: pair[slot ^ 1],
+      onPick: kk => { pair = nextSpells({spells: pair}, slot, kk); send({t: 'pick', spells: pair, spell: pair[0]}); return [pair[slot], pair[slot ^ 1]] }});
   }
   else if (k === 'opt') send({t: 'opts', opts: {[b.dataset.k]: v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v}});
   else if (k === 'start') send({t: 'start'});
@@ -186,6 +190,15 @@ document.addEventListener('click', e => {
   else if (k === 'watch') { if (NET.started) enterMatch(); else send({t: 'join', code: NET.code, pid: NET.pid, name: myName()}) }
   else if (k === 'copy') { const i = b.parentNode.querySelector('input'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(roomLink()) : Promise.reject()).then(() => { b.textContent = 'Copied' }, () => { document.execCommand && document.execCommand('copy'); b.textContent = 'Copied' }) }
   else if (k === 'share') navigator.share({title: 'Ascent Arena', text: 'Join my Ascent Arena room', url: roomLink()}).catch(() => {});
+});
+// the room's dropdowns (js/fields.js): options for the host, and your lane and rune page
+document.addEventListener('change', e => {
+  const s = e.target && e.target.closest && e.target.closest('[data-onsel]'); if (!s || !s.closest('#online')) return;
+  const k = s.dataset.onsel, v = s.value;
+  if (k === 'opt') send({t: 'opts', opts: {[s.dataset.k]: FLD.parse(v)}});
+  else if (k === 'pub') send({t: 'opts', opts: {pub: v === 'true'}});
+  else if (k === 'lane') send({t: 'pick', lane: v});
+  else if (k === 'runes' && window.rpPick) send({t: 'pick', runes: rpPick(v)});
 });
 $('onBack').addEventListener('click', () => { leaveRoom(); uiShow('lobby') });
 $('onlineB').addEventListener('click', () => { NET.err = ''; showOnline() });

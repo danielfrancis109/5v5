@@ -51,13 +51,23 @@ function openDetail(k){feat=k;store.set('fav',k);$('detail').innerHTML=detailHTM
 // ---------- draft ----------
 let dMode='classic',dHero=feat,dLane='upm',dRole='All';
 function openDraft(m){dMode=m;dHero=feat;show('draft');renderDraft()}
-function renderDraft(){const solo=dMode==='rush'||dMode==='egghunt'||dMode==='raid'||dMode==='practice',free=dMode==='practice';
-  $('dTitle').textContent=dMode==='practice'?'Practice tool: pick any hero':dMode==='rush'?'Jungle Rush: pick a hero':dMode==='egghunt'?'Egg Hunt: pick a hero':dMode==='raid'?'Guardian Raid: pick a hero':'Classic 5v5: pick your hero and lane';
-  $('lanes').hidden=solo;{const bn=$('dBan');if(bn)bn.hidden=free}$('lanes').innerHTML=[...LANE_KEYS,'jungle'].map(l=>`<button aria-pressed="${l===dLane}" data-l="${l}">${LANE_N[l]}</button>`).join('');
-  $('dTabs').innerHTML=roleTabs(dRole,'dr');$('dGrid').innerHTML=keys.map(k=>HEROES[k]).filter(h=>dRole==='All'||h.role===dRole).map(h=>heroCard(h,h.key===dHero,free)).join('');
-  if(window.renderSpells)renderSpells();if(window.renderModes)renderModes(solo);$('dGo').textContent=free?'Start':'Lock in';const h=HEROES[dHero];$('dPick').innerHTML=`<div class="dpA">${portrait(h)}</div><div><b>${esc(h.name)}</b><small>${h.role} · Finisher every ${h.fin.every} hits: ${esc(h.fin.n)}</small></div>`}
-$('draft').addEventListener('click',e=>{const l=e.target.closest('[data-l]'),r=e.target.closest('[data-dr]'),h=e.target.closest('[data-h]');
-  if(l)dLane=l.dataset.l;if(r)dRole=r.dataset.dr;if(h){if(dMode==='practice'||!window.isUnlocked||isUnlocked(h.dataset.h))dHero=h.dataset.h;else toast('Locked: unlock '+HEROES[h.dataset.h].name+' on the Heroes screen, or turn on Free play in Settings')}if(l||r||h)renderDraft()});
+const SOLO_T={practice:['Practice tool','Pick any hero to try out'],rush:['Jungle Rush','Pick a hero and clear every camp'],egghunt:['Egg Hunt','Pick a hero'],raid:['Guardian Raid','Pick a hero']};
+// Brawl gives everyone a random hero, so its setup has no hero grid
+const draftRandom=()=>!SOLO_T[dMode]&&typeof matchOpts==='object'&&matchOpts.mode==='brawl';
+function renderDraft(){const solo=!!SOLO_T[dMode],free=dMode==='practice',rnd=draftRandom(),mo=typeof matchOpts==='object'?matchOpts:{mode:'classic'};
+  const t=SOLO_T[dMode]||['Classic 5v5','Pick your hero and position'];$('dTitle').textContent=t[0];if($('dSub'))$('dSub').textContent=t[1];
+  // bans are for Classic and large custom games (meta.js)
+  {const bn=$('dBan');if(bn)bn.hidden=solo||mo.mode==='duel'||mo.mode==='brawl'||(mo.mode==='custom'&&mo.size<3)}
+  $('lanes').hidden=solo;if(!solo){const LA=window.lanesAllowed?lanesAllowed():[...LANE_KEYS,'jungle'];if(!LA.includes(dLane))dLane=LA[0];
+    $('lanes').innerHTML=FLD.sel('Position','data-lsel',LA.map(l=>[l,LANE_N[l]]),dLane)}
+  $('dTabs').hidden=$('dGrid').hidden=rnd;
+  if(!rnd){$('dTabs').innerHTML=roleTabs(dRole,'dr');$('dGrid').innerHTML=keys.map(k=>HEROES[k]).filter(h=>dRole==='All'||h.role===dRole).map(h=>heroCard(h,h.key===dHero,free)).join('')}
+  if(window.renderSpells)renderSpells();if(window.renderModes)renderModes(solo);$('dGo').textContent=free?'Start':'Lock in';const h=HEROES[dHero];
+  $('dPick').innerHTML=rnd?`<div class="dpA dpQ" aria-hidden="true">?</div><div><b>Random hero</b><small>Picked for you when the match starts</small></div>`
+    :`<div class="dpA">${portrait(h)}</div><div><b>${esc(h.name)}</b><small>${h.role} · Finisher every ${h.fin.every} hits: ${esc(h.fin.n)}</small></div>`}
+$('draft').addEventListener('change',e=>{const s=e.target&&e.target.closest&&e.target.closest('[data-lsel]');if(s)dLane=s.value});
+$('draft').addEventListener('click',e=>{const r=e.target.closest('[data-dr]'),h=e.target.closest('[data-h]');
+  if(r)dRole=r.dataset.dr;if(h){if(dMode==='practice'||!window.isUnlocked||isUnlocked(h.dataset.h))dHero=h.dataset.h;else toast('Locked: unlock '+HEROES[h.dataset.h].name+' on the Heroes screen, or turn on Free play in Settings')}if(r||h)renderDraft()});
 // from the draft the match opens on the loading screen (prematch.js)
 $('dGo').onclick=()=>startGame(dMode,dHero,dMode==='rush'?'jungle':dLane,true);
 
@@ -149,6 +159,6 @@ $('mgList').onclick=e=>{const b=e.target.closest('[data-mg]');if(b)openDraft(b.d
 // an online match (G.net) keeps running while the shop is open
 let last=0;function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(G.running&&(!G.paused||G.net)){update(dt*(G.speedMul||1));hud(dt)}draw();for(const f of HOOK.frame)f(dt);requestAnimationFrame(loop)}
-Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),uiDraftSet:k=>{if(HEROES[k]){dHero=k;renderDraft()}},renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS,heroCardInner});
+Object.assign(window,{uiDraft:()=>({dMode,dHero,dLane}),draftRandom,uiDraftSet:k=>{if(HEROES[k]){dHero=k;renderDraft()}},renderDraft,renderGallery,openDetail,uiShow:show,uiStore:store,uiEsc:esc,openShop,closeShop,renderShop,startGame,openDraft,renderLobby,uiHudNow:()=>{hudT=0},uiClock:clock,SCREENS,heroCardInner});
 show('lobby');requestAnimationFrame(loop);
 }

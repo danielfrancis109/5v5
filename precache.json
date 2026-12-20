@@ -158,6 +158,7 @@
  "js/env.js",
  "js/fairplay.js",
  "js/fairplayui.js",
+ "js/fields.js",
  "js/gfx.js",
  "js/heroes2.js",
  "js/hud.js",
