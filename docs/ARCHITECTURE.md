@@ -58,7 +58,7 @@ All are classic scripts sharing one global scope.
 
 - `G` holds the match: units, projectiles, effects, camps, runes, timers, the camera and the match options.
 - `units` mixes heroes, minions (including pets and the siege beast), monsters, towers, crates and wards. The `kind` field tells them apart.
-- Settings live in `SET`, saved to localStorage under `aa_settings`.
+- Settings live in `SET`, saved to localStorage under `aa_settings`. The Settings menu shows them on five tabs (Game, Controls, Sound, Display, HUD), listed in `js/settingsmenu.js`. To add a setting, add a row to a tab there: `range`, `toggle`, `choice` (buttons side by side), `show` (one part of the battle screen) or `action`. `js/hud.js` draws whichever tab is open. Every gear button (lobby top bar, lobby dock, battle score chip) opens the same menu, and opening it in a match pauses the match.
 - The profile (coins, XP, mastery, history) is saved under `aa_profile`. `meta.js` lends other features its coins and mastery through `Wallet`: `coins()`, `spend(n)` (false when the player is short) and `mastery()`.
 - Skins owned and chosen are saved under `aa_skins`: `{own: ["warden.frost", ...], eq: {warden: "frost"}}`.
 - Builds, the layout, the battle spells and the rune pages have their own keys. Rune pages are saved as `aa_runepages`: `{pages, sel}`, where `sel` is -1 for Recommended. The two spells are saved as `aa_spells`. An older `aa_spell` value is spell 1; spell 2 defaults to Heal, or Flicker when spell 1 is already Heal. On a hero, `spells` is `[slot1, slot2]` and `spellCds` is the matching cooldowns. `spell` and `spellCd` stay in step with slot 1.

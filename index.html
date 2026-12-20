@@ -668,6 +668,13 @@ h1,h2,h3{text-wrap:balance}
 .sr{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-bottom:1px solid var(--line);font-size:17px}.sr span{display:flex;justify-content:space-between}.sr b{color:var(--gold)}
 .sr.ck{flex-direction:row;justify-content:space-between;align-items:center}.sr input[type=checkbox]{width:26px;height:26px;accent-color:var(--gold)}
 .sr input[type=range]{width:100%;accent-color:var(--gold);height:30px}
+/* settings tabs and side-by-side choices (js/settingsmenu.js) */
+#settings .stabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible;margin:0 0 4px;padding:4px 0 8px}
+#settings .stabs button{min-width:0;padding:4px 6px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr.ck{flex-wrap:wrap;gap:8px 12px}.sr.ck>span{display:block;flex:1 1 12em;min-width:0}
+.sr small{display:block;margin-top:2px;font-size:13px;font-weight:500;color:var(--mute)}
+.chips.seg{margin:0;flex-wrap:nowrap;gap:4px;flex:none}.chips.seg button{min-height:40px;padding:4px 12px}
+#setBody .sh{font:700 15px Cinzel,serif;color:var(--gold);margin:16px 0 0;letter-spacing:.04em}
 #rotate{display:none}
 #tip{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 200px);width:min(300px,62vw);background:rgba(14,10,8,.96);border:1px solid var(--gold);border-radius:14px;padding:10px 14px;z-index:6;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #tip b{display:block;font:700 19px Cinzel,serif;color:var(--gold)}#tip small{display:block;color:var(--mute);font-size:13px}#tip p{margin:5px 0;font-size:15px;line-height:1.3}#tip .how{color:#bfe6ff}
@@ -1289,7 +1296,7 @@ html{color-scheme:dark}
 <script src="js/env.js"></script>
 <script src="js/engine.js"></script>
 <div id="board" hidden><div class="bwrap"><div class="bar"><h1>Scoreboard</h1><button class="back" id="boardClose">Close</button></div><div id="boardBody"></div></div></div>
-<div id="settings" hidden><div class="swrap"><div class="bar"><h1>Settings</h1><button class="back" id="setReset">Reset</button><button class="back" id="setClose">Done</button></div><div id="setBody"></div></div></div>
+<div id="settings" hidden><div class="swrap"><div class="bar"><h1>Settings</h1><button class="back" id="setReset">Reset</button><button class="back" id="setClose">Done</button></div><div class="tabs stabs" id="setTabs" role="tablist" aria-label="Settings sections"></div><div id="setBody" role="tabpanel"></div></div></div>
 <div id="draftx" hidden></div>
 <div id="rotate"><div><h2>Turn your phone sideways</h2><p>The battlefield is built for landscape.</p><button class="cta" id="rotOk">Play anyway</button></div></div>
 <div id="howto" hidden>
@@ -1314,6 +1321,7 @@ html{color-scheme:dark}
 <script src="js/kits.js"></script>
 <script src="js/heroes2.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/settingsmenu.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/ascent.js"></script>
 <script src="js/meta.js"></script>
