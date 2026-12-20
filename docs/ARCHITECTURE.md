@@ -21,16 +21,24 @@
 15. `ultra.js` (level 10 ultimates: rules)
 16. `egg.js` (egg shards, the hatchling, Egg Hunt)
 17. `colossus.js` (Seal Guardians, the Colossus, Guardian Raid)
-18. `gfx.js`
-19. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
-20. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
-21. `net.js` (online play; does nothing in a match against AI)
-    then `account.js` (signing in and the ranked queue on the Play online screen), then `social.js` (friends, parties and chat)
-22. `menu.js` (the main menu's ultimate badge and swipe)
-23. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
-24. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
-25. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
-26. `wartableui.js` (War Table: setup screen, table drawing and touch input)
+18. `runes.js` (rune pages: keystones, stat shards, the draft row and the page editor)
+19. `gfx.js`
+20. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+21. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
+22. `prematch.js` (before a match: the hero lock-in countdown and the loading screen)
+23. `net.js` (online play; does nothing in a match against AI)
+    then `account.js` (signing in and the ranked queue on the Play online screen),
+    `fairplay.js` (surrender vote rules, report reasons and honor kinds: no DOM, also loaded by the server)
+    and `fairplayui.js` (the Surrender button and vote card, and honor and reports on the result screen),
+    then `social.js` (friends, parties and chat)
+24. `menu.js` (the main menu's ultimate badge and swipe)
+25. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
+26. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
+27. `wartable.js` (War Table mini game: rules and AI commanders, no DOM)
+28. `wartableui.js` (War Table: setup screen, table drawing and touch input)
+29. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
+30. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
+31. `practice.js` (practice tool: sandbox match, target dummies, damage meter and its panel)
 
 All are classic scripts sharing one global scope.
 
@@ -54,9 +62,10 @@ All are classic scripts sharing one global scope.
 
 - `G` holds the match: units, projectiles, effects, camps, runes, timers, the camera and the match options.
 - `units` mixes heroes, minions (including pets and the siege beast), monsters, towers, crates and wards. The `kind` field tells them apart.
-- Settings live in `SET`, saved to localStorage under `aa_settings`.
-- The profile (coins, XP, mastery, history) is saved under `aa_profile`.
-- Builds, the layout and the battle spells have their own keys. The two spells are saved as `aa_spells`. An older `aa_spell` value is spell 1; spell 2 defaults to Heal, or Flicker when spell 1 is already Heal. On a hero, `spells` is `[slot1, slot2]` and `spellCds` is the matching cooldowns. `spell` and `spellCd` stay in step with slot 1.
+- Settings live in `SET`, saved to localStorage under `aa_settings`. The Settings menu shows them on five tabs (Game, Controls, Sound, Display, HUD), listed in `js/settingsmenu.js`. To add a setting, add a row to a tab there: `range`, `toggle`, `choice` (buttons side by side), `show` (one part of the battle screen) or `action`. `js/hud.js` draws whichever tab is open. Every gear button (lobby top bar, lobby dock, battle score chip) opens the same menu, and opening it in a match pauses the match.
+- The profile (coins, XP, mastery, history) is saved under `aa_profile`. `meta.js` lends other features its coins and mastery through `Wallet`: `coins()`, `spend(n)` (false when the player is short) and `mastery()`.
+- Skins owned and chosen are saved under `aa_skins`: `{own: ["warden.frost", ...], eq: {warden: "frost"}}`.
+- Builds, the layout, the battle spells and the rune pages have their own keys. Rune pages are saved as `aa_runepages`: `{pages, sel}`, where `sel` is -1 for Recommended. The two spells are saved as `aa_spells`. An older `aa_spell` value is spell 1; spell 2 defaults to Heal, or Flicker when spell 1 is already Heal. On a hero, `spells` is `[slot1, slot2]` and `spellCds` is the matching cooldowns. `spell` and `spellCd` stay in step with slot 1.
 
 ## Hero definition
 
@@ -69,6 +78,17 @@ A hero is made of:
 - **3 skills,** each `[name, type, cooldown, range, params]`. Skill types are implemented in `SK`; `engine.js` holds the base set and `kits.js` adds the specials.
 
 Skill descriptions are generated from `SKD`, so the text always matches the numbers.
+
+## Rune pages
+
+`runes.js` builds the global `RP`. A page is `{n, k, s}`: a name, a keystone from `RP.KEYS` and three stat shard picks (`s[i]` is 0, 1 or 2 in `RP.ROWS[i]`). `RP.REC` holds the recommended page for each role.
+
+- **Every hero has a page.** `mkHero` is wrapped: AI heroes get their role's recommended page, and the player's hero gets the page picked on the draft screen (`RP.forHero`). `RP.set(h, page)` puts a page on a hero and refills it; `RP.norm` turns anything (an unknown keystone, a bad shard, `null`) into a valid page, falling back to the recommended one.
+- **Shards** are added in a `calc` wrapper, after items, role defences and the balance pass: Power +5%, Attack speed +8% or Cooldowns 5%; Move +2, Lifesteal +4% or Skill damage +5%; Health +5%, Armor +6 or Magic resist +6. The health shard keeps the missing health the same when stats are recalculated.
+- **Keystones** live in a `hurt` wrapper and only trigger on enemy heroes: Warpath (stacks of +3% damage, up to 4, healing at 4), Ember Strike (3 separate hits in 3 s burst for true damage), Starfall (a skill hit calls a star), Swift Step (an attack heals and speeds you up; `spdOf` is wrapped for the speed), Stoneheart (bonus damage and a heal from max health every 5 s) and Aegis (a shared shield when you or an ally near you drops under 40%). Their timers are `_rp*` fields, which the server does not send. Bonus damage sets `_rpBusy`, so it never triggers a keystone again.
+- **The draft row** (`#runes`, under the spells) shows Recommended and the saved pages; **Edit pages** opens the `runeEd` screen, where pages are made, named, changed and deleted (up to six). It renders inside `renderSpells`, so it follows the hero picked.
+- **Online:** the lobby shows the same choice, and a team, hero or rune pick sends `runes: {k, s}` (or `null` for Recommended). `server/room.js` keeps only that shape; `SV.setup` puts it on the player's hero with `RP.set`.
+- Balance: `tools/runes_balance.js` runs level 8 mirror duels (a page against no page, and every keystone against the others). `server/test/runes.test.js` checks the pages, shards, every keystone, the online pick, the editor and the balance bands.
 
 ## Graphics layer
 
@@ -127,3 +147,39 @@ An auto-battler mini game, opened from the War Table tile on the Mini games scre
 - `wartableui.js` adds the `wt` and `wtplay` screens to `SCREENS`, saves the lobby size (`aa_wtn`), AI level (`aa_wtlv`) and record (`aa_wtrec`), and draws the table on its own canvas with each hero's painted sprite. It steps only your own fight on screen; `WT.endRound` finishes the others.
 - Balance: `tools/wartable_balance.js` measures heroes, cost and star curves, bonuses and AI lobbies, and refits `TUNE` with `--fit`.
 - Tests: `server/test/wartable.test.js`.
+
+## Skins
+
+Skins are looks only: no number in a match depends on them. Every hero has the same set of lines, so a skin's id is `<hero>.<line>`, for example `warden.frost`.
+
+| Line | Name | How you get it |
+| --- | --- | --- |
+| `classic` | Classic | Everyone has it |
+| `frost` | Frostforged | 300 coins |
+| `ember` | Emberheart | 300 coins |
+| `grove` | Wildgrove | 300 coins |
+| `night` | Nightshade | 450 coins |
+| `gilded` | Gilded | 800 coins |
+| `veteran` | Veteran | Earned at Expert mastery (150 points) with that hero |
+
+There is no real-money store. Coins come from matches, as for hero unlocks.
+
+- `skins.js` builds the global `HERO_SKINS` and touches no DOM, so the server loads it too. (`SKINS` in `art.js` is the list of skin tones for the drawn figures, a different thing.) `HERO_SKINS.buy(hero, line, Wallet)`, `equip`, `equipped`, `owns`, `list(hero)` and `checkEarned(mastery)` run the collection.
+- **Rewards from other features:** call `HERO_SKINS.grant('warden.gilded')` (or `grant('warden', 'gilded')`). It returns `true` when the skin is new and saves at once. To add a line that is only ever a reward, give it `cost: null` and no `mast`; the picker then says it is earned as a reward.
+- **The recolour:** `HERO_SKINS.recolor(data, line)` works on canvas RGBA bytes in place. Coloured cloth and armour take the line's `hue` (keeping some of the original hue variation, `hueVar`, and all of the painted shading). Grey and white parts take some of the hue (`metal`). Pixels in the range of skin tones, light or dark, and transparent pixels are left alone, so faces keep their colour. Brown leather sits in the same range, so mostly-brown heroes change less than brightly dressed ones.
+- `skinsui.js` makes a recoloured copy of a hero's painted sprite (full size) and portrait (scaled down) once per skin on a canvas, a couple per frame so nothing stalls. It wraps `heroArtReady` and `drawHeroSprite`: a unit with `skin` set is drawn from the copy, with a small effect per line (frost motes, embers, leaves, shadow wisps, gold glints) that is skipped on Low effects and with reduced motion. Before the painting loads, the drawn figure uses the line's `c1` and `c2`. If the browser will not read a canvas back, the hero keeps its Classic art.
+- **Who wears a skin:** `mkHero` gives your own hero (not AI heroes) the skin you chose for it. Online, the pick message carries `skin`; `room.js` keeps it only if it is a known line, `hooks.js` puts it on the player's hero, and it reaches every player as an ordinary unit field. The server cannot check that the player owns the skin, because the collection is saved in the browser; it is cosmetic, so this only matters once accounts exist.
+- **Picker:** a Skin button on the hero page (Heroes screen) and in the draft's pick bar opens `#skinx`: an animated preview, each skin's card with its price or progress, and Buy or Equip. Veteran skins you have reached are granted at the end of each match and when the picker opens.
+- Tests: `server/test/skins.test.js` covers prices and refusals, saving, equipping, mastery skins, the recolour, that a skin never changes a match (the same seeded match with and without one), and that a skin reaches the other players online.
+
+## Practice tool
+
+A sandbox match, opened from the Practice tool tile on the Mini games screen. The draft screen opens with `dMode` set to `practice`, every hero can be picked (locks are skipped), and `startGame` calls `beginPractice(hero)` instead of `setupWorld`.
+
+- `practice.js` builds the global `PR`. `beginPractice` sets up the classic map with only your hero, no fog, night, egg shards or Seal Guardians, minion waves off and 1500 gold.
+- `PR.setLevel`, `addGold`, `resetCds`, `fullHeal`, `addDummy`, `addFoe`, `clearSpawns`, `setDummyHp`, `sendWave` and `setWaves` change the match; `PR.noCd` and `PR.god` are toggles checked every frame. Setting a level spends skill points the way the AI does and resets training points when you go down.
+- Target dummies are enemy heroes with the `dummy` flag. Wrappers on `hurt`, `die`, `calc`, `gainXp`, `aiUpdate`, `towerUpdate` and `minionUpdate` keep them still, keep towers and minions off them, give them the chosen health, and reset them to full instead of dying. Enemies from `addFoe` are AI heroes at your level that are removed when they die.
+- The damage meter counts what you do to dummies and enemies, including from your summons. A combo ends after 4 seconds without a hit, and the dummy heals then.
+- The panel (`#prPanel`) opens from the Practice button beside Shop or with T. Every button carries a `data-pr` action; `PR.panelHTML` builds it so tests can check that each one has a handler.
+- Practice gives no coins, experience, mastery, Ascent or mission progress, or match history (the `UI.end` wrapper skips the rewards), and other modes are untouched (each wrapper checks `G.matchMode`).
+- Tests: `server/test/practice.test.js`.

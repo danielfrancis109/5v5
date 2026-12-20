@@ -18,6 +18,7 @@ const RANKED_PARTY = +process.env.RANKED_PARTY_MAX || 2;     // the biggest part
 function makeLobby(o) {
   const { rooms, accounts, ranked, mm } = o;
   const social = o.social || null;
+  const fairplay = o.fairplay || null;   // server/fairplay.js: who played each match, for honor and reports
   const maxRooms = o.maxRooms || 30;
   const now = o.now || Date.now;
   const locked = new Map();   // accountId -> time the ranked queue opens again for them
@@ -27,7 +28,7 @@ function makeLobby(o) {
   function newRoom(opts) {
     if (rooms.size >= maxRooms) return null;
     let code; do code = newCode(); while (rooms.has(code));
-    const room = new Room(code, opts); rooms.set(code, room); return room;
+    const room = new Room(code, Object.assign({ fairplay }, opts)); rooms.set(code, room); return room;
   }
   // the queue entry this connection waits in, and its own place in it
   function queued(ws) {
@@ -74,7 +75,9 @@ function makeLobby(o) {
       if (social && social.partySize(id) > 1) return queueParty(ws);
       if (until > now()) return send(ws, { t: 'rq', state: 'off', m: 'You left a ranked lobby, so the ranked queue opens again in ' + Math.ceil((until - now()) / 60000) + ' min.', until });
       if (ws.room) {
-        if (ws.room.state === 'match' && ws.room.players.get(ws.pid) && ws.room.players.get(ws.pid).seat) return send(ws, { t: 'rq', state: 'off', m: 'Finish your match first.' });
+        const me = ws.room.players.get(ws.pid), st = ws.room.state;
+        // a seat in a match, or on its loading screen, is kept for this player: they finish that first
+        if (me && (me.seat || (st === 'loading' && (me.team === 0 || me.team === 1)))) return send(ws, { t: 'rq', state: 'off', m: 'Finish your match first.' });
         ws.room.leave(ws); ws.room = null;
       }
       const old = mm.find(id);
@@ -122,7 +125,7 @@ function makeLobby(o) {
       const a = accounts.get(mid), w = mid === id ? ws : social.mainSocket(mid);
       if (!a || !w) return off((a ? a.name : 'A party member') + ' is offline.');
       if ((locked.get(mid) || 0) > now()) return off(a.name + ' left a ranked lobby, so they can\u2019t queue for a few minutes.');
-      if (w.room && w.room.state === 'match' && w.room.players.get(w.pid) && w.room.players.get(w.pid).seat) return off(a.name + ' is still in a match.');
+      { const q = w.room && w.room.players.get(w.pid); if (q && (q.seat || (w.room.state === 'loading' && (q.team === 0 || q.team === 1)))) return off(a.name + ' is still in a match.') }
       members.push({ id: mid, rating: ranked.rating(mid), data: { ws: w } });
     }
     for (const x of members) { const w = x.data.ws; if (mm.has(x.id)) mm.remove(x.id); if (w.room) { w.room.leave(w); w.room = null } }

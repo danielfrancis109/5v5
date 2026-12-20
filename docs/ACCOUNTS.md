@@ -6,11 +6,11 @@ Players can make an account with a name and a password, then play ranked matches
 
 On **Play online**, the top card signs you in or makes an account. A name is 3 to 16 letters, numbers or `_`, and a password needs at least 8 characters. There is no email: nothing is sent anywhere, and a forgotten password can't be reset yet.
 
-Signed in, the card shows your rank, your wins and losses this season, and **Find ranked match**. Stay on the screen while it looks. When a match is found, you land in a ranked lobby with fixed teams: pick a hero and the match starts when everyone has picked, or after 45 seconds (anyone who hasn't picked gets a free hero).
+Signed in, the card shows your rank, your wins and losses this season, and **Find ranked match**. Stay on the screen while it looks. When a match is found, you land in a ranked lobby with fixed teams. Once everyone has arrived (they have 45 seconds), the usual hero pick begins: lock in your hero before the countdown runs out (anyone who hasn't picked gets a free hero), then the loading screen, then the match. See "Before the match" in docs/ONLINE.md.
 
 - Ranked matches are only against other players, in teams of the same size. There are never AI heroes in a ranked match.
 - A full 5v5 is made when ten players near your rank are looking. The longer the queue waits, the smaller a match it accepts: 4v4 after 45 seconds, 3v3 after 75, 2v2 after 105, 1v1 after 135.
-- Leaving a ranked lobby before the match starts calls it off for everyone. The others go back to the queue keeping their place, and you can't queue again for 5 minutes (and lose 5 rating points once your placements are done).
+- Leaving a ranked lobby, or its hero pick, before heroes lock calls it off for everyone. From the loading screen on, it counts as the match: the AI plays your hero until you come back. The others go back to the queue keeping their place, and you can't queue again for 5 minutes (and lose 5 rating points once your placements are done).
 - If you drop out during a ranked match, AI plays your hero until you come back, and the result still counts for you.
 
 **Delete account** on the same card removes the account, its rank and its history for good, after you type your password.
@@ -41,10 +41,11 @@ A season lasts 91 days from 1 December 2026, so season 2 starts on 2 March 2027.
 | `TRUST_PROXY` | off | Set to `1` behind Caddy, so limits count the player's own address, not Caddy's |
 | `SEASON_START` | `2026-12-01T00:00:00Z` | When season 1 starts |
 | `SEASON_DAYS` | 91 | Length of a season |
-| `RANKED_PICK_MS` | 45000 | Time to pick a hero in a ranked lobby |
+| `RANKED_PICK_MS` | 45000 | How long a ranked lobby waits for every player to arrive before the hero pick |
 | `RANKED_DODGE_MS` | 300000 | How long someone who leaves a ranked lobby waits before queueing again |
 | `RANKED_WAIT_SCALE` | 1 | Stretches every queue wait (2 waits twice as long before making smaller matches) |
-| `ACCOUNTS_MEMORY` | off | `1` keeps accounts in memory only (tests) |
+| `ACCOUNTS_MEMORY` | off | `1` keeps accounts (and reports) in memory only (tests) |
+| `ADMIN_NAMES` | none | Account names, separated by commas, that can read player reports ([FAIRPLAY.md](FAIRPLAY.md)) |
 
 The accounts file is written within a second of each change, by writing a new file and renaming it over the old one, and once more when the server stops. Only the server's user can read it.
 
@@ -87,7 +88,7 @@ The WebSocket at `/ws` takes these besides the room messages in [ONLINE.md](ONLI
 Then the server sends:
 
 - `{t:'rq', state:'found', code}`, followed by the usual `joined` and `room` messages for the ranked lobby. `room` has `ranked: true`, and each player has `rank` (their rank label) and `acct: true`.
-- `{t:'ranked', state:'cancelled', you}` if a player left the lobby or never arrived. `you` is true for the one who left. The others get `{t:'rq', state:'queued'}` again.
+- `{t:'ranked', state:'cancelled', you}` if a player left the lobby or the hero pick, or never arrived. `you` is true for the one who left. The others get `{t:'rq', state:'queued'}` again.
 - `{t:'ranked', state:'result', change}` when the match ends: `change` is `{id, win, before, after, delta, before_rank, rank}`.
 - `{t:'ranked', state:'over'}` when the result screen ends. Ranked rooms are used for one match, so the room closes.
 
@@ -113,7 +114,7 @@ accounts.save();                                       // or change it inside ac
 | `accounts.on('created' \| 'deleted', fn)` | Hear about new and deleted accounts (to clean up friend lists, for example) |
 | `accounts.publicProfile(a)`, `accounts.ownProfile(a)` | Profiles as the API returns them |
 
-On a game connection, `ws.account` is the signed-in account (or `null`), and in a room each player has `accountId`. Ranked play is built this way: `server/ranked.js` keeps its data in `ext.ranked` and adds `ranked` to profiles. New HTTP calls go in `server/api.js`, new connection messages in `server/lobby.js`.
+On a game connection, `ws.account` is the signed-in account (or `null`), and in a room each player has `accountId`. Ranked play is built this way: `server/ranked.js` keeps its data in `ext.ranked` and adds `ranked` to profiles. So is fair play ([FAIRPLAY.md](FAIRPLAY.md)): `server/fairplay.js` keeps honor in `ext.fairplay` and adds `honor` to profiles. New HTTP calls go in `server/api.js`, or in a feature's own file passed to `makeApi({routes: [ctx => …]})` (a route gets `{req, res, url, p, M, ip, me, readBody, send}` and returns true when it answered). New connection messages go in `server/lobby.js`.
 
 ## Limits for now
 
