@@ -111,7 +111,8 @@ function makeSocial(o) {
       const r = ws.room;
       if (r && r.state !== 'closed') {
         const p = r.players.get(ws.pid);
-        if (r.state === 'match' && p && p.seat) better({ s: 'match', ranked: !!r.ranked });
+        // heroes locked (loading screen) counts as in the match: the seat is kept for them
+        if (p && (r.state === 'match' ? p.seat : r.state === 'loading' && (p.team === 0 || p.team === 1))) better({ s: 'match', ranked: !!r.ranked });
         else better(r.ranked ? { s: 'lobby', ranked: true } : { s: 'lobby', code: r.code });
       }
     }
@@ -434,7 +435,7 @@ function makeSocial(o) {
         const q = here(id);
         if (q) { if (q.team !== mine.team && (mine.team === 0 || mine.team === 1) && free(r, mine.team) > 0) { q.team = mine.team; r.broadcastRoom() } continue }
         const w = mainSocket(id); if (!w) continue;
-        const inMatch = w.room && w.room.state === 'match' && w.room.players.get(w.pid) && w.room.players.get(w.pid).seat;
+        const wp = w.room && w.room.players.get(w.pid), inMatch = wp && (w.room.state === 'match' ? wp.seat : w.room.state === 'loading' && (wp.team === 0 || wp.team === 1));
         send(w, { t: 'pt', ev: 'go', code: r.code, busy: !!inMatch });
       }
       return;

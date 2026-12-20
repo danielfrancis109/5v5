@@ -90,7 +90,9 @@ async function friendTests() {
     say(a, { t: 'create', name: 'x' });
     L.tick(); assert.strictEqual(st().status, 'lobby'); assert.strictEqual(st().code, a.ws.room.code, 'friends see the lobby code to join');
     say(a, { t: 'pick', team: 0, hero: catalog().heroes[0] }); say(a, { t: 'start' });
-    L.tick(); assert.strictEqual(st().status, 'match'); assert.strictEqual(st().code, undefined);
+    L.tick(); assert.strictEqual(st().status, 'lobby', 'picking heroes is still the lobby');
+    say(a, { t: 'tick' }); L.tick(); assert.strictEqual(a.ws.room.state, 'loading'); assert.strictEqual(st().status, 'match', 'heroes locked: in the match');
+    say(a, { t: 'tick' }); L.tick(); assert.strictEqual(a.ws.room.state, 'match'); assert.strictEqual(st().status, 'match'); assert.strictEqual(st().code, undefined);
     a.ws.room.close(); rooms.clear(); a.ws.room = null;
     say(a, { t: 'st', busy: true }); assert.strictEqual(st().status, 'game');
     say(a, { t: 'st', busy: false }); assert.strictEqual(st().status, 'online');
@@ -330,7 +332,7 @@ async function chatTests() {
     say(b, { t: 'join', code: r.code, name: 'b' }); say(d, { t: 'join', code: r.code, name: 'd' });
     const C = catalog();
     say(a, { t: 'pick', team: 0, hero: C.heroes[0] }); say(b, { t: 'pick', team: 1, hero: C.heroes[1] }); say(d, { t: 'pick', team: -1 });
-    say(a, { t: 'start' }); assert.strictEqual(r.state, 'match');
+    say(a, { t: 'start' }); say(a, { t: 'tick' }); say(a, { t: 'tick' }); assert.strictEqual(r.state, 'match');   // past the hero pick and the loading screen
     for (const p of ps) p.ws.clear();
     say(a, { t: 'say', to: 'room', m: 'team line' });
     assert.strictEqual(a.ws.last('chat').ch, 'team'); assert.strictEqual(b.ws.all('chat').length, 0); assert.strictEqual(d.ws.all('chat').length, 0);
