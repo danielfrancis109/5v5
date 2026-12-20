@@ -125,7 +125,7 @@ document.addEventListener('click', e => {
     NET.err = ''; connect(() => send(k !== 'join' ? {t: k, name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
   }
   else if (k === 'team') send({t: 'pick', team: +v});
-  else if (k === 'hero') send({t: 'pick', hero: v, lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
+  else if (k === 'hero') send({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
   else if (k === 'lane') send({t: 'pick', lane: v});
   else if (k === 'spell') {
     const mine = (R.players.find(p => p.pid === NET.pid) || {});

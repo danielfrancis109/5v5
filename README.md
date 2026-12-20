@@ -88,6 +88,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - **Daily missions:** three a day, picked from the date, with coins for each and a 100 coin bonus for all three.
   - **Achievements:** eleven lifetime milestones, such as 25 battles, 100 takedowns, 25 towers, a War Table win and finishing the Ascent, each paid once.
   - Battles here are Classic, duel, brawl, custom and online matches; the tutorial, Rush, Egg Hunt and Guardian Raid don't count. Progress lives in the browser profile, like coins.
+- **Skins:** every hero has six skins besides Classic: Frostforged, Emberheart and Wildgrove (300 coins), Nightshade (450), Gilded (800), and Veteran, earned by reaching Expert mastery with the hero. Pick one from the hero's page or with the Skin button on the draft screen. Your skin shows in matches, and online the other players see it too. Skins are looks only and are never sold for money.
 - **Interface:**
   - a main menu on painted citadel art, with the featured hero, a badge naming their level 10 ultimate, and swipe to change hero on a phone;
   - kill feed, scoreboard and death recap;
@@ -120,6 +121,8 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/hud.js` | Kill feed, scoreboard, death recap, timers, settings, interface modes |
 | `js/ascent.js` | The Ascent (ten levels), daily missions and achievements: rules and markup, no DOM |
 | `js/meta.js` | Profile, coins, mastery, unlocks, post-match screen, bans, tutorial, layout editor |
+| `js/skins.js` | Skins: catalog, coins and ownership, the recolour (no DOM; the server loads it too) |
+| `js/skinsui.js` | Skins: picker, recoloured art and the skin in matches |
 | `js/ultra.js` | Level 10 ultimates for the first 25 heroes: rules, zones, AI use, and the unlock |
 | `js/gfx.js` | Graphics and animation layer: animated heroes, minions, monsters and towers, projectile trails, impact and death effects, lighting, health bars |
 | `js/ultrafx.js` | Drawing for the ultimates: effects, cut-in banners, zones, the ultimate button and its aiming, ambient motes |
