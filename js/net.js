@@ -70,6 +70,8 @@ function spellRows(me, C) {
   const d0 = SPELLS[cur[0]], d1 = SPELLS[cur[1]];
   return row(0) + (d0 ? `<small class="onMode">${esc(d0.d)}</small>` : '') + row(1) + (d1 ? `<small class="onMode">${esc(d1.d)}</small>` : '');
 }
+// the rune page goes with a team or hero pick, so the server always has the one picked on this device
+const withRunes = m => (typeof RP !== 'undefined' ? Object.assign(m, {runes: RP.payload()}) : m);
 function renderOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
@@ -98,7 +100,7 @@ function renderOnline() {
   // read the countdown before the hero grid, so the text matches the moment the room arrived
   const cdNow = cdText();
   const pick = seated && R.state === 'lobby' ? `<h2 class="onH">Your hero</h2><div class="chips">${R.lanes.map(l => chip(me.lane === l, `data-on="lane" data-v="${l}"`, esc(LANE_N[l]))).join('')}</div>
-    ${spellRows(me, C)}
+    ${spellRows(me, C)}${window.rpLobbyHTML ? rpLobbyHTML(me.hero) : ''}
     <div class="hgrid onGrid">${C.heroes.map(k => { const h = HEROES[k]; return `<button class="hc${me.hero === k ? ' sel' : ''}${taken.has(k) ? ' taken' : ''}" data-on="hero" data-v="${k}" ${taken.has(k) ? 'disabled' : ''} style="--rc:${ROLE[h.role].c}">${heroCardInner(h)}</button>` }).join('')}</div>` : '';
   const ready = R.players.filter(p => p.online && (p.team === 0 || p.team === 1));
   const blocked = !ready.length ? 'Join a team to start' : !R.startIn && ready.some(p => !p.hero) ? 'Waiting for everyone to pick a hero' : '';
@@ -124,9 +126,10 @@ document.addEventListener('click', e => {
     if (k === 'join' && code.length < 4) { NET.err = 'Type the room code from the link.'; return renderOnline() }
     NET.err = ''; connect(() => send(k !== 'join' ? {t: k, name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
   }
-  else if (k === 'team') send({t: 'pick', team: +v});
-  else if (k === 'hero') send({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]});
+  else if (k === 'team') send(withRunes({t: 'pick', team: +v}));
+  else if (k === 'hero') send(withRunes({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]}));
   else if (k === 'lane') send({t: 'pick', lane: v});
+  else if (k === 'runes' && window.rpPick) send({t: 'pick', runes: rpPick(v)});
   else if (k === 'spell') {
     const mine = (R.players.find(p => p.pid === NET.pid) || {});
     const cur = spellPair(mine);

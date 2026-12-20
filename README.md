@@ -55,7 +55,7 @@ Sign in on the same screen (a name and a password, no email) to play **ranked**:
 | Look around the map | Tap and drag the minimap | |
 | Ping | Hold on the minimap | |
 
-Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spell key. Pick the two spells on the hero screen; they are saved in this browser. An older saved spell becomes spell 1, and spell 2 starts as Heal (or Flicker, if spell 1 is already Heal).
+Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spell key. Pick the two spells and your rune page on the hero screen; they are saved in this browser. An older saved spell becomes spell 1, and spell 2 starts as Heal (or Flicker, if spell 1 is already Heal).
 
 ## Features
 
@@ -79,6 +79,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - a practice tool (on the Mini games screen): pick any hero (locked or not) on the full map with no fog, then set your level, add gold, reset or turn off cooldowns, turn on god mode, spawn target dummies or AI enemies at your level, send or switch off minion waves, and read a damage meter that shows each combo's damage, time and damage per second;
   - 5 mini games: Hero Cards (a real-time card battle with all 50 heroes), War Table (an auto-battler: draft heroes from a shared shop, place them, and outlast up to seven AI commanders), Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
+- **Rune pages:** pick a page before a match, under the battle spells. A page is one keystone (Warpath, Ember Strike, Starfall, Swift Step, Stoneheart or Aegis, one suited to each role) and three stat shards (Offense, Flex, Defense). **Recommended** uses your hero's role page; **Edit pages** builds and names up to six of your own, saved in this browser. AI heroes use their role's page, and online players bring the page they picked.
 - **AI:** Easy, Normal and Hard difficulty. AI heroes:
   - group up for objectives and defend towers;
   - roam to help other lanes;
