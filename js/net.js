@@ -43,6 +43,7 @@ function onMsg(m) {
     case 's': return onSnap(m);
     case 'pong': NET.pingMs = Math.round(performance.now() - m.c); return;
     case 'auth': case 'rq': case 'ranked': if (window.ACCOUNT) ACCOUNT.onMsg(m); return;   // accounts and ranked: js/account.js
+    case 'fr': case 'pt': case 'chat': if (window.SOCIAL) SOCIAL.onMsg(m); return;   // friends, parties and chat: js/social.js
     case 'ff': case 'fp': if (window.FAIRPLAY && FAIRPLAY.onMsg) FAIRPLAY.onMsg(m); return;   // surrender votes, honor and reports: js/fairplayui.js
   }
 }
@@ -95,7 +96,8 @@ function spellRows(me, C) {
 }
 // the rune page goes with a team or hero pick, so the server always has the one picked on this device
 const withRunes = m => (typeof RP !== 'undefined' ? Object.assign(m, {runes: RP.payload()}) : m);
-function renderOnline() {
+function renderOnline() { drawOnline(); if (window.SOCIAL) SOCIAL.render() }   // the Friends card and chat: js/social.js
+function drawOnline() {
   const el = $('onBody'); if (!el || $('online').hidden) return;
   const R = NET.room, err = NET.err ? `<p class="onErr">${esc(NET.err)}</p>` : '';
   if (!R || !NET.code) {

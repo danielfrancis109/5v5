@@ -120,5 +120,5 @@ On a game connection, `ws.account` is the signed-in account (or `null`), and in 
 
 - No email, so no password reset. A player who forgets their password needs a new account.
 - Accounts live in one JSON file in one server process: fine for thousands of players, and a database can take over behind the same calls later.
-- Parties can't queue for ranked together yet (that comes with friends and parties).
+- Parties of 2 can queue for ranked together; bigger parties play quick match and lobbies. [SOCIAL.md](SOCIAL.md) covers friends, parties and chat.
 - The rating gives no extra weight to how well someone played, only to wins and losses.

@@ -29,7 +29,8 @@
 23. `net.js` (online play; does nothing in a match against AI)
     then `account.js` (signing in and the ranked queue on the Play online screen),
     `fairplay.js` (surrender vote rules, report reasons and honor kinds: no DOM, also loaded by the server)
-    and `fairplayui.js` (the Surrender button and vote card, and honor and reports on the result screen)
+    and `fairplayui.js` (the Surrender button and vote card, and honor and reports on the result screen),
+    then `social.js` (friends, parties and chat)
 24. `menu.js` (the main menu's ultimate badge and swipe)
 25. `cards.js` (Hero Cards mini game: rules and AI, no DOM)
 26. `cardsui.js` (Hero Cards: deck screen, arena drawing and touch input)
