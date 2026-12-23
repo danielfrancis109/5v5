@@ -38,7 +38,7 @@ function equip(a,b){const p=split(a,b);if(!p||!owns(p[0],p[1]))return false;load
 // For rewards from other features (missions, ladder). Returns true when the skin is new.
 function grant(a,b){const p=split(a,b);if(!p||p[1]==='classic')return false;const id=p[0]+'.'+p[1];load();if(S.own.includes(id))return false;S.own.push(id);save();return true}
 // wallet: {coins:()=>n, spend:n=>bool}. Returns {ok, why}.
-function buy(a,b,wallet){const p=split(a,b);if(!p)return{ok:false,why:'Unknown skin'};const L=LINES[p[1]];
+function buySkin(a,b,wallet){const p=split(a,b);if(!p)return{ok:false,why:'Unknown skin'};const L=LINES[p[1]];
   if(owns(p[0],p[1]))return{ok:false,why:'Already owned'};
   if(L.cost==null)return{ok:false,why:L.mast?'Earned with mastery':'Earned as a reward'};
   if(!wallet||wallet.coins()<L.cost)return{ok:false,why:'Not enough coins'};
@@ -70,6 +70,6 @@ function recolor(data,line){const L=LINES[line];if(!L||L.hue==null)return data;c
 // a recoloured copy of a hero's colours, for the drawn figure used before the painting loads
 function heroColors(H,line){const L=LINES[line];if(!L||L.hue==null)return{c1:H.c1,c2:H.c2};return{c1:L.c1,c2:L.c2}}
 
-globalThis.HERO_SKINS={lines:LINES,order:ORDER,valid,owns,equipped,equip,grant,buy,checkEarned,list,count,recolor,heroColors,rgb2hsl,hsl2rgb,isSkinTone,
+globalThis.HERO_SKINS={lines:LINES,order:ORDER,valid,owns,equipped,equip,grant,buy:buySkin,checkEarned,list,count,recolor,heroColors,rgb2hsl,hsl2rgb,isSkinTone,
   _reset(){S=null}};
 }

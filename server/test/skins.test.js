@@ -27,6 +27,32 @@ function client(coins, ui) {
 const run = (c, s) => vm.runInContext(s, c);
 const plain = v => JSON.parse(JSON.stringify(v));   // values from the game's own realm, as plain data
 
+// skins.js is a plain script: a function named buy in it once replaced the item shop's buy, so the shop,
+// quick-buy and the bots bought nothing. Every page script runs in one global scope, so no two files may
+// declare the same global function (render and onClick are only ever called inside their own blocks).
+test('the item shop still buys items with skins loaded', () => {
+  const c = client(0);
+  run(c, `setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top',mode:'classic'}));G.running=true;G.me.gold=1000`);
+  assert.strictEqual(run(c, `buy(G.me,'vest')`), true);
+  assert.strictEqual(run(c, `G.me.items.map(i=>i.id).join()`), 'vest');
+  assert.strictEqual(run(c, 'G.me.gold'), 1000 - run(c, `IT.vest.cost`));
+});
+test('page scripts do not declare the same global function twice', () => {
+  const root = path.join(__dirname, '../..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const files = [...new Set([...html.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]))];
+  const names = ctx => vm.runInContext('Object.getOwnPropertyNames(globalThis)', ctx);
+  const base = new Set(names(vm.createContext({}))), by = {};
+  for (const f of files) {
+    // declarations are made before a script runs, so a script that stops early (no DOM here) still shows them
+    const ctx = vm.createContext({});
+    try { vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f }) } catch (e) {}
+    for (const k of names(ctx)) if (!base.has(k)) (by[k] = by[k] || []).push(f);
+  }
+  const allowed = new Set(['render', 'onClick']);
+  const clash = Object.entries(by).filter(([k, v]) => v.length > 1 && !allowed.has(k)).map(([k, v]) => `${k}: ${v.join(', ')}`);
+  assert.deepStrictEqual(clash, []);
+});
 test('catalog: every hero has Classic plus six skins, priced in coins or earned', () => {
   const c = client(0);
   const L = run(c, 'HERO_SKINS.lines'), order = run(c, 'HERO_SKINS.order');
