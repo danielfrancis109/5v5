@@ -85,7 +85,7 @@ ACC.card = () => {
       <label>Password<input id="acPass" name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" maxlength="128"></label>
       <button class="cta" type="submit" ${ACC.busy ? 'disabled' : ''}>${up ? 'Create account' : 'Sign in'}</button>
       <button class="back" type="button" data-acct="mode">${up ? 'I have an account' : 'Create an account'}</button>
-      <button class="back" type="button" data-acct="board">Top players</button>${board()}</form>`;
+      <button class="back" type="button" data-acct="board">Top players</button>${boardHTML()}</form>`;
   }
   const P = ACC.profile, R = P.ranked || {}, rank = R.rank || {};
   const place = rank.tier === 'unranked' ? `<small>${rank.placements || 0} of ${rank.of || 5} placement matches played. Your rank shows after the last one.</small>` : '';
@@ -95,11 +95,11 @@ ACC.card = () => {
   return `<div class="onCard acCard"><h2 class="onH">${esc(P.name)} ${rankBadge(rank)}</h2>${err}${msg}
     <small>Season ${esc(R.season || 1)} · ${R.wins || 0} wins, ${R.losses || 0} losses</small>${place}${last}${honorLine(P.honor)}
     ${q}<small>Ranked matches are only against other players, in teams of the same size, never AI. A full 5v5 is made when ten players are near your rank. The longer you wait, the more a smaller match is allowed, down to 1v1.</small>
-    <button class="back" type="button" data-acct="board">Top players</button><button class="back" type="button" data-acct="signout">Sign out</button><button class="back" type="button" data-acct="del">Delete account</button>${board()}${ACC.del ? `<form class="acDel" id="acDelForm"><small>Deleting your account removes your name, rank and match history for good. Type your password to confirm.</small>
+    <button class="back" type="button" data-acct="board">Top players</button><button class="back" type="button" data-acct="signout">Sign out</button><button class="back" type="button" data-acct="del">Delete account</button>${boardHTML()}${ACC.del ? `<form class="acDel" id="acDelForm"><small>Deleting your account removes your name, rank and match history for good. Type your password to confirm.</small>
       <input type="text" name="username" autocomplete="username" value="${esc(P.name)}" hidden><label>Password<input id="acDelPass" type="password" autocomplete="current-password" maxlength="128"></label>
       <button class="cta" type="submit" ${ACC.busy ? 'disabled' : ''}>Delete my account</button><button class="back" type="button" data-acct="del">Keep it</button></form>` : ''}</div>`;
 };
-function board() {
+function boardHTML() {
   if (!ACC.board) return '';
   if (ACC.board === 'loading') return '<p class="onMode">Loading…</p>';
   const B = ACC.board;
