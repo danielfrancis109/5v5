@@ -320,7 +320,7 @@ function onEvent(e) {
         if (near(t.x, t.y)) Snd.play(f & 2 ? 'hit' : 'boom', f & 2 ? .06 : .12);
         if (t === me) { me.recv = me.recv || []; me.recv.push({n: who(s), hero: s && s.kind === 'hero' ? s.key : null, amt: a, T: G.T}); if (me.recv.length > 40) me.recv.shift() }
         return }
-      case 'd': { const t = U(e[1]), s = U(e[2]); if (!t) return; t.dead = true; GFX.onDie(t);
+      case 'd': { const t = U(e[1]), s = U(e[2]); if (!t) return; t.dead = true; GFX.onDie(t, s);
         if (t.kind === 'tower') { shake(8); Snd.play('tower') }
         if (t.kind === 'hero') { if (t === me) { UI.flash('Slain'); Snd.play('death') } else if (s === me) { UI.banner('You slew ' + t.H.name); Snd.play('kill') } }
         return }

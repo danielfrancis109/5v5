@@ -7,6 +7,7 @@
 
 const GFX={parts:[],decals:[],after:[],dt:1/60,last:0,hurtT:-9,hurtA:0,seen:new WeakMap(),hook0:HOOK.update.length};   // hook0: update hooks from here on only animate
 const gHi=()=>SET.fx!=='low';
+const gFull=()=>SET.fx!=='low'&&SET.fx!=='med';   // High: everything. Medium leaves out weather, footstep dust and the rim light
 const gClamp=v=>v<0?0:v>1?1:v,gLerp=(a,b,t)=>a+(b-a)*t,gEase=t=>1-(1-t)*(1-t)*(1-t);
 // any CSS colour to #rrggbb (cached)
 const _hexC={},_hexG=document.createElement('canvas').getContext('2d');
@@ -22,6 +23,18 @@ function gGlow(g,x,y,r,c,a){if(a<=.003||r<=0)return;const o=g.globalAlpha;g.glob
 const shadowSpr=(()=>{const s=document.createElement('canvas');s.width=s.height=64;const g=s.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);
   gr.addColorStop(0,'rgba(0,0,0,.62)');gr.addColorStop(.6,'rgba(0,0,0,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return s})();
 function gShadow(g,x,y,rx,ry,a){const o=g.globalAlpha;g.globalAlpha=o*(a==null?1:a);g.drawImage(shadowSpr,x-rx,y-ry,rx*2,ry*2);g.globalAlpha=o}
+// A painted sprite's outline and sunlit rim, made once per image on small canvases (no pixel reads, so it also works on
+// canvases the browser will not read back). o: dark ink outline drawn under the sprite. rl/rr: a rim of light along the
+// top-left edge, for the sprite facing right (rl) or mirrored (rr). Drawn at the sprite's size plus p pixels of padding.
+const _edge=new WeakMap();
+function spriteEdge(img){if(!img)return null;let e=_edge.get(img);if(e!==undefined)return e;e=null;
+  try{const N=160,p=6,Z=N+p*2,mk=()=>{const c=document.createElement('canvas');c.width=c.height=Z;return c};
+    const sil=mk(),sg=sil.getContext('2d');sg.drawImage(img,p,p,N,N);sg.globalCompositeOperation='source-in';sg.fillStyle='#fff';sg.fillRect(0,0,Z,Z);
+    const o=mk(),og=o.getContext('2d');for(let i=0;i<8;i++){const an=i*Math.PI/4;og.drawImage(sil,Math.round(Math.cos(an)*2.5),Math.round(Math.sin(an)*2.5))}
+    og.globalCompositeOperation='source-in';og.fillStyle='#0c0806';og.fillRect(0,0,Z,Z);
+    const rim=dx=>{const c=mk(),cg=c.getContext('2d');cg.drawImage(sil,0,0);cg.globalCompositeOperation='destination-out';cg.drawImage(sil,dx,3);cg.globalCompositeOperation='source-in';cg.fillStyle='#fff3da';cg.fillRect(0,0,Z,Z);return c};
+    e={o,rl:rim(3),rr:rim(-3),N,p}}catch(x){e=null}
+  _edge.set(img,e);return e}
 const onCam=(x,y,m)=>{m=m||120;const ww=innerWidth/(G.sc||1),wh=innerHeight/(G.sc||1);return x>G.camX-m&&x<G.camX+ww+m&&y>G.camY-m&&y<G.camY+wh+m};
 const gLift=u=>typeof lift==='function'?lift(u):0;
 const hitE=(u,d)=>Math.max(0,1-(G.T-(u.hitT??-9))/(d||.14));
@@ -34,18 +47,19 @@ const FX={
   embers(x,y,c,n,spread){for(let i=0;i<n;i++)gPart({k:'ember',x:x+(Math.random()-.5)*(spread||20),y:y+(Math.random()-.5)*(spread||20)*.5,vx:(Math.random()-.5)*20,vy:-25-Math.random()*45,c,s:1+Math.random()*1.8,ph:Math.random()*6,T:.8+Math.random()*.9})},
   smoke(x,y,n,c,s){if(!gHi())n=Math.ceil(n/2);for(let i=0;i<n;i++)gPart({k:'smoke',x:x+(Math.random()-.5)*16,y:y+(Math.random()-.5)*10,vx:(Math.random()-.5)*24,vy:-12-Math.random()*24,c:c||'#2a2420',s:(s||10)*(.7+Math.random()*.6),T:.9+Math.random()*.9})},
   motes(x,y,c,n,spread,up){for(let i=0;i<n;i++)gPart({k:'mote',x:x+(Math.random()-.5)*(spread||30),y:y+(Math.random()-.5)*(spread||30)*.5,vx:(Math.random()-.5)*14,vy:-(up||40)*(.5+Math.random()),c,s:1.2+Math.random()*2,T:.7+Math.random()*.8})},
+  dust(x,y,c,n){for(let i=0;i<n;i++)gPart({k:'dust',x:x+(Math.random()-.5)*8,y:y+(Math.random()-.5)*3,vx:(Math.random()-.5)*18,vy:-6-Math.random()*8,c:c||'#b8a283',s:3+Math.random()*2.5,T:.45+Math.random()*.25})},
   ring(x,y,c,r,w,T){gPart({k:'ring',x,y,c,r,w:w||6,T:T||.4})},
   flash(x,y,c,r,T){gPart({k:'flash',x,y,c,r,T:T||.18})},
   beam(x,y,c,w,T){gPart({k:'beam',x,y,c,w:w||26,T:T||1})},
   debris(x,y,n,c){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=80+Math.random()*180;gPart({k:'debris',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6-120,z:0,c:c||'#6d6252',s:2+Math.random()*4,rot:Math.random()*6,T:.7+Math.random()*.5})}},
   decal(x,y,r,k,T){GFX.decals.push({x,y,r,k,t:T||10,T:T||10});if(GFX.decals.length>40)GFX.decals.shift()}};
 HOOK.update.push(dt=>{for(const p of GFX.parts){p.t-=dt;if(p.vx!=null){p.x+=p.vx*dt;p.y+=p.vy*dt}
-    if(p.k==='spark'){p.vx*=.86;p.vy*=.86}else if(p.k==='ember'){p.x+=Math.sin(G.T*5+p.ph)*.4;p.vy*=.985}else if(p.k==='smoke'){p.vx*=.95;p.vy*=.96;p.s+=dt*14}
+    if(p.k==='spark'){p.vx*=.86;p.vy*=.86}else if(p.k==='ember'){p.x+=Math.sin(G.T*5+p.ph)*.4;p.vy*=.985}else if(p.k==='smoke'){p.vx*=.95;p.vy*=.96;p.s+=dt*14}else if(p.k==='dust'){p.vx*=.9;p.vy*=.9;p.s+=dt*16}
     else if(p.k==='mote'){p.vx*=.97}else if(p.k==='debris'){p.vy+=420*dt;p.rot+=dt*8;if(p.t<p.T*.35){p.vx*=.8;p.vy*=.5}}}
   GFX.parts=GFX.parts.filter(p=>p.t>0);for(const d of GFX.decals)d.t-=dt;GFX.decals=GFX.decals.filter(d=>d.t>0);
   for(const a of GFX.after)a.t-=dt;GFX.after=GFX.after.filter(a=>a.t>0)});
 function drawGfxParts(L,R,Tp,B,glowing){const g=cx,H=gHi();
-  for(const p of GFX.parts){if(p.x<L||p.x>R||p.y<Tp||p.y>B)continue;const a=gClamp(p.t/p.T),add=p.k!=='smoke'&&p.k!=='debris';if(add!==glowing)continue;
+  for(const p of GFX.parts){if(p.x<L||p.x>R||p.y<Tp||p.y>B)continue;const a=gClamp(p.t/p.T),add=p.k!=='smoke'&&p.k!=='debris'&&p.k!=='dust';if(add!==glowing)continue;
     if(p.k==='spark'){const sp=Math.hypot(p.vx,p.vy),l=Math.min(26,sp*.045+2);g.globalAlpha=a;g.strokeStyle=p.c;g.lineWidth=p.w;g.lineCap='round';g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx/(sp||1)*l,p.y-p.vy/(sp||1)*l);g.stroke();
       if(H){g.strokeStyle='#fff';g.lineWidth=p.w*.45;g.stroke()}}
     else if(p.k==='ember'||p.k==='mote'){const s=p.s*(p.k==='mote'?.6+a*.6:1);if(H)gGlow(g,p.x,p.y,s*5,p.c,a*.7);g.globalAlpha=a;g.fillStyle=p.k==='ember'?'#fff2c0':'#fff';g.beginPath();g.arc(p.x,p.y,s*.7,0,7);g.fill()}
@@ -54,6 +68,7 @@ function drawGfxParts(L,R,Tp,B,glowing){const g=cx,H=gHi();
     else if(p.k==='beam'){const h=260,w=p.w*(.4+.6*Math.sin(Math.min(1,(1-a)*3)*Math.PI/2)),gr=g.createLinearGradient(0,p.y-h,0,p.y);gr.addColorStop(0,gRgba(p.c,0));gr.addColorStop(.7,gRgba(p.c,.55*a));gr.addColorStop(1,gRgba(p.c,.9*a));
       g.globalAlpha=1;g.fillStyle=gr;g.fillRect(p.x-w/2,p.y-h,w,h);g.fillStyle=`rgba(255,255,255,${.6*a})`;g.fillRect(p.x-w*.12,p.y-h*.8,w*.24,h*.8);gGlow(g,p.x,p.y,w*2.2,p.c,a*.8)}
     else if(p.k==='smoke'){g.globalAlpha=a*.42;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill();g.globalAlpha=a*.18;g.fillStyle='#8a7e70';g.beginPath();g.arc(p.x-p.s*.25,p.y-p.s*.3,p.s*.55,0,7);g.fill()}
+    else if(p.k==='dust'){g.globalAlpha=a*.38;g.fillStyle=p.c;g.beginPath();g.ellipse(p.x,p.y,p.s,p.s*.62,0,0,7);g.fill()}
     else if(p.k==='debris'){g.globalAlpha=Math.min(1,a*2);g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/2,p.s,p.s*.7);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(-p.s/2,-p.s/2,p.s,p.s*.2);g.restore()}}
   g.globalAlpha=1}
 
@@ -95,12 +110,15 @@ const MELEE=new Set(['sword','katana','axe','hammer','spear','trident','scythe',
 const LONG=new Set(['spear','trident','scythe']);
 let _reduceMotion=null;
 function motionReduce(){if(_reduceMotion==null){try{_reduceMotion=!!matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){_reduceMotion=false}}return _reduceMotion}
-// Square painted sprite, feet near the bottom, facing screen-right. Motion is transforms only (no per-frame redraw).
+// Square painted sprite, feet near the bottom, facing screen-right. Motion is transforms only (no per-frame redraw):
+// a stepping walk (squash on each footfall, a side-to-side sway, dust puffs on High), a snap-forward strike for melee and a
+// kick-back for ranged shots, a crouch-and-rise when casting, and a knock-back away from whoever hit them.
+// A dark ink outline and a sunlit rim (spriteEdge) keep the painting readable on any ground.
 function drawPaintedHero(g,h,T){
   if(typeof HERO_ART==='undefined'||typeof heroArtReady!=='function')return false;
   const H=h.H;if(!H)return false;
   const img=heroArtReady('sprites',h.key||H.key);if(!img)return false;
-  const r=h.r||17,live=!!h.kind&&!h._snap,dt=GFX.dt,hiq=gHi(),reduce=motionReduce();
+  const r=h.r||17,live=!!h.kind&&!h._snap,dt=GFX.dt,hiq=gHi(),full=gFull(),reduce=motionReduce();
   const want=(h.fx||0)<-.05?-1:(h.fx||0)>.05?1:(h._face<0?-1:1);
   let f=want;
   if(live){h._face=h._face==null?want:h._face+(want-h._face)*Math.min(1,dt*13);f=h._face}
@@ -108,13 +126,25 @@ function drawPaintedHero(g,h,T){
   const mvA=live?(h._mv=(h._mv||0)+((h.mv?1:0)-(h._mv||0))*Math.min(1,dt*9)):(h.mv?1:0);
   if(live&&h.mv)h._ph=(h._ph||0)+dt*11;const ph=live?(h._ph||0):T*11;
   const bob=reduce?0:Math.abs(Math.cos(ph))*2.4*mvA;
+  const plant=reduce?0:(1-Math.abs(Math.cos(ph)))*mvA;   // 1 the moment a foot lands
   const breathe=reduce?0:Math.sin(T*2.3+(h.off||0)*.1)*(1-mvA);
+  const sway=reduce?0:Math.sin(ph)*.05*mvA+Math.sin(T*1.1+(h.off||0)*.07)*.012*(1-mvA);
   const at=h.atkA||0,ap=1-at,ca=h.castA||0,fin=h.finA||0;
   const wpn=H.look&&H.look.wpn,isMelee=MELEE.has(wpn);
   const fl=h._snap?0:hitE(h,.14);
-  const lunge=at>0?Math.sin(ap*Math.PI)*(isMelee?r*.42:-r*.18):0,recoil=fl*r*.22;
   const spawn=live?(h._spawn||0):0,airL=live?gLift(h):0;
-  const lean=reduce?0:mvA*.07-fl*.12+(at>0&&isMelee?Math.sin(ap*Math.PI)*.1:0);
+  // attack: melee snaps forward in a few frames and settles; ranged kicks back on release
+  let lunge=0,ax=1,ay=1,atkLean=0;
+  if(at>0){if(reduce)lunge=Math.sin(ap*Math.PI)*(isMelee?r*.3:-r*.12);
+    else if(isMelee){const k=ap<.2?gEase(ap/.2):1-gEase((ap-.2)/.8);lunge=k*r*.55;ax=1+.08*k;ay=1-.06*k;atkLean=.15*k}
+    else{const k=ap<.15?ap/.15:1-gEase((ap-.15)/.85);lunge=-k*r*.26;ax=1-.04*k;ay=1+.035*k;atkLean=-.08*k}}
+  // casting: a short crouch, then a rise onto the toes
+  let cast=0;if(ca>0&&!reduce){const cp=1-ca;cast=cp<.2?-cp/.2:cp<.5?-1+(cp-.2)/.3*2:1-(cp-.5)/.5}
+  // footfalls: a puff of dust behind the trailing foot
+  if(live&&full&&!reduce&&mvA>.6&&!(h.dashT>0)&&airL<3){const st=Math.floor((ph-Math.PI/2)/Math.PI);if(h._st!==st){h._st=st;if(onCam(h.x,h.y))FX.dust(h.x-face*r*.45,h.y+r*.62,ENV.theme==='snow'?'#eef3fa':'#b8a283',1)}}
+  const kx=fl*r*.32*(h._hdx!=null?h._hdx:-face),ky=fl*r*.12*(h._hdy||0);
+  const lean=reduce?0:mvA*.07-fl*.1+atkLean+sway;
+  const sx=ax*(1+.03*plant+fl*.06-.035*cast)*(1+breathe*.02),sy=ay*(1-.05*plant-fl*.07+.07*cast)*(1+breathe*.045);
   const S=(HERO_ART.size||60)*(1-spawn*.22),foot=HERO_ART.foot||0.88;
   const team=TC[h.team]||'#3d8bff';
   const ga=g.globalAlpha;
@@ -123,7 +153,8 @@ function drawPaintedHero(g,h,T){
   if(spawn>0)a*=1-spawn*.85;
   g.save();g.translate(h.x,h.y);
   const footY=r*.62+airL,shS=1-Math.min(.5,airL/70);
-  gShadow(g,0,footY,r*1.55*shS,r*.52*shS,a);
+  if(!h._corpse){
+  gShadow(g,0,footY,r*1.55*shS*(1+.06*plant),r*.52*shS,a);
   g.save();g.translate(0,footY);
   if(hiq){g.save();g.scale(1,.38);gGlow(g,0,0,r*3.2,team,.7*a);g.restore()}
   const pulse=1+(ca>0?Math.sin(T*8)*.07*ca:0);
@@ -134,15 +165,17 @@ function drawPaintedHero(g,h,T){
   if(ca>0){g.save();g.scale(1,.42);g.rotate(T*2.2);g.globalAlpha=a*ca;g.strokeStyle=H.c1;g.lineWidth=2.2;
     const R=r*(1.75+(1-ca)*.45);g.beginPath();g.arc(0,0,R,0,7);g.stroke();g.beginPath();g.arc(0,0,R*.66,0,7);g.stroke();g.restore();
     if(hiq){g.save();g.scale(1,.42);gGlow(g,0,0,r*2.4,H.c1,ca*.6*a);g.restore()}}
-  g.restore();
+  g.restore()}
   g.globalAlpha=a;
-  g.translate(dir*(lunge-recoil),-bob-airL);
-  g.scale(face,1);g.rotate(lean);
-  g.translate(0,r*.5);g.scale(1+breathe*.02,1+breathe*.045+ca*.06);g.translate(0,-r*.5);
-  const yTop=-S*foot+r*.12;
+  const base=r*.62;g.translate(dir*lunge+kx,base-airL+ky-bob-Math.max(0,cast)*3);
+  g.scale(face,1);g.rotate(lean);g.scale(sx,sy);
+  const yTop=-S*foot+r*.12-base,E=hiq?spriteEdge(img):null;
+  if(E){const k=S/E.N,o=E.p*k,Z=S+o*2;g.globalAlpha=a*.6;g.drawImage(E.o,-S/2-o,yTop-o,Z,Z);g.globalAlpha=a}
   g.drawImage(img,-S/2,yTop,S,S);
   if(fl>0){g.globalCompositeOperation='lighter';g.globalAlpha=a*Math.min(1,fl*.9);g.drawImage(img,-S/2,yTop,S,S)}
+  if(E&&full){const k=S/E.N,o=E.p*k,Z=S+o*2;g.globalCompositeOperation='lighter';g.globalAlpha=a*(.34-.22*(G.night||0));g.drawImage(face>0?E.rl:E.rr,-S/2-o,yTop-o,Z,Z)}
   g.restore();g.globalAlpha=ga;
+  if(!isMelee&&at>.72&&hiq&&!h._corpse){const k=(at-.72)/.28;g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x+face*S*.34,h.y+footY-airL-S*.5,r*(.8+1.4*k),H.c1,.85*k*ga);g.restore();g.globalAlpha=ga}
   if(fin>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r*.15-airL,r*(2.2+fin),'#fff2c0',fin*.5*ga);g.restore();g.globalAlpha=ga}
   if(ca>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r*.45-airL,r*2.3,H.c1,ca*.42*ga);g.restore();g.globalAlpha=ga}
   if(spawn>0&&hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,h.x,h.y-r,r*3,team,spawn*.75*ga);g.restore();g.globalAlpha=ga}
@@ -392,17 +425,19 @@ function drawPaintedMonster(m){
   const S=fit.s,sole=368/384,groundY=r*fit.ground,ga=g.globalAlpha;
   const col=M.buff==='blue'||m.MK==='titan'?'#7ec8ff':M.buff==='red'||m.MK==='drake'?'#ff7a4a':m.col;
   const sh=1-Math.min(.35,hover/28);
-  gShadow(g,m.x,m.y+groundY+2,S*(M.boss?.4:.34)*sh,Math.max(5,S*.075)*sh,ga);
-  if(M.buff||M.boss){const pu=.7+Math.sin(T*2.5+(m.hx||0))*.3,ring=S*(M.boss?.46:.4);
+  if(!m._corpse)gShadow(g,m.x,m.y+groundY+2,S*(M.boss?.4:.34)*sh,Math.max(5,S*.075)*sh,ga);
+  if((M.buff||M.boss)&&!m._corpse){const pu=.7+Math.sin(T*2.5+(m.hx||0))*.3,ring=S*(M.boss?.46:.4);
     if(hiq){g.save();g.globalCompositeOperation='lighter';gGlow(g,m.x,m.y-S*.12,ring*1.15,col,.42*pu*ga);g.restore()}
     g.save();g.translate(m.x,m.y+groundY);g.scale(1,.4);g.rotate(T*(M.boss?.28:.5));g.strokeStyle=gRgba(col,.7);g.lineWidth=M.boss?4:2.6;
     g.beginPath();g.arc(0,0,ring,0,7);g.stroke();g.globalAlpha=ga*.45;g.beginPath();g.arc(0,0,ring*1.18,0,7);g.stroke();g.restore();g.globalAlpha=ga}
-  g.save();g.translate(m.x+face*lunge,m.y+groundY-bob-hover-lf);g.scale(face,1);
+  const kb=fl*r*.22;g.save();g.translate(m.x+face*lunge+kb*(m._hdx||0),m.y+groundY-bob-hover-lf+kb*.4*(m._hdy||0));g.scale(face,1);
   g.scale(1+breathe*.018+fl*.05,1+breathe*.04-fl*.045);
+  const E=hiq?spriteEdge(img):null;if(E){const k=S/E.N,o=E.p*k;g.globalAlpha=ga*.55;g.drawImage(E.o,-S/2-o,-S*sole-o,S+o*2,S+o*2);g.globalAlpha=ga}
   g.drawImage(img,-S/2,-S*sole,S,S);
   if(fl>0){g.globalCompositeOperation='lighter';g.globalAlpha=ga*Math.min(1,fl*.88);g.drawImage(img,-S/2,-S*sole,S,S)}
   g.restore();g.globalAlpha=ga;
   const visualTop=groundY-S*(sole-(fit.top||54)/384);
+  if(m._corpse)return true;
   if(m.hp<m.maxHp||M.boss)bar(m.x,m.y+visualTop-12-lf,M.boss?104:44,M.boss?7:5,m.hp/m.maxHp,M.boss?'#ffb347':'#e8c46a');
   if(M.boss||M.buff)txt(M.n,m.x,m.y+visualTop-26-lf,M.boss?15:13,'#f3ead8');
   return true}
@@ -533,9 +568,9 @@ GFX.onDie=t=>{if(!onCam(t.x,t.y,200))return;const k=t.kind;
   else if(k==='tower'){const big=t.core?1.35:1;FX.flash(t.x,t.y-50*big,'#ffb04a',140*big,.5);FX.ring(t.x,t.y+16,'#ffcf5a',220*big,10,.7);FX.debris(t.x,t.y-40*big,gHi()?26:10);FX.smoke(t.x,t.y-30,14,'#2a2420',22);FX.embers(t.x,t.y-40,'#ff8a3a',20,60);FX.decal(t.x,t.y+14,70*big,'crater',60)}
   else if(k==='minion'){FX.smoke(t.x,t.y,2,'#3a3430',7);FX.motes(t.x,t.y,TC[t.team]||t.col,4,16,40)}
   else if(k==='monster'){FX.smoke(t.x,t.y,t.M&&t.M.boss?12:4,'#2a2420',t.r*.6);FX.motes(t.x,t.y,'#ffe9a8',t.M&&t.M.boss?24:6,t.r,60);if(t.M&&t.M.boss){FX.ring(t.x,t.y+t.r*.6,'#ffcf5a',200,9,.7);FX.flash(t.x,t.y,'#ffcf5a',140,.45);FX.decal(t.x,t.y+t.r*.5,t.r*1.4,'scorch',20)}}};
-{const _die=die;die=function(t,src){const was=t.dead;_die(t,src);if(!was&&t.dead)GFX.onDie(t)}}
+{const _die=die;die=function(t,src){const was=t.dead;_die(t,src);if(!was&&t.dead)GFX.onDie(t,src)}}
 // impacts: sparks on every hit, a ring and a flash on heavy ones, a red edge pulse when the player takes a big hit
-GFX.onHurt=(src,t,lost)=>{const me=G.me;
+GFX.onHurt=(src,t,lost)=>{const me=G.me;if(src&&t){const d=Math.hypot(t.x-src.x,t.y-src.y);if(d>1){t._hdx=(t.x-src.x)/d;t._hdy=(t.y-src.y)/d}}
     if(t===me&&lost>me.maxHp*.06){GFX.hurtT=G.T;GFX.hurtA=Math.min(1,lost/(me.maxHp*.25));if(lost>me.maxHp*.14)shake(3)}
     if(onCam(t.x,t.y,60)){const c=src&&src.col?gHex(src.col):'#ffffff',dir=src?Math.atan2(t.y-src.y,t.x-src.x):null,ix=t.x-(src?Math.cos(dir)*t.r*.5:0),iy=t.y-t.r*.4-(src?Math.sin(dir)*t.r*.5:0),heavy=lost>t.maxHp*.08;
       FX.sparks(ix,iy,shade(c,.35),t.kind==='minion'?2:heavy?9:4,heavy?260:170,dir);if(heavy&&gHi()){FX.flash(ix,iy,c,30+t.r,.16);if(t.kind!=='minion')FX.ring(t.x,t.y+t.r*.6,c,40+t.r*1.4,4,.3)}

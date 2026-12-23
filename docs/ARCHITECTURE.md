@@ -24,6 +24,7 @@
 18. `runes.js` (rune pages: keystones, stat shards, the draft row and the page editor)
 19. `gfx.js`
 20. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
+    then `gfx2.js` (deaths, coins, level-up text and weather; browser only)
 21. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
 22. `prematch.js` (before a match: the hero lock-in countdown and the loading screen)
 23. `net.js` (online play; does nothing in a match against AI)
@@ -97,8 +98,16 @@ Skill descriptions are generated from `SKD`, so the text always matches the numb
 - It replaces the drawing functions that `engine.js` exposes: `drawHeroSprite`, `drawMinion`, `drawMonster`, `drawTower`, `drawProj`, `drawParts`, `drawFx`, `heroBar`, `bar` and `shakeOff`. Sprite-sheet heroes, the siege beast and pets still use the earlier drawing code.
 - Its own visual state lives on units in fields that start with `_` (for example `_face`, `_ph`, `_atkT`), and in the `GFX` object: its particles, ground decals and afterimages. These particles are separate from `G.parts`, so the engine's particle cap is unchanged.
 - It wraps `tryAttack`, `hurt` and `die` only to read what happened (attack timing, damage taken, deaths) and start effects. Each wrapper returns the original result.
-- Turning off "High-quality effects" in Settings skips glows, lights, cloud shadows and long trails, and caps its particles lower.
+- Painted heroes step, lean and squash as they walk, snap forward on melee swings, kick back when they shoot, crouch then rise to cast, and get pushed back a little by hits (`onHurt` stores the hit direction in `_hdx`/`_hdy`). On High and Medium, painted heroes and monsters get a dark outline, built once per image by `spriteEdge` and cached.
+- Settings > Effects quality has three levels, stored in `SET.fx`: `high`, `med` and `low`. `gHi()` is true for High and Medium; `gFull()` only for High. Medium leaves out the weather, footstep dust and the rim light. Low also skips glows, lights, cloud shadows, outlines and long trails, and caps particles lower. Any check written as `SET.fx==='low'` treats Medium like High.
 - To remove the layer, delete its `<script>` line in `index.html`. The game falls back to the original drawing.
+
+`gfx2.js` adds a second set of effects on top. The server never loads it, so it can use the page freely.
+
+- Deaths: when `GFX.onDie` fires, it keeps a frozen copy of the hero, minion or monster (`Object.create(unit)` with its own position) and draws it in `HOOK.ground`, falling away from the last hit, bouncing once and fading into the ground. Bosses collapse in place. The copy is drawn with the normal drawing functions, with health bars and names switched off. Units dying in fog or off screen get none. At most 24 (8 on Low) are kept; `GFX.corpses` is the list. With reduced motion they fade without falling.
+- Your kills spill coins (more for heroes and bosses), and taking down an enemy hero flashes the screen edges gold. Your level-ups show a rising "Level up" and a golden ring.
+- On High only, and not with reduced motion: snowfall on the winter map; pollen, falling leaves and slow sun shafts by day; fireflies at night. They live in screen space and drift against the camera.
+- It is wrapped in a function, so it adds no globals; it wraps `GFX.onDie` and `setupWorld` (to clear its lists for a new match) and adds hooks.
 
 ## Ultimates
 
