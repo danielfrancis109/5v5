@@ -25,6 +25,7 @@
 19. `gfx.js`
 20. `ultrafx.js` (level 10 ultimates: drawing and the ultimate button)
     then `gfx2.js` (deaths, coins, level-up text and weather; browser only)
+    then `gfx3.js` (full-size map on High, map light and shade, impact flashes, kill streak banners; browser only)
 21. `heroes2.js` again (passives, the 25 new ultimates, and the new mechanics, wrapping the finished rules)
 22. `prematch.js` (before a match: the hero lock-in countdown and the loading screen)
 23. `net.js` (online play; does nothing in a match against AI)
@@ -108,6 +109,14 @@ Skill descriptions are generated from `SKD`, so the text always matches the numb
 - Your kills spill coins (more for heroes and bosses), and taking down an enemy hero flashes the screen edges gold. Your level-ups show a rising "Level up" and a golden ring.
 - On High only, and not with reduced motion: snowfall on the winter map; pollen, falling leaves and slow sun shafts by day; fireflies at night. They live in screen space and drift against the camera.
 - It is wrapped in a function, so it adds no globals; it wraps `GFX.onDie` and `setupWorld` (to clear its lists for a new match) and adds hooks.
+
+`gfx3.js` is a third layer, also browser only.
+
+- The ground: on High, `paintGround` paints the ground canvas at full size (3000 x 3000); Medium and Low keep the 60% canvas (`GS`). Changing the effects setting repaints it. A `paintWorld` wrapper lays broad patches of light and shade over the tiles so the map does not read as one repeated pattern, darkens the lane shoulders, scatters pebbles and leaves, and adds warm light under the towers. All of it is painted once.
+- The lane and base stone tiles (`cobble`, `plaza` in `env.js`) are drawn pixel by pixel by `stoneTile`: irregular stones from a wrapped, jittered grid, with bevelled edges lit from the north-west, mossy joints and mottled faces. Where image data is not available (the server's stub canvas), they fall back to the simple grid of stones. Both tiles take about 0.1s to build, once.
+- Impacts (High and Medium): a white star glint where heroes take hits (and on anything you hit), and a flash and sparks where a shot vanishes before its time ran out.
+- Kill streak banners: First Blood, Double Kill, Triple Kill, Quad Kill, Ascendant (five kills within 10 seconds of each other) and Team Wipe. Each shows the killer's and the fallen hero's portraits, one at a time; a waiting banner cuts the current one short. While one shows, the kill feed moves down out of its way. It hooks `GFX.onDie`, so it works online too. `GFX.banners` is the queue, handy when testing.
+- Hero health bars get a thin rim in the team's colour on High.
 
 ## Ultimates
 

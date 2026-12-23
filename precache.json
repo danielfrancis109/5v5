@@ -161,6 +161,7 @@
  "js/fields.js",
  "js/gfx.js",
  "js/gfx2.js",
+ "js/gfx3.js",
  "js/heroes2.js",
  "js/hud.js",
  "js/items_ai.js",
