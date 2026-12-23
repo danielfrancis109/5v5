@@ -1,4 +1,5 @@
-// Skins: catalog, coins and ownership, mastery skins, the recolour, the online seat, and that a skin never changes a match.
+// Skins: catalog, coins and ownership, mastery skins, the recolour, the online seat, the skin perks, and that with perks
+// switched off a skin never changes a match.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -175,12 +176,13 @@ test('before the painting loads, the drawn figure takes the skin colours', () =>
   assert.deepStrictEqual(plain(run(c, '__seen')), [run(c, 'HERO_SKINS.lines.night.c1'), run(c, 'HEROES.warden.c1'), run(c, 'HEROES.warden.c1')]);
 });
 
-test('a skin never changes a match', () => {
+test('with perks switched off, a skin never changes a match', () => {
   const sum = c => run(c, `JSON.stringify(G.units.filter(u=>!u.dead).map(u=>[u.kind,u.key||'',Math.round(u.x),Math.round(u.y),Math.round(u.hp),Math.round(u.gold||0)]))+'|'+G.kills`);
   const a = client(0), b = client(0, true);
   run(b, `HERO_SKINS.grant('warden.gilded');HERO_SKINS.equip('warden','gilded')`);
-  for (const c of [a, b]) run(c, `setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top',mode:'classic'}));G.running=true;SET.autoAtk=true`);
+  for (const c of [a, b]) run(c, `HERO_SKINS.PERKS.on=false;setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top',mode:'classic'}));G.running=true;SET.autoAtk=true`);
   assert.strictEqual(run(b, 'G.me.skin'), 'gilded');
+  assert.strictEqual(run(b, 'G.me.perk'), null);
   step(a, 900, 1 / 30); step(b, 900, 1 / 30);
   assert.strictEqual(sum(b), sum(a));
 });
@@ -205,6 +207,98 @@ test('online: a player\'s skin is checked and sent to everyone with their hero',
   assert.ok(/skins:typeof HERO_SKINS/.test(room) && /p\.skin = \(C\.skins \|\| \[\]\)\.includes\(m\.skin\)/.test(room));
   const net = fs.readFileSync(path.join(__dirname, '../../js/net.js'), 'utf8');
   assert.ok(/t: 'pick', hero: v, skin: typeof HERO_SKINS/.test(net));
+});
+
+// a browser game with the picker loaded and `line` equipped on Warden, in a fresh classic match
+function wearing(line) {
+  const c = client(0, true);
+  run(c, `HERO_SKINS.grant('warden.${line}');HERO_SKINS.equip('warden','${line}');setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top',mode:'classic'}))`);
+  return c;
+}
+const stats = c => plain(run(c, `({spd:G.me.st.spd,dmg:G.me.st.dmg,as:G.me.st.as,hp:G.me.maxHp,full:G.me.hp===G.me.maxHp,sr:G.me.sr.slice(),items:G.me.items.length})`));
+
+test('perks: every skin but Classic has one small perk, described in plain words', () => {
+  const c = client(0);
+  const L = run(c, 'HERO_SKINS.lines');
+  assert.ok(!L.classic.perk);
+  for (const k of ['frost', 'ember', 'grove', 'night', 'gilded', 'veteran']) {
+    const P = L[k].perk;
+    assert.ok(P && P.n && P.d && P.s, k);
+    for (const v of Object.values(P.st || {})) assert.ok(v >= 0.1 && v <= 0.25, k + ' boost stays between 10 and 25 percent');
+  }
+});
+
+test('perks: speed, damage, health and attack speed boosts land on your hero', () => {
+  const base = stats(wearing('classic'));
+  const near = (a, b, m) => assert.ok(Math.abs(a - b * m) < 1e-6, `${a} vs ${b}*${m}`);
+  near(stats(wearing('frost')).spd, base.spd, 1.10);
+  near(stats(wearing('ember')).dmg, base.dmg, 1.12);
+  const g = stats(wearing('grove')); near(g.hp, base.hp, 1.15); assert.ok(g.full, 'starts at full health');
+  near(stats(wearing('veteran')).as, base.as, 1.15);
+  assert.strictEqual(run(wearing('classic'), 'G.me.perk||null'), null);
+});
+
+test('perks: Nightshade starts with free Swift Boots in no slot; other boots replace them', () => {
+  const base = stats(wearing('classic')), c = wearing('night'), s = stats(c);
+  const boots = run(c, 'itemStats(IT.sboots,1).spd');
+  assert.ok(Math.abs(s.spd - (base.spd + boots)) < 1e-6);
+  assert.strictEqual(s.items, 0, 'the free boots use no item slot');
+  assert.strictEqual(run(c, 'canBuy(G.me,IT.sboots)'), 'Free with your skin');
+  assert.notStrictEqual(run(c, 'nextBuild(G.me).c'), 'Boots', 'the auto-buy skips boots while they are free');
+  run(c, `G.me.gold=5000;buy(G.me,'wboots')`);
+  const w = stats(c);
+  assert.strictEqual(w.items, 1);
+  assert.ok(Math.abs(w.spd - (base.spd + run(c, 'itemStats(IT.wboots,1).spd'))) < 1e-6, 'bought boots replace the free ones, no stacking');
+});
+
+test('perks: Gilded has the special ready at level 1 and still ranks it up from level 10', () => {
+  const c = wearing('gilded');
+  assert.deepStrictEqual(stats(c).sr, [1, 0, 1]);
+  assert.strictEqual(run(c, 'G.me.lv'), 1);
+  assert.strictEqual(run(c, 'skReady(G.me,2)'), true);
+  run(c, 'G.me.sp=1;G.me.lv=6');
+  assert.strictEqual(run(c, 'canLearn(G.me,2)'), false, 'rank 2 still waits for level 10');
+  run(c, 'G.me.lv=10');
+  assert.strictEqual(run(c, 'canLearn(G.me,2)'), true);
+  assert.deepStrictEqual(stats(wearing('classic')).sr, [1, 0, 0]);
+});
+
+test('perks: AI heroes get none, and switching perks off removes them', () => {
+  const c = wearing('ember');
+  assert.strictEqual(run(c, 'heroes().filter(h=>h.ai&&h.perk).length'), 0);
+  const d = client(0, true);
+  run(d, `HERO_SKINS.PERKS.on=false;HERO_SKINS.grant('warden.ember');HERO_SKINS.equip('warden','ember');setupMatch(Object.assign({},matchOpts,{hero:'warden',lane:'top',mode:'classic'}))`);
+  assert.strictEqual(run(d, 'G.me.skin'), 'ember');
+  assert.strictEqual(run(d, 'G.me.perk'), null);
+  assert.strictEqual(stats(d).dmg, stats(wearing('classic')).dmg);
+});
+
+test('perks online: the server gives each player their skin perk; ranked follows the ranked switch', () => {
+  const opts = { mode: 'classic', size: 5, lanes: 4, fog: false, night: false, speed: 1, theme: 'summer', diff: 'normal' };
+  const seats = [{ pid: 'A', team: 0, hero: 'warden', lane: 'top', spell: 'flicker', skin: 'grove' },
+    { pid: 'B', team: 1, hero: 'mystic', lane: 'top', spell: 'heal', skin: 'gilded' }];
+  const go = (ranked, perksRanked) => {
+    const c = makeContext();
+    if (perksRanked === false) run(c, 'HERO_SKINS.PERKS.ranked=false');
+    const SV = vm.runInContext('SV', c);
+    SV.setup(Object.assign({}, opts, { ranked }), seats);
+    return plain(run(c, `['A','B'].map(p=>{const h=SV.byPid.get(p).h;return[h.skin,h.perk&&h.perk.n,h.sr[2]]})`));
+  };
+  assert.deepStrictEqual(go(false), [['grove', 'Deep Roots', 0], ['gilded', 'Early Ascent', 1]]);
+  assert.deepStrictEqual(go(true), [['grove', 'Deep Roots', 0], ['gilded', 'Early Ascent', 1]], 'on in ranked by default');
+  assert.deepStrictEqual(go(true, false), [['grove', null, 0], ['gilded', null, 0]], 'the ranked switch turns them off in ranked only');
+  assert.deepStrictEqual(go(false, false), [['grove', 'Deep Roots', 0], ['gilded', 'Early Ascent', 1]]);
+  const room = fs.readFileSync(path.join(__dirname, '../room.js'), 'utf8');
+  assert.ok(/SV\.setup\(Object\.assign\(\{\}, this\.opts, \{ranked: !!this\.ranked\}\)/.test(room), 'the room tells the match when it is ranked');
+});
+
+test('perks show on the skin cards, the skin page and the draft pick bar', () => {
+  const c = client(0, true);
+  run(c, `openSkins('warden')`);
+  const html = run(c, `document.getElementById('skinx').innerHTML`);
+  assert.ok(html.includes('+15% health') && html.includes('Free boots') && html.includes('Special at level 1'));
+  assert.ok(html.includes('Frost Stride') && html.includes('+10% move speed.'));
+  assert.ok(!/never how it plays/.test(html));
 });
 
 test('skins load after the game in the page, and the app bundles them', () => {

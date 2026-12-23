@@ -1,5 +1,5 @@
 // ===== Ascent Arena — skins: picker, recoloured art and the skin in matches =====
-// Rules and the catalog are in skins.js. This file draws: it never changes a number in a match.
+// Rules, the catalog and the skin perks are in skins.js. This file draws, and gives your own hero its skin and perk.
 // - Recoloured copies of a hero's painted sprite and portrait are made once per skin, on a canvas.
 // - A hero with h.skin set (your own hero, or another player's online) is drawn with that copy,
 //   plus a small effect around them. Before the painting loads, the drawn figure takes the skin's colours.
@@ -47,7 +47,10 @@ function skinFx(g,h,T,line){const S=L[line];if(!S.fx||typeof gHi==='function'&&!
   g.restore();g.globalAlpha=ga}
 
 // your own hero wears the skin you chose for it (online, the server sets every player's skin)
-{const _mk=mkHero;mkHero=function(k,team,ai,lane){const h=_mk(k,team,ai,lane);if(!ai&&!G.net){const s=HERO_SKINS.equipped(k);if(isSkin(s))h.skin=s}return h}}
+// and the skin's perk (skins.js); a notice says which perk is on when the match starts
+let perkNote=null;
+{const _mk=mkHero;mkHero=function(k,team,ai,lane){const h=_mk(k,team,ai,lane);if(!ai&&!G.net){const s=HERO_SKINS.equipped(k);if(isSkin(s)){h.skin=s;const P=HERO_SKINS.applyPerk(h);if(P)perkNote={h,txt:L[s].n+' perk: '+P.n+'. '+P.d}}}return h}}
+HOOK.frame.push(()=>{if(!perkNote||!G.running||G.me!==perkNote.h)return;const t=perkNote.txt;perkNote=null;try{toast(t)}catch(e){}});
 // a hero's corpse keeps its skin while it falls
 {const _d=die;die=function(t,src){const was=t.dead,n=G.fx.length;_d(t,src);if(!was&&t.kind==='hero'&&isSkin(t.skin))for(let i=n;i<G.fx.length;i++)if(G.fx[i].k==='corpse'&&G.fx[i].s)G.fx[i].s.skin=t.skin}}
 
@@ -60,6 +63,8 @@ setTimeout(earn,1500);
 let PK=null;   // {key, sel, raf}
 function wrap(){let el=$('skinx');if(!el){el=document.createElement('div');el.id='skinx';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-label','Skins');document.body.append(el);
   el.addEventListener('click',onClick)}return el}
+const perkLine=s=>s.perk?`<span class="skperk">${esc(s.perk.s)}</span>`:'';
+const perkInfo=s=>s.perk?`<p class="skpk"><b>${esc(s.perk.n)}</b> ${esc(s.perk.d)}${HERO_SKINS.PERKS.on?'':' (perks are off)'}</p>`:'';
 function status(key,s){if(s.on)return'<span class="skon">Equipped</span>';if(s.owned)return'<span class="skown">Owned</span>';
   if(s.cost!=null)return`<span class="skc">${s.cost} coins</span>`;if(!s.mast)return'<span class="skc">Reward</span>';const m=(window.Wallet&&Wallet.mastery()[key]||{pts:0}).pts;return`<span class="skc">${Math.min(m,s.mast)} / ${s.mast} mastery</span>`}
 function action(key,s){if(s.on)return'<button class="back" disabled>Equipped</button>';if(s.owned)return`<button class="cta" data-skeq="${s.line}">Equip</button>`;
@@ -68,9 +73,9 @@ function action(key,s){if(s.on)return'<button class="back" disabled>Equipped</bu
   return`<small class="nx">Play ${esc(HEROES[key].name)} to Expert mastery (${s.mast} points) and this skin is yours.</small>`}
 function render(){const k=PK.key,H=HEROES[k],list=HERO_SKINS.list(k),s=list.find(x=>x.line===PK.sel)||list[0];
   wrap().innerHTML=`<div class="skp"><div class="skbar"><h1>${esc(H.name)} skins</h1><span class="skcoins">${window.Wallet?Wallet.coins():0} coins</span><button class="back" id="skX">Close</button></div>
-    <div class="skmain"><canvas class="skpv" id="skPv" width="280" height="250" aria-label="${esc(s.n)} preview"></canvas><div class="skinfo"><small class="sktier" style="--sc:${s.col||'#cbbda6'}">${s.tier}</small><h2>${esc(s.n)}</h2><p>${esc(s.d)}</p>${action(k,s)}</div></div>
-    <div class="skgrid">${list.map(x=>`<button class="skc-card${x.line===s.line?' sel':''}${x.owned?'':' lockd'}" data-skl="${x.line}" style="--sc:${x.col||'#cbbda6'}" aria-pressed="${x.line===s.line}"><canvas width="120" height="160" data-skart="${x.line}" aria-hidden="true"></canvas><b>${esc(x.n)}</b>${status(k,x)}</button>`).join('')}</div>
-    <p class="nx">Skins change how a hero looks, never how it plays. Coins come from matches; there is nothing to buy with money.</p></div>`;
+    <div class="skmain"><canvas class="skpv" id="skPv" width="280" height="250" aria-label="${esc(s.n)} preview"></canvas><div class="skinfo"><small class="sktier" style="--sc:${s.col||'#cbbda6'}">${s.tier}</small><h2>${esc(s.n)}</h2><p>${esc(s.d)}</p>${perkInfo(s)}${action(k,s)}</div></div>
+    <div class="skgrid">${list.map(x=>`<button class="skc-card${x.line===s.line?' sel':''}${x.owned?'':' lockd'}" data-skl="${x.line}" style="--sc:${x.col||'#cbbda6'}" aria-pressed="${x.line===s.line}"><canvas width="120" height="160" data-skart="${x.line}" aria-hidden="true"></canvas><b>${esc(x.n)}</b>${perkLine(x)}${status(k,x)}</button>`).join('')}</div>
+    <p class="nx">Each skin also gives a small perk in matches${HERO_SKINS.PERKS.ranked?'':', except in ranked'}. Coins come from matches; there is nothing to buy with money.</p></div>`;
   arts.clear();}
 const arts=new Set();
 function onClick(e){const t=e.target;if(t===$('skinx')||t.id==='skX'){close();return}
@@ -95,7 +100,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)close()});
 window.openSkins=open;
 
 // ---------- entry points: the hero page and the draft's pick bar ----------
-const btn=k=>{const l=HERO_SKINS.equipped(k);return`<button class="back skbtn" type="button" data-skopen="${k}" aria-label="Skin: ${esc(L[l].n)}. Choose a skin"><span>Skin</span><small>${esc(L[l].n)}</small></button>`};
+const btn=k=>{const l=HERO_SKINS.equipped(k),P=HERO_SKINS.perkOn(l)&&L[l].perk;return`<button class="back skbtn" type="button" data-skopen="${k}" aria-label="Skin: ${esc(L[l].n)}${P?', perk: '+esc(P.s):''}. Choose a skin"><span>Skin</span><small>${esc(L[l].n)}</small>${P?`<em class="skperk">${esc(P.s)}</em>`:''}</button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-skopen]');if(b){e.preventDefault();open(b.dataset.skopen)}});
 {const _od=window.openDetail;window.openDetail=k=>{_od(k);const d=$('detail'),body=d&&d.querySelector('.dBody h2');if(body&&!d.querySelector('[data-skopen]'))body.insertAdjacentHTML('afterend',`<div class="skrow">${btn(k)}</div>`)}}
 function pickBar(){const p=$('dPick');if(!p||p.querySelector('[data-skopen]')||(window.draftRandom&&draftRandom()))return;const k=uiDraft().dHero;if(HEROES[k])p.insertAdjacentHTML('beforeend',btn(k))}
@@ -119,9 +124,12 @@ try{new MutationObserver(pickBar).observe($('dPick'),{childList:true})}catch(e){
 .skc-card b{font:700 13px Cinzel,serif;text-align:center}.skc-card span{font-size:12px;color:var(--mute)}
 .skc-card.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 18px color-mix(in srgb,var(--sc) 50%,transparent)}
 .skc-card.lockd canvas{filter:saturate(.75) brightness(.8)}.skc-card .skon{color:var(--gold);font-weight:700}.skc-card .skown{color:#9fe0a0}
+.skc-card .skperk{color:#9fe0ff;font-size:11px;font-weight:700;text-align:center;line-height:1.2}
+.skpk{margin:0 0 10px!important;color:var(--ink)!important}.skpk b{color:#9fe0ff;margin-right:4px}
+.skbtn .skperk{font-style:normal;font-size:11px;color:#9fe0ff;font-weight:700}
 .skrow{margin:4px 0 10px}.skbtn{min-height:44px;display:inline-flex;align-items:baseline;gap:6px}.skbtn small{color:var(--gold);font-weight:700}
 #dPick .skbtn{flex:none;margin-left:auto;min-height:44px;padding:4px 12px;white-space:nowrap;flex-direction:column;align-items:center;gap:0;line-height:1.1}#dPick .skbtn small{font-size:11px}
-@media (max-width:520px){#dPick .skbtn small{display:none}#dPick .skbtn{padding:4px 10px}}
+@media (max-width:520px){#dPick .skbtn small{display:none}#dPick .skbtn .skperk{font-size:10px}#dPick .skbtn{padding:4px 10px}}
 @media (max-width:560px){.skmain{grid-template-columns:1fr;justify-items:center;text-align:center}.skgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-height:500px) and (orientation:landscape){.skmain{grid-template-columns:200px 1fr}.skgrid{grid-template-columns:repeat(7,minmax(0,1fr))}.skc-card b{font-size:11px}}
 `;document.head.append(st)}
