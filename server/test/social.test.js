@@ -344,8 +344,24 @@ async function chatTests() {
   });
 }
 
+// social.js is a plain script, so a top-level function in it becomes a global. One named toast once replaced
+// the game-wide notice (window.toast from meta.js), and every other notice in the game then threw.
+async function pageTests() {
+  await test('page: social.js does not replace a global another script sets', () => {
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const files = [...html.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]).filter(f => f !== 'js/social.js');
+    const mine = [...fs.readFileSync(path.join(root, 'js/social.js'), 'utf8').matchAll(/^(?:async\s+)?function\s+([\w$]+)/gm)].map(m => m[1]);
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(root, f), 'utf8');
+      for (const n of mine) assert.ok(!new RegExp('window\\.' + n.replace('$', '\\$') + '\\s*=[^=]').test(src), `social.js declares ${n}, which ${f} sets on window`);
+    }
+    assert.ok(mine.includes('socToast'), 'the friends notice has its own name');
+  });
+}
+
 (async () => {
-  await friendTests(); await partyTests(); await playTogetherTests(); await chatTests();
+  await pageTests(); await friendTests(); await partyTests(); await playTogetherTests(); await chatTests();
   console.log(failed ? `\n${failed} failed` : '\nall passed');
   process.exit(failed ? 1 : 0);
 })();

@@ -52,7 +52,7 @@ SOC.onMsg = m => {
     if (m.friends) { SOC.state = {friends: m.friends, inc: m.inc, out: m.out, blocked: m.blocked, muted: m.muted} }
     if (m.ev === 'status' && SOC.state) { const f = SOC.state.friends.find(x => x.id === m.id); if (f) { f.status = m.status; f.code = m.code; f.ranked = m.ranked } if (SOC.party) { const p = SOC.party.members.find(x => x.id === m.id); if (p) p.status = m.status } }
     if (m.err) { SOC.err = m.err; SOC.note = '' }
-    if (m.note) { SOC.note = m.note; SOC.err = ''; if (m.ask) toast(m.note, [['Accept', {t: 'fr', a: 'accept', id: m.ask.id}], ['Not now', null]]) }
+    if (m.note) { SOC.note = m.note; SOC.err = ''; if (m.ask) socToast(m.note, [['Accept', {t: 'fr', a: 'accept', id: m.ask.id}], ['Not now', null]]) }
     return render();
   }
   if (m.t === 'pt') {
@@ -61,7 +61,7 @@ SOC.onMsg = m => {
     if (m.note) { SOC.note = m.note; SOC.err = ''; if (G.running) UI.flash(m.note) }
     if (m.ev === 'invite') {
       SOC.invites = SOC.invites.filter(x => x.party !== m.party).concat({party: m.party, from: m.from, size: m.size, at: performance.now()});
-      toast(m.from.name + ' invited you to a party.', [['Join', {t: 'pt', a: 'accept', party: m.party}], ['No thanks', {t: 'pt', a: 'decline', party: m.party}]]);
+      socToast(m.from.name + ' invited you to a party.', [['Join', {t: 'pt', a: 'accept', party: m.party}], ['No thanks', {t: 'pt', a: 'decline', party: m.party}]]);
     }
     if (m.ev === 'go') follow(m.code);
     return render();
@@ -91,7 +91,7 @@ function follow(code) {
 
 // ---------- a small notice with buttons, on any screen ----------
 let toastT = null;
-function toast(text, buttons) {
+function socToast(text, buttons) {
   let el = $('socToast');
   if (!el) { el = document.createElement('div'); el.id = 'socToast'; el.setAttribute('role', 'status'); document.body.append(el) }
   el.innerHTML = `<span>${esc(text)}</span>${buttons.map(([label, msg], i) => `<button class="${i ? 'back' : 'cta'}" data-soct="${i}">${esc(label)}</button>`).join('')}`;
