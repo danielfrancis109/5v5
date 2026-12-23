@@ -129,6 +129,7 @@ h1,h2,h3{text-wrap:balance}
       </div>
       <div class="mrow slim">
         <button class="mode slim asc" id="ascB" type="button" aria-label="Ascent: levels, daily missions and achievements"></button>
+        <button class="mode slim story" id="storyB" type="button" aria-label="Story: ten battles that unlock special heroes"><b>Story</b><span>The Hollow Crown</span></button>
         <button class="mode slim" data-go="mini" type="button"><b>Mini games</b><span>Hero cards, practice tool, egg hunt, guardian raid, rush</span></button>
       </div>
     </div>
@@ -491,6 +492,7 @@ h1,h2,h3{text-wrap:balance}
   <div class="tabs" id="dTabs"></div><div class="hgrid" id="dGrid"></div>
   <div class="dfoot"><div id="dPick"></div><button class="back" id="dBan" type="button" aria-label="Ban and draft">Ban<span class="dBanW"> &amp; draft</span></button><span id="dLock" class="lockcd" aria-live="off"></span><button class="cta" id="dGo">Lock in</button></div>
 </div>
+<div id="story" class="screen" hidden><div class="bar"><button class="back" id="stBack" type="button">Back</button><h1>Story</h1></div><div id="stBody"></div></div>
 <div id="ascent" class="screen" hidden><div class="bar"><button class="back" data-go="lobby">Back</button><h1>Ascent</h1></div><div id="ascBody"></div></div>
 <div id="runeEd" class="screen" hidden>
   <div class="bar"><button class="back" id="rpBack" type="button">Back</button><h1>Rune pages</h1></div>
@@ -1494,6 +1496,7 @@ label.fld{justify-content:flex-start}
 <script src="js/skins.js"></script>
 <script src="js/skinsui.js"></script>
 <script src="js/practice.js"></script>
+<script src="js/story.js"></script>
 <script>
 // Offline + Home Screen install. Skipped inside the iOS app (Capacitor serves the files itself)
 // and anywhere service workers are blocked, such as a sandboxed preview.

@@ -79,6 +79,7 @@ Spell 2 is **C**. **D** already moves right, as part of WASD, so it is not a spe
   - Classic 5v5 with a ban and pick draft;
   - 1v1 Duel, 3v3 Brawl and Custom matches;
   - a tutorial;
+  - Story: The Hollow Crown, ten battles in order with a short story before and after each. They grow from a 1v1 duel to a full 5v5 against a boss, and battles 3, 6 and 10 unlock three special heroes (Sunforged Vael, Eclipse Selune and The Hollow King) you can then pick in any offline match;
   - a practice tool (on the Mini games screen): pick any hero (locked or not) on the full map with no fog, then set your level, add gold, reset or turn off cooldowns, turn on god mode, spawn target dummies or AI enemies at your level, send or switch off minion waves, and read a damage meter that shows each combo's damage, time and damage per second;
   - 5 mini games: Hero Cards (a real-time card battle with all 50 heroes), War Table (an auto-battler: draft heroes from a shared shop, place them, and outlast up to seven AI commanders), Egg Hunt, Guardian Raid and Jungle Rush.
 - **Battle spells:** two different spells per hero. Flicker, Heal, Execute, Purify, Sprint, plus Ignite, Barrier, Exhaust, Smite, Reveal and Hush.
@@ -143,6 +144,7 @@ Plain JavaScript, loaded in order by `index.html`. Each later file wraps or exte
 | `js/cardsui.js` | Hero Cards screens: deck builder, the battle arena and touch controls |
 | `js/wartable.js` | War Table mini game rules: shop, shared pool, gold, levels, stars, bonuses, fights and the AI commanders |
 | `js/wartableui.js` | War Table screens: setup, the table, the shop and touch controls |
+| `js/story.js` | Story: the ten battles, the three special heroes and their traits, the story screen and the draft cards |
 | `js/practice.js` | Practice tool: sandbox setup, level, gold and cooldown controls, target dummies, AI enemies, the damage meter and its panel |
 | `server/server.js` | Online server: serves the game, holds rooms and their WebSocket connections |
 | `server/lobby.js` | What a connection can ask for outside a match: rooms, signing the connection in, the ranked queue |
