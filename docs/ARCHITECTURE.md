@@ -39,6 +39,7 @@
 29. `skins.js` (skins: catalog, ownership and the recolour, no DOM)
 30. `skinsui.js` (skins: picker, recoloured art and drawing skins in a match)
 31. `practice.js` (practice tool: sandbox match, target dummies, damage meter and its panel)
+32. `story.js` (story: ten battles, the three special heroes, the story screen and draft cards)
 
 All are classic scripts sharing one global scope.
 
@@ -183,3 +184,15 @@ A sandbox match, opened from the Practice tool tile on the Mini games screen. Th
 - The panel (`#prPanel`) opens from the Practice button beside Shop or with T. Every button carries a `data-pr` action; `PR.panelHTML` builds it so tests can check that each one has a handler.
 - Practice gives no coins, experience, mastery, Ascent or mission progress, or match history (the `UI.end` wrapper skips the rewards), and other modes are untouched (each wrapper checks `G.matchMode`).
 - Tests: `server/test/practice.test.js`.
+
+## Story: The Hollow Crown
+
+Ten battles in order, opened from the Story button in the lobby. Full design and the battle list: `docs/STORY.md`.
+
+- `story.js` builds the global `ST` (no DOM in the rules). `ST.CH` is the ten battles; `ST.FORMS` the three special heroes (Sunforged Vael, Eclipse Selune, The Hollow King).
+- A battle is a normal Duel or Custom match. `ST.begin(i, key, form)` (or the Start button, which goes through `startGame`) arms the battle; a `setupMatch` wrapper then puts in the story cast, levels, gold and boss and sets `G.story`. A `setupWorld` wrapper clears `G.story`, so every other match is untouched.
+- The AI difficulty of a story battle comes from the battle: `SET.diff` is a getter that returns it while `G.story` is set and the match runs. Your own setting is what `saveSet` writes.
+- Special heroes keep their base hero's key, so art, passive, finisher, ultimate and the server catalogue are unchanged. `ST.applyForm(h, id)` gives the unit its own `h.H` (name, colours, a new second skill), `h.form`, and a hidden skin line (`story_<id>`, not sold in the shop) that recolours the art. Traits live in a `hurt` wrapper and act only on skill hits on enemy heroes. Health multipliers (`form.hp`, `h.boss`) live in a `calc` wrapper.
+- Your pick (`{key, form}`) is saved with the story in `aa_story`. An `mkHero` wrapper applies an unlocked form to your own hero in offline matches only (never online, never to AI). Unlocked forms also appear in the hero draft next to their base hero.
+- The `UI.end` wrapper pays the battle's coins once (first win, through `Wallet.earn`), unlocks the special hero and adds the story panel above the usual results. Story battles still count for the Ascent, daily missions, coins and mastery like any battle.
+- Tests: `server/test/story.test.js` (cast, setup of all ten battles, difficulty, unlocks, traits, and duels that keep each special hero close to its base hero).
