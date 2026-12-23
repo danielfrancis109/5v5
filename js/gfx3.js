@@ -13,7 +13,7 @@ const reduce=()=>motionReduce();
 // High paints the ground canvas at full size (3000 x 3000), the others at 60%. Changing the effects setting repaints it.
 let paintedAt=null;
 const groundScale=()=>gFull()?1:GS;
-paintGround=function(){const s=groundScale();paintedAt=SET.fx;ground.width=W*s;ground.height=H*s;const g=ground.getContext('2d');g.scale(s,s);paintWorld(g)};
+if(typeof paintGround==='function')paintGround=function(){const s=groundScale();paintedAt=SET.fx;ground.width=W*s;ground.height=H*s;const g=ground.getContext('2d');g.scale(s,s);paintWorld(g)};
 HOOK.frame.push(()=>{if(paintedAt!==null&&paintedAt!==SET.fx&&groundScale()!==ground.width/W)paintGround();else paintedAt=SET.fx});
 
 // broad light and shade over the whole map, then shoulders along the lanes and light around the towers
