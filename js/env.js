@@ -10,6 +10,36 @@ function tile(fn,seed){const c=document.createElement('canvas');c.width=c.height
   const wrap=(x,y,r,draw)=>{for(const ox of[-TILE,0,TILE])for(const oy of[-TILE,0,TILE])if(x+ox>-r&&x+ox<TILE+r&&y+oy>-r&&y+oy<TILE+r)draw(x+ox,y+oy)};fn(g,rnd,wrap);return c}
 const blades=(g,rnd,wrap,n,cols,len)=>{g.lineCap='round';for(let i=0;i<n;i++){const x=rnd()*TILE,y=rnd()*TILE,l=len*(.5+rnd()),c=cols[i%cols.length],lean=(rnd()-.5)*5;wrap(x,y,12,(X,Y)=>{g.strokeStyle=c;g.lineWidth=1.5;g.beginPath();g.moveTo(X,Y);g.lineTo(X+lean,Y-l);g.stroke()})}};
 const blots=(g,rnd,wrap,n,cols,r0,r1)=>{for(let i=0;i<n;i++){const x=rnd()*TILE,y=rnd()*TILE,r=r0+rnd()*(r1-r0),c=cols[i%cols.length];wrap(x,y,r,(X,Y)=>{const gr=g.createRadialGradient(X,Y,0,X,Y,r);gr.addColorStop(0,c);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(X-r,Y-r,r*2,r*2)})}};
+// Irregular worn flagstones, painted pixel by pixel from a seamless stone pattern (each pixel finds its nearest stone
+// centre on a wrapped, jittered grid): bevelled edges lit from the north-west, dark mossy joints, mottled and grainy faces.
+// Runs once when the map is painted. Falls back to the simple grid of stones if image data is not available.
+function stoneTile(g,rnd,o){const N=o.n,cs=TILE/N,P=[],T2=TILE*TILE;
+  let im=null;try{im=g.createImageData(TILE,TILE)}catch(e){}const D=im&&im.data;if(!(D instanceof Uint8ClampedArray)||D.length!==T2*4)return false;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++)P.push({x:(i+.5+(j%2?.5:0)+(rnd()-.5)*.62)*cs,y:(j+.5+(rnd()-.5)*.55)*cs,v:rnd(),t:rnd(),m:rnd()});
+  // nearest and second-nearest stone centre for every pixel: each centre (and its wrapped copies) marks the pixels around it
+  const d1=new Float32Array(T2).fill(1e9),d2=new Float32Array(T2).fill(1e9),own=new Int16Array(T2),R=Math.ceil(cs*1.5);
+  for(let n=0;n<P.length;n++){const p=P[n];for(const ox of[-TILE,0,TILE])for(const oy of[-TILE,0,TILE]){const px=p.x+ox,py=p.y+oy;
+    const x0=Math.max(0,Math.floor(px-R)),x1=Math.min(TILE-1,Math.ceil(px+R)),y0=Math.max(0,Math.floor(py-R)),y1=Math.min(TILE-1,Math.ceil(py+R));if(x0>x1||y0>y1)continue;
+    for(let y=y0;y<=y1;y++){const dy=y-py,dy2=dy*dy;let k=y*TILE+x0;for(let x=x0;x<=x1;x++,k++){const dx=x-px,d=dx*dx+dy2;if(d<d1[k]){d2[k]=d1[k];d1[k]=d;own[k]=n}else if(d<d2[k])d2[k]=d}}}}
+  // seamless value noise at two scales, for mottled faces and patchy moss
+  const noiseMap=f=>{const G=new Float32Array(f*f),M=new Float32Array(T2);for(let i=0;i<f*f;i++)G[i]=rnd();
+    for(let y=0;y<TILE;y++){const v=y/TILE*f,j=v|0,b=v-j,B=b*b*(3-2*b),j1=(j+1)%f;for(let x=0;x<TILE;x++){const u=x/TILE*f,i=u|0,a=u-i,A=a*a*(3-2*a),i1=(i+1)%f;
+      M[y*TILE+x]=(G[j*f+i]*(1-A)+G[j*f+i1]*A)*(1-B)+(G[j1*f+i]*(1-A)+G[j1*f+i1]*A)*B}}return M};
+  const N1=noiseMap(8),N2=noiseMap(32);
+  const[br,bg,bb]=o.base,[jr,jg,jb]=o.joint,[mr,mg,mb]=o.moss,gap=o.gap,bev=o.bev,mossy=o.mossy;
+  for(let k=0;k<T2;k++){const x=k%TILE,y=(k/TILE)|0,s1=Math.sqrt(d1[k]),e=(Math.sqrt(d2[k])-s1)*.5,n1=N1[k],n2=N2[k],q=k*4;let r,gg,b;
+    if(e<gap){const mo=Math.min(1,(1-e/gap)*(.4+n1*.9)*mossy),dk=.55+n2*.25,m1=1-mo;r=jr*dk*m1+mr*mo;gg=jg*dk*m1+mg*mo;b=jb*dk*m1+mb*mo}
+    else{const p=P[own[k]];let px=p.x,py=p.y;if(x-px>TILE/2)px+=TILE;else if(px-x>TILE/2)px-=TILE;if(y-py>TILE/2)py+=TILE;else if(py-y>TILE/2)py-=TILE;
+      const tint=.78+p.v*.4+(n1-.5)*.28+(n2-.5)*.18+(rnd()-.5)*.12,warm=(p.t-.5)*18,ed=Math.max(0,1-(e-gap)/bev),dx=x-px,dy=y-py,dl=Math.sqrt(dx*dx+dy*dy)||1,lit=-(dx*.7+dy*.72)/dl;
+      let L=tint*(1+lit*ed*.42)-ed*ed*.12;if(e>gap+bev&&n2>.82)L+=.08;r=br*L+warm;gg=bg*L+warm*.6;b=bb*L;
+      if(p.m<mossy*.5){const ms=Math.max(0,n1-.55)*1.6*ed;if(ms>0){r=r*(1-ms)+mr*ms;gg=gg*(1-ms)+mg*ms;b=b*(1-ms)+mb*ms}}}
+    D[q]=r;D[q+1]=gg;D[q+2]=b;D[q+3]=255}
+  g.putImageData(im,0,0);
+  // a few hairline cracks
+  g.lineCap='round';for(let i=0;i<o.cracks;i++){const p=P[(rnd()*P.length)|0];let x=p.x+(rnd()-.5)*cs*.4,y=p.y+(rnd()-.5)*cs*.4;const pts=[[x,y]];
+    for(let s=0;s<3;s++){x+=(rnd()-.5)*cs*.35;y+=(rnd()-.5)*cs*.35;pts.push([x,y])}
+    for(const[c,w,o2]of[['rgba(20,14,10,.45)',.9,0],['rgba(255,240,220,.12)',.6,.8]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(pts[0][0]+o2,pts[0][1]+o2);for(const q of pts.slice(1))g.lineTo(q[0]+o2,q[1]+o2);g.stroke()}}
+  return true}
 const PATTERNS={
   grass:{n:'Meadow grass',use:'Open ground, lane verges',f:(g,rnd,wrap)=>{g.fillStyle='#21461f';g.fillRect(0,0,TILE,TILE);
     blots(g,rnd,wrap,16,['rgba(78,140,52,.42)','rgba(16,36,12,.42)','rgba(150,180,60,.2)'],32,80);
@@ -31,7 +61,7 @@ const PATTERNS={
     for(let i=0;i<160;i++){const x=rnd()*TILE,y=rnd()*TILE,r=.7+rnd()*2.2;wrap(x,y,r,(X,Y)=>{g.fillStyle=rnd()<.55?'#7c6448':'#322418';g.beginPath();g.arc(X,Y,r,0,7);g.fill()})}
     g.strokeStyle='rgba(28,18,10,.42)';g.lineWidth=1.3;g.lineCap='round';for(let i=0;i<8;i++){let x=rnd()*TILE,y=rnd()*TILE;g.beginPath();g.moveTo(x,y);for(let k=0;k<4;k++){x+=(rnd()-.5)*26;y+=(rnd()-.5)*26;g.lineTo(x,y)}g.stroke()}
     g.strokeStyle='rgba(36,24,14,.28)';g.lineWidth=2.4;for(let y=18;y<TILE;y+=64){g.beginPath();for(let x=0;x<=TILE;x+=10)g.lineTo(x,y+Math.sin(x*.04+y)*2.5);g.stroke()}}},
-  cobble:{n:'Flagstone',use:'Lanes',f:(g,rnd)=>{g.fillStyle='#221c16';g.fillRect(0,0,TILE,TILE);const rh=64,cw=64;
+  cobble:{n:'Flagstone',use:'Lanes',f:(g,rnd)=>{if(stoneTile(g,rnd,{n:4,gap:2.4,bev:10,cracks:7,mossy:.55,base:[128,118,104],joint:[44,36,28],moss:[58,84,40]}))return;g.fillStyle='#221c16';g.fillRect(0,0,TILE,TILE);const rh=64,cw=64;
     for(let r=0;r<TILE/rh;r++){const off=r%2?cw/2:0;for(let c=-1;c<=TILE/cw;c++){const x=c*cw+off,y=r*rh,v=72+rnd()*62|0,w=cw-16,h=rh-16,rad=6;
       for(const ox of[0,TILE,-TILE]){g.fillStyle=`rgb(${v-30},${v-38},${v-46})`;g.beginPath();g.roundRect(x+ox+2,y+3,w,h,rad);g.fill();
         const gr=g.createLinearGradient(x+ox,y,x+ox+w,y+h);gr.addColorStop(0,`rgb(${v+40},${v+30},${v+14})`);gr.addColorStop(.42,`rgb(${v+6},${v-2},${v-14})`);gr.addColorStop(1,`rgb(${v-24},${v-32},${v-42})`);g.fillStyle=gr;
@@ -51,7 +81,7 @@ const PATTERNS={
     g.strokeStyle='rgba(214,255,246,.22)';g.lineWidth=1.5;g.lineCap='round';
     for(let i=0;i<16;i++){const x=rnd()*TILE,y=rnd()*TILE,l=14+rnd()*18;wrap(x,y,l,(X,Y)=>{g.beginPath();g.moveTo(X-l,Y);g.quadraticCurveTo(X,Y-4,X+l,Y+1);g.stroke()})}
     g.fillStyle='rgba(232,255,250,.16)';for(let i=0;i<10;i++){wrap(rnd()*TILE,rnd()*TILE,10,(X,Y)=>{g.beginPath();g.ellipse(X,Y,8,2.2,rnd()*2,0,7);g.fill()})}}},
-  plaza:{n:'Sanctuary flagstone',use:'Bases, fountains, fords, ruins',f:(g,rnd)=>{g.fillStyle='#28221c';g.fillRect(0,0,TILE,TILE);const s=64;
+  plaza:{n:'Sanctuary flagstone',use:'Bases, fountains, fords, ruins',f:(g,rnd)=>{if(stoneTile(g,rnd,{n:3,gap:2.2,bev:12,cracks:5,mossy:.35,base:[150,140,124],joint:[48,40,32],moss:[66,96,48]})){g.strokeStyle='rgba(170,205,255,.1)';g.lineWidth=1.4;g.beginPath();g.arc(128,128,36,0,7);g.stroke();return}g.fillStyle='#28221c';g.fillRect(0,0,TILE,TILE);const s=64;
     for(let y=0;y<TILE;y+=s)for(let x=0;x<TILE;x+=s){const v=114+rnd()*26|0;
       g.fillStyle=`rgb(${v-26},${v-32},${v-40})`;g.beginPath();g.roundRect(x+3,y+4,s-6,s-6,4);g.fill();
       const gr=g.createLinearGradient(x,y,x+s,y+s);gr.addColorStop(0,`rgb(${v+30},${v+20},${v+6})`);gr.addColorStop(1,`rgb(${v-10},${v-18},${v-28})`);g.fillStyle=gr;g.beginPath();g.roundRect(x+2,y+2,s-8,s-8,4);g.fill();
