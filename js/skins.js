@@ -1,6 +1,7 @@
 // ===== Ascent Arena — skins: catalog, ownership and the recolour maths (no DOM) =====
-// Skins are cosmetic only: they never change a number in a match. Every hero has the same
-// set of skin lines; a skin's id is "<hero>.<line>", for example "warden.frost".
+// Every hero has the same set of skin lines; a skin's id is "<hero>.<line>", for example "warden.frost".
+// Each skin line (not Classic) also gives the hero wearing it one small perk in a match: a 10 to 15 percent
+// stat boost, free Swift Boots that use no item slot, or the level 6 special from the start. See PERKS below.
 // Skins are bought with in-game coins or earned (Veteran: reach Expert mastery with the hero).
 // There is no real-money store. Other features grant skins as rewards with HERO_SKINS.grant(id).
 // Loaded on the server too, so a player's chosen skin can be checked and sent to everyone.
@@ -18,6 +19,38 @@ const LINES={
   gilded:{n:'Gilded',d:'Polished gold and a shimmer of light.',cost:800,tier:'Legendary',hue:43,sat:1.15,lit:.08,metal:.6,hueVar:8,fx:'gilded',col:'#ffd76a',c1:'#e8b830',c2:'#fff2b0'},
   veteran:{n:'Veteran',d:'Earned: reach Expert mastery with this hero.',cost:null,mast:150,tier:'Earned',hue:352,sat:.55,lit:-.04,metal:.12,hueVar:10,fx:'',col:'#e06a6a',c1:'#9a2c34',c2:'#c8c8d0'}
 };
+// ---------- perks: one small edge per skin line, applied in matches ----------
+// st: percent boosts to the hero's stats after items and runes. boots: Swift Boots's stats while the hero owns no
+// boots, using no item slot (buying other boots replaces them). ult: the special (third skill) at rank 1 from level 1.
+const PERK={
+  frost:{n:'Frost Stride',d:'+10% move speed.',s:'+10% speed',st:{spd:.10}},
+  ember:{n:'Kindled Strikes',d:'+12% attack damage.',s:'+12% damage',st:{dmg:.12}},
+  grove:{n:'Deep Roots',d:'+15% max health.',s:'+15% health',st:{hp:.15}},
+  night:{n:'Shadow Step',d:'Start with free Swift Boots that use no item slot. Buying other boots replaces them.',s:'Free boots',boots:'sboots'},
+  gilded:{n:'Early Ascent',d:'Your special, normally learned at level 6, is ready at rank 1 from the start.',s:'Special at level 1',ult:true},
+  veteran:{n:'Battle Rhythm',d:'+15% attack speed.',s:'+15% attack speed',st:{as:.15}}};
+for(const k in PERK)LINES[k].perk=PERK[k];
+// Switches: on turns every perk on or off; ranked decides whether perks count in ranked matches.
+// Online the server can't check that a player owns the skin they send (skins are saved in the browser),
+// so set ranked to false to keep ranked matches to the heroes' own numbers.
+const PERKS={on:true,ranked:true};
+const perkOn=(line,o)=>PERKS.on&&!!PERK[line]&&!(o&&o.ranked&&!PERKS.ranked);
+const hasBoots=h=>h.items.some(i=>i.c==='Boots');
+const freeBoots=h=>!!(h&&h.perk&&h.perk.boots&&!hasBoots(h));
+// call after the hero's skin is set (h.skin). o.ranked: this is a ranked match. Returns the perk, or null.
+function applyPerk(h,o){if(!h||h.kind!=='hero')return null;const line=h.skin;h.perk=null;if(!perkOn(line,o))return null;
+  const P=h.perk=PERK[line];if(P.ult&&h.sr&&h.sr[2]<1)h.sr[2]=1;
+  calc(h);h.hp=h.maxHp;h.sh=h.st.sh;return P}
+// added after items, role defences, runes and the balance pass
+if(typeof calc==='function'){const _c=calc;calc=function(h){const hp0=h.hp,max0=h.maxHp;_c(h);const P=h.perk;if(!P)return;const s=h.st;
+  if(P.boots&&!hasBoots(h)&&typeof IT==='object'&&IT[P.boots]){const b=itemStats(IT[P.boots],1);for(const k in b)if(k in s)s[k]+=b[k]}
+  const st=P.st||{};if(st.spd)s.spd*=1+st.spd;if(st.dmg)s.dmg*=1+st.dmg;if(st.as)s.as=Math.min(2.5,s.as*(1+st.as));
+  if(st.hp){s.hp*=1+st.hp;h.maxHp=s.hp;h.hp=max0?Math.min(h.maxHp,hp0+(h.maxHp-max0)):Math.min(h.hp,h.maxHp)}}}
+// free boots: don't sell Swift Boots on top of them, and the auto-buy skips boots while they're free
+if(typeof canBuy==='function'){const _cb=canBuy;canBuy=function(h,it){if(freeBoots(h)&&it&&it.id===h.perk.boots)return'Free with your skin';return _cb(h,it)}}
+if(typeof nextBuild==='function'){const _nb=nextBuild;nextBuild=function(h){if(!freeBoots(h))return _nb(h);const items=h.items;
+  h.items=items.concat([{id:h.perk.boots,c:'Boots',tier:1,t:1}]);try{return _nb(h)}finally{h.items=items}}}
+
 const ORDER=Object.keys(LINES);
 const KEY='aa_skins';
 
@@ -70,6 +103,6 @@ function recolor(data,line){const L=LINES[line];if(!L||L.hue==null)return data;c
 // a recoloured copy of a hero's colours, for the drawn figure used before the painting loads
 function heroColors(H,line){const L=LINES[line];if(!L||L.hue==null)return{c1:H.c1,c2:H.c2};return{c1:L.c1,c2:L.c2}}
 
-globalThis.HERO_SKINS={lines:LINES,order:ORDER,valid,owns,equipped,equip,grant,buy:buySkin,checkEarned,list,count,recolor,heroColors,rgb2hsl,hsl2rgb,isSkinTone,
+globalThis.HERO_SKINS={lines:LINES,order:ORDER,perks:PERK,PERKS,perkOn,applyPerk,freeBoots,valid,owns,equipped,equip,grant,buy:buySkin,checkEarned,list,count,recolor,heroColors,rgb2hsl,hsl2rgb,isSkinTone,
   _reset(){S=null}};
 }

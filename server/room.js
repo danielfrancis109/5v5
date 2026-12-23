@@ -169,7 +169,7 @@ class Room {
           p.spell = p.spells[0];
         }
         if ('runes' in m) p.runes = cleanRunes(m.runes);
-        if (typeof m.skin === 'string') p.skin = (C.skins || []).includes(m.skin) ? m.skin : 'classic';   // cosmetic only
+        if (typeof m.skin === 'string') p.skin = (C.skins || []).includes(m.skin) ? m.skin : 'classic';   // a known line only; hooks.js gives the hero its perk
         if (typeof m.name === 'string') p.name = cleanName(m.name);
         return this.broadcastRoom();
       }
@@ -315,7 +315,7 @@ class Room {
     this.ctx = makeContext();
     this.SV = vm.runInContext('SV', this.ctx);
     const lanes = this.laneList();
-    const seats = this.SV.setup(Object.assign({}, this.opts), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, skin: q.skin, runes: q.runes || null })));
+    const seats = this.SV.setup(Object.assign({}, this.opts, {ranked: !!this.ranked}), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, skin: q.skin, runes: q.runes || null })));
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     // someone who dropped out during the pick or the loading screen: the AI plays their hero until they are back
