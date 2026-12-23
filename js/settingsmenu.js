@@ -27,7 +27,7 @@ const TABS=[
     {kind:'range',key:'music',label:'Music',min:0,max:1,step:.05}]},
   {id:'display',label:'Display',rows:[
     {kind:'range',key:'ui',label:'Interface size',min:.8,max:1.3,step:.05},
-    {kind:'choice',key:'fx',label:'Effects quality',opts:[['high','High'],['low','Low']],note:'Low runs smoother on older phones'},
+    {kind:'choice',key:'fx',label:'Effects quality',opts:[['high','High'],['med','Medium'],['low','Low']],note:'Medium drops weather and footstep dust; Low runs smoothest on older phones'},
     {kind:'toggle',key:'cb',label:'Colour-blind team colours (blue / orange)'},
     {kind:'toggle',key:'shake',label:'Screen shake'},
     {kind:'toggle',key:'fps',label:'Show frame rate'}]},

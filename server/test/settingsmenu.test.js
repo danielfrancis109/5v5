@@ -52,9 +52,10 @@ test('choices keep the same saved values as the old checkboxes', () => {
   assert.strictEqual(M.get(S, M.row('joyFixed')), false);
   M.set(S, M.row('joyFixed'), 1); assert.strictEqual(S.joyFixed, true);
   M.set(S, M.row('joyFixed'), 0); assert.strictEqual(S.joyFixed, false);
-  // effects are still 'high' / 'low'
-  M.set(S, M.row('fx'), 1); assert.strictEqual(S.fx, 'low');
-  assert.strictEqual(M.optIndex(S, M.row('fx')), 1);
+  // effects: 'high' / 'med' / 'low'
+  M.set(S, M.row('fx'), 1); assert.strictEqual(S.fx, 'med');
+  M.set(S, M.row('fx'), 2); assert.strictEqual(S.fx, 'low');
+  assert.strictEqual(M.optIndex(S, M.row('fx')), 2);
   // AI difficulty, the same value the mode screen's chips use
   const out = M.set(S, M.row('diff'), 2); assert.strictEqual(S.diff, 'hard'); assert.ok(out.modes);
   // an unknown saved value shows the first option and writes nothing

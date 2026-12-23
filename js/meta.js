@@ -141,13 +141,11 @@ $('lbar').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!
   if(a==='s+')LAY.size=Math.min(1.4,+(LAY.size+.1).toFixed(2));if(a==='s-')LAY.size=Math.max(.7,+(LAY.size-.1).toFixed(2));if(a==='o+')LAY.op=Math.min(1,+(LAY.op+.15).toFixed(2));if(a==='o-')LAY.op=Math.max(.3,+(LAY.op-.15).toFixed(2));
   if(a==='reset'){LAY.pos={};LAY.size=1;LAY.op=1}if(a==='done'){try{localStorage.setItem('aa_layout',JSON.stringify(LAY))}catch(x){}document.body.classList.remove('ledit');$('lbar').hidden=true;G.paused=false;LE=null}applyLayout()});
 
-// ---------- death animation (#47): heroes topple and fade ----------
-{const _d=die;die=function(t,src){const was=t.dead;if(!was&&t.kind==='hero')G.fx.push({k:'corpse',s:{H:t.H,key:t.key,r:t.r,team:t.team,x:t.x,y:t.y,fx:t.fx,fy:t.fy,mv:false,atkA:0,castA:0,finA:0,hitT:-9,col:t.col},t:1.4,T:1.4});_d(t,src)}}
-HOOK.world.push(()=>{for(const f of G.fx)if(f.k==='corpse'){const a=f.t/f.T,s=f.s;cx.save();cx.globalAlpha=Math.min(1,a*1.6);cx.translate(s.x,s.y+10);cx.rotate((1-a)*1.4*(s.fx>=0?1:-1));cx.translate(-s.x,-s.y-10);drawHeroSprite(cx,s,0);cx.restore()}cx.globalAlpha=1});
+// (the death animation, heroes toppling and fading, moved to js/gfx2.js, which covers minions and monsters too)
 // ---------- performance and accessibility (#50) ----------
 {const d=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'shadowBlur');Object.defineProperty(cx,'shadowBlur',{get(){return d.get.call(this)},set(v){d.set.call(this,SET.fx==='low'?0:v)}})}
 {const _sh=shake;shake=function(a){if(SET.shake===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;_sh(a)}}
 let fpsN=0,fpsT=performance.now(),slowN=0;HOOK.frame.push(()=>{fpsN++;const n=performance.now();if(n-fpsT>1000){const f=Math.round(fpsN*1000/(n-fpsT)),fpsT0=fpsT;fpsN=0;fpsT=n;if(f>=30)slowN=0;const el=$('fps');el.hidden=!SET.fps||!G.running;el.textContent=f+' fps';
-  if(G.running&&!G.paused&&document.visibilityState==='visible'&&n-fpsT0<1500&&SET.fx==='high'&&f<30&&++slowN>=3&&!G.autoLow){G.autoLow=true;toast('Running slowly: switch effects to Low in Settings for a smoother game')}}});
+  if(G.running&&!G.paused&&document.visibilityState==='visible'&&n-fpsT0<1500&&SET.fx==='high'&&f<30&&++slowN>=3&&!G.autoLow){G.autoLow=true;toast('Running slowly: set Effects quality to Medium or Low in Settings for a smoother game')}}});
 if(SET.shake==null)SET.shake=true;
 }
