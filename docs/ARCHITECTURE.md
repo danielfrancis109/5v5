@@ -168,9 +168,21 @@ There is no real-money store. Coins come from matches, as for hero unlocks.
 - **Rewards from other features:** call `HERO_SKINS.grant('warden.gilded')` (or `grant('warden', 'gilded')`). It returns `true` when the skin is new and saves at once. To add a line that is only ever a reward, give it `cost: null` and no `mast`; the picker then says it is earned as a reward.
 - **The recolour:** `HERO_SKINS.recolor(data, line)` works on canvas RGBA bytes in place. Coloured cloth and armour take the line's `hue` (keeping some of the original hue variation, `hueVar`, and all of the painted shading). Grey and white parts take some of the hue (`metal`). Pixels in the range of skin tones, light or dark, and transparent pixels are left alone, so faces keep their colour. Brown leather sits in the same range, so mostly-brown heroes change less than brightly dressed ones.
 - `skinsui.js` makes a recoloured copy of a hero's painted sprite (full size) and portrait (scaled down) once per skin on a canvas, a couple per frame so nothing stalls. It wraps `heroArtReady` and `drawHeroSprite`: a unit with `skin` set is drawn from the copy, with a small effect per line (frost motes, embers, leaves, shadow wisps, gold glints) that is skipped on Low effects and with reduced motion. Before the painting loads, the drawn figure uses the line's `c1` and `c2`. If the browser will not read a canvas back, the hero keeps its Classic art.
-- **Who wears a skin:** `mkHero` gives your own hero (not AI heroes) the skin you chose for it. Online, the pick message carries `skin`; `room.js` keeps it only if it is a known line, `hooks.js` puts it on the player's hero, and it reaches every player as an ordinary unit field. The server cannot check that the player owns the skin, because the collection is saved in the browser; it is cosmetic, so this only matters once accounts exist.
-- **Picker:** a Skin button on the hero page (Heroes screen) and in the draft's pick bar opens `#skinx`: an animated preview, each skin's card with its price or progress, and Buy or Equip. Veteran skins you have reached are granted at the end of each match and when the picker opens.
-- Tests: `server/test/skins.test.js` covers prices and refusals, saving, equipping, mastery skins, the recolour, that a skin never changes a match (the same seeded match with and without one), and that a skin reaches the other players online.
+- **Who wears a skin:** `mkHero` gives your own hero (not AI heroes) the skin you chose for it. Online, the pick message carries `skin`; `room.js` keeps it only if it is a known line, `hooks.js` puts it on the player's hero, and it reaches every player as an ordinary unit field. The server cannot check that the player owns the skin, because the collection is saved in the browser, so online a player could claim a skin's perk without buying it (see the ranked switch below).
+- **Perks:** every line but Classic has one small perk (`HERO_SKINS.perks`, also `lines[line].perk`):
+
+| Line | Perk | Effect |
+|---|---|---|
+| `frost` | Frost Stride | +10% move speed |
+| `ember` | Kindled Strikes | +12% attack damage |
+| `grove` | Deep Roots | +15% max health |
+| `night` | Shadow Step | Swift Boots's stats while the hero owns no boots; they use no item slot. Buying other boots replaces them; Swift Boots can't be bought on top, and the auto-buy skips boots |
+| `gilded` | Early Ascent | the special (third skill) at rank 1 from level 1; rank 2 still needs level 10 |
+| `veteran` | Battle Rhythm | +15% attack speed (the 2.5 cap still holds) |
+
+  `HERO_SKINS.applyPerk(h, {ranked})` runs after `h.skin` is set: in `skinsui.js`'s `mkHero` for your own hero offline, and in `hooks.js` for each player online (the room passes `ranked`). It sets `h.perk`; a `calc` wrapper adds the boosts after items, role defences and runes. A notice names the perk when the match starts. **Switches:** `HERO_SKINS.PERKS.on = false` turns every perk off; `HERO_SKINS.PERKS.ranked = false` keeps them out of ranked matches only. Both are in `skins.js`; perks are on everywhere by default.
+- **Picker:** a Skin button on the hero page (Heroes screen) and in the draft's pick bar (which also shows the equipped skin's perk in a few words) opens `#skinx`: an animated preview, each skin's card with its perk and its price or progress, the selected skin's perk in full, and Buy or Equip. Veteran skins you have reached are granted at the end of each match and when the picker opens.
+- Tests: `server/test/skins.test.js` covers prices and refusals, saving, equipping, mastery skins, the recolour, each perk and both switches (offline and on the server), that with perks off a skin never changes a match (the same seeded match with and without one), and that a skin reaches the other players online.
 
 ## Practice tool
 
