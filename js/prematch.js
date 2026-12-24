@@ -81,7 +81,7 @@ PM.preload = (keys, onPct, done) => {
 };
 
 // ---------- against AI ----------
-const SOLO = {rush: 'Jungle Rush', egghunt: 'Egg Hunt', raid: 'Guardian Raid'};
+const SOLO = {rush: 'Jungle Rush', egghunt: 'Egg Hunt 4v4', raid: 'Guardian Raid'};
 // The match is already set up (ui.js startGame); go() starts it. Every bot is ready at once.
 PM.offline = (go, mode) => {
   const hs = G.units.filter(u => u.kind === 'hero'), me = G.me;

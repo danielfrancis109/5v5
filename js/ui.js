@@ -51,7 +51,7 @@ function openDetail(k){feat=k;store.set('fav',k);$('detail').innerHTML=detailHTM
 // ---------- draft ----------
 let dMode='classic',dHero=feat,dLane='upm',dRole='All';
 function openDraft(m){dMode=m;dHero=feat;show('draft');renderDraft()}
-const SOLO_T={practice:['Practice tool','Pick any hero to try out'],rush:['Jungle Rush','Pick a hero and clear every camp'],egghunt:['Egg Hunt','Pick a hero'],raid:['Guardian Raid','Pick a hero']};
+const SOLO_T={practice:['Practice tool','Pick any hero to try out'],rush:['Jungle Rush','Pick a hero and clear every camp'],egghunt:['Egg Hunt 4v4','Pick a hero. Three AI allies join you'],raid:['Guardian Raid','Pick a hero']};
 // Brawl gives everyone a random hero, so its setup has no hero grid
 const draftRandom=()=>!SOLO_T[dMode]&&typeof matchOpts==='object'&&matchOpts.mode==='brawl';
 function renderDraft(){const solo=!!SOLO_T[dMode],free=dMode==='practice',rnd=draftRandom(),mo=typeof matchOpts==='object'?matchOpts:{mode:'classic'};
@@ -82,7 +82,7 @@ function startGame(mode,hero,lane,viaDraft){store.set('fav',hero);
   if(window.bindSpells){const p=window.dSpells||[window.dSpell||'flicker','heal'];bindSpells(G.me,p[0],p[1])}else G.me.spell=window.dSpell||'flicker';
   for(let i=0;i<3;i++){const s=G.me.H.sk[i];$('b'+i).querySelector('span').textContent=s.n}
   const go=()=>{G.running=true;G.shown=true;hudT=0;selSlot=-1;
-    show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':mode==='egghunt'?'Race the rivals. Four shards hatch your companion.':mode==='raid'?'Five guardians, then walk the Colossus to their core.':mode==='practice'?'Practice: tap Practice beside Shop (or press T) for levels, gold and dummies.':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')};
+    show(null);UI.hudPts();UI.banner(mode==='rush'?'Clear every jungle camp as fast as you can':mode==='egghunt'?'Round 1 of 3. Bring all four shards to your altar with your team.':mode==='raid'?'Five guardians, then walk the Colossus to their core.':mode==='practice'?'Practice: tap Practice beside Shop (or press T) for levels, gold and dummies.':'Take '+LANE_N[lane].toLowerCase()+'. Buy your first item.')};
   if(viaDraft&&mode!=='practice'&&window.PM&&PM.offline)PM.offline(go,mode);else go()}
 UI.end=win=>{if(!G.running)return;G.running=false;const me=G.me;store.set('games',store.get('games',0)+1);if(win)store.set('wins',store.get('wins',0)+1);
   $('ovT').textContent=win?'Victory':'Defeat';$('ovP').textContent=`${me.H.name} reached level ${me.lv} with ${me.items.length} item${me.items.length===1?'':'s'}. Hero kills ${G.kills[me.team]} to ${G.kills[1-me.team]} in ${clock(G.T)}.`;show('over')};
@@ -149,10 +149,10 @@ addEventListener('keyup',e=>{const k=e.key.toLowerCase();input.keys[k]=false});
 addEventListener('blur',()=>{for(const k in input.keys)input.keys[k]=false;input.atk=false});
 
 // ---------- mini games ----------
-const MG=[{id:'egghunt',n:'Egg Hunt',d:'Race AI rivals for the four egg shards. Carry them home. The hero who hatches the companion wins.',best:'time'},
+const MG=[{id:'egghunt',n:'Egg Hunt',key:'egghunt-bo3',d:'4v4 with three AI allies, best of three. Carry the four egg shards to your altar. The first team to hatch two eggs wins.',best:'time'},
   {id:'raid',n:'Guardian Raid',d:'Defeat the five Seal Guardians before time runs out, then escort your Colossus until it destroys the enemy core.',best:'time'},
   {id:'rush',n:'Jungle Rush',d:'Solo time trial: clear all 12 jungle camps with the hero of your choice.',best:'time'}];
-function renderMini(){$('mgList').innerHTML=MG.map(m=>{const b=store.get(m.id,0);return`<button class="mgc" data-mg="${m.id}"><b>${m.n}</b><span>${m.d}</span><small>Best: ${b?clock(b):'none yet'}</small></button>`}).join('')}
+function renderMini(){$('mgList').innerHTML=MG.map(m=>{const b=store.get(m.key||m.id,0);return`<button class="mgc" data-mg="${m.id}"><b>${m.n}</b><span>${m.d}</span><small>Best: ${b?clock(b):'none yet'}</small></button>`}).join('')}
 $('mgList').onclick=e=>{const b=e.target.closest('[data-mg]');if(b)openDraft(b.dataset.mg)};
 
 // ---------- main loop ----------
