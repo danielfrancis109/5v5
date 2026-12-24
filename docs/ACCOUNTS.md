@@ -37,7 +37,7 @@ A season lasts 91 days from 1 December 2026, so season 2 starts on 2 March 2027.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `DATA_DIR` | `server/data` | Folder for `accounts.json`. The service file sets `/var/lib/ascent-arena`. Back this file up: it holds every account |
+| `DATA_DIR` | `server/data` | Folder for `accounts.json` and `reports.json`. The service file sets `/var/lib/ascent-arena`. A container deploy should mount a writable host folder at `/data` and set `DATA_DIR=/data`. The release folder can stay read-only. Back this folder up: it holds every account |
 | `TRUST_PROXY` | off | Set to `1` behind Caddy, so limits count the player's own address, not Caddy's |
 | `SEASON_START` | `2026-12-01T00:00:00Z` | When season 1 starts |
 | `SEASON_DAYS` | 91 | Length of a season |
@@ -47,7 +47,7 @@ A season lasts 91 days from 1 December 2026, so season 2 starts on 2 March 2027.
 | `ACCOUNTS_MEMORY` | off | `1` keeps accounts (and reports) in memory only (tests) |
 | `ADMIN_NAMES` | none | Account names, separated by commas, that can read player reports ([FAIRPLAY.md](FAIRPLAY.md)) |
 
-The accounts file is written within a second of each change, by writing a new file and renaming it over the old one, and once more when the server stops. Only the server's user can read it.
+The accounts file is written within a second of each change, by writing a new file and renaming it over the old one, and once more when the server stops. Only the server's user can read it. At startup the server logs whether `DATA_DIR` is writable. If a save fails, the server logs the error, keeps serving, and retries; it does not crash.
 
 ## How passwords and sign-ins are kept safe
 
@@ -72,6 +72,10 @@ JSON in and out, under `/api/`. Signed-in calls send `Authorization: Bearer <tok
 | `GET /api/players/<name>` | | 200 `{profile}` anyone may see; 404 `no_player` |
 | `GET /api/ranked/season` | | `{season: {id, name, startsAt, endsAt}, placements, tiers: [{key, name, from}]}` |
 | `GET /api/ranked/leaderboard?limit=50` | | `{season, players: [{place, id, name, rank, wins, losses}]}` |
+| `GET /api/skins` | (token) | 200 `{skins: {coins, own, eq, mast}}` |
+| `POST /api/skins/buy` | `{hero, line}` (token) | 200 `{skins}`; 400 `broke`/`owned`/`bad_skin`/`earned` |
+| `POST /api/skins/equip` | `{hero, line}` (token) | 200 `{skins}`; 400 `not_owned`/`bad_skin` |
+| `POST /api/skins/veteran` | `{hero}` (token) | 200 `{skins}` when that hero has Expert mastery on the account |
 
 A profile is `{id, name, created, ranked}`. Your own view adds `seen`, and `ranked.rating`, `ranked.peak` and `ranked.recent` (your last 10 ranked matches). `ranked` is `{season, rank, wins, losses, games, past}`, where `rank` is `{tier, name, div, label, lp}` (`label` is what to show, such as `Gold II`; `lp` is the points into the division) and `past` holds your last seasons' ranks.
 

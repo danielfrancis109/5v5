@@ -1,6 +1,7 @@
 // Skins: catalog, coins and ownership, mastery skins, the recolour, the online seat, the skin perks, and that with perks
 // switched off a skin never changes a match.
 'use strict';
+process.env.TEST_CLOCK = '1';
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -204,9 +205,9 @@ test('online: a player\'s skin is checked and sent to everyone with their hero',
   assert.ok(!units.some(u => u.key === 'mystic' && u.skin));
   // the room offers the skin lines in its catalog and keeps only known ones
   const room = fs.readFileSync(path.join(__dirname, '../room.js'), 'utf8');
-  assert.ok(/skins:typeof HERO_SKINS/.test(room) && /p\.skin = \(C\.skins \|\| \[\]\)\.includes\(m\.skin\)/.test(room));
+  assert.ok(/skins:typeof HERO_SKINS/.test(room) && /skinFor\(/.test(room));
   const net = fs.readFileSync(path.join(__dirname, '../../js/net.js'), 'utf8');
-  assert.ok(/t: 'pick', hero: v, skin: typeof HERO_SKINS/.test(net));
+  assert.ok(/t: 'pick', hero: v, skin: onlineSkin\(v\)/.test(net));
 });
 
 // a browser game with the picker loaded and `line` equipped on Warden, in a fresh classic match
@@ -307,6 +308,72 @@ test('skins load after the game in the page, and the app bundles them', () => {
   assert.ok(i('skins') > i('wartableui') && i('skinsui') > i('skins') && i('skins') > i('gfx'));
   const pre = JSON.parse(fs.readFileSync(path.join(__dirname, '../../precache.json'), 'utf8'));
   assert.ok(pre.includes('js/skins.js') && pre.includes('js/skinsui.js'));
+});
+
+function fakeAccount(A, name) {
+  const id = 'p' + name, a = { id, name, pass: 'x', created: 1, seen: 1, ext: {} };
+  A.d.accounts[id] = a; A.d.names[name.toLowerCase()] = id; return a;
+}
+
+test('online: unsigned players and skins the account does not own get Classic and no perk', () => {
+  const { Room } = require('../room');
+  const { Accounts } = require('../accounts');
+  const { makeSkins } = require('../skins');
+  const A = new Accounts();
+  const skins = makeSkins(A);
+  const sock = () => ({ readyState: 1, bufferedAmount: 0, msgs: [], send(s) { this.msgs.push(JSON.parse(s)) }, close() { this.readyState = 3 } });
+
+  const guest = sock();
+  const R0 = new Room('SKIN0', { pub: false, accounts: A, skins });
+  R0.join(guest, { name: 'Guest' });
+  R0.handle(guest, { t: 'pick', team: 0, hero: 'warden', lane: 'top', skin: 'frost' });
+  const gp = [...R0.players.values()][0];
+  assert.strictEqual(gp.skin, 'classic', 'an unsigned player cannot claim a paid skin');
+
+  const owner = fakeAccount(A, 'SkinOwn');
+  const other = fakeAccount(A, 'SkinNo');
+  skins.grant(owner.id, 'warden', 'frost');
+
+  const a = sock(); a.account = owner;
+  const b = sock(); b.account = other;
+  const R = new Room('SKIN1', { pub: false, accounts: A, skins });
+  R.join(a, { name: 'Own' }); R.join(b, { name: 'No' });
+  R.handle(a, { t: 'pick', team: 0, hero: 'warden', lane: 'top', skin: 'frost' });
+  R.handle(b, { t: 'pick', team: 1, hero: 'mystic', lane: 'top', skin: 'gilded' });
+  const pa = [...R.players.values()].find(p => p.accountId === owner.id);
+  const pb = [...R.players.values()].find(p => p.accountId === other.id);
+  assert.strictEqual(pa.skin, 'frost', 'the owner keeps the skin they bought');
+  assert.strictEqual(pb.skin, 'classic', 'a signed-in player without the skin gets Classic');
+
+  // startMatch sanitizes again, so a tampered seat still cannot take a perk
+  pb.skin = 'gilded';
+  R.state = 'loading';
+  R.startMatch([pa, pb].map(p => Object.assign(p, { team: p.team, hero: p.hero, lane: p.lane, spell: 'flicker', spells: ['flicker', 'heal'] })));
+  const ha = R.SV.byPid.get(pa.pid).h, hb = R.SV.byPid.get(pb.pid).h;
+  assert.strictEqual(ha.skin, 'frost');
+  assert.ok(ha.perk && ha.perk.n === 'Frost Stride');
+  assert.ok(!hb.skin || hb.skin === 'classic');
+  assert.strictEqual(hb.perk || null, null);
+  R.close(); R0.close();
+});
+
+test('online: buying a skin on the account spends server coins and records ownership', () => {
+  const { Accounts } = require('../accounts');
+  const { makeSkins, START_COINS } = require('../skins');
+  const A = new Accounts();
+  const skins = makeSkins(A);
+  const account = fakeAccount(A, 'Buyer');
+  const before = skins.view(account.id);
+  assert.strictEqual(before.coins, START_COINS);
+  assert.throws(() => skins.buy(account.id, 'warden', 'frost'), /Not enough coins/);
+  skins.bag(account.id).coins = 400;
+  const after = skins.buy(account.id, 'warden', 'frost');
+  assert.strictEqual(after.coins, 100);
+  assert.ok(after.own.includes('warden.frost'));
+  assert.strictEqual(skins.owns(account.id, 'warden', 'frost'), true);
+  assert.strictEqual(skins.allowed(account.id, 'warden', 'frost'), 'frost');
+  assert.strictEqual(skins.allowed(null, 'warden', 'frost'), 'classic');
+  assert.strictEqual(skins.allowed(account.id, 'lancer', 'frost'), 'classic');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1) } else console.log('\nall passed');

@@ -653,6 +653,7 @@ h1,h2,h3{text-wrap:balance}
 .sh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:-16px;background:rgba(14,11,9,.98);padding:8px 0;z-index:1}
 .sh h2{font:700 26px Cinzel,serif;margin:0}.sh .gold{background:none;border:0}
 .sh .back{margin-left:auto}
+.shInv{margin:8px 0 0;font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:560px;margin:6px 0 12px}
 .slot{min-height:76px;border-radius:10px;border:1px dashed var(--line);background:rgba(0,0,0,.35);padding:4px;font-size:13px;text-align:center;line-height:1.1;display:grid;place-items:center}
 .slot.f{border-style:solid}.slot b{display:block;font-size:13px}
@@ -696,6 +697,32 @@ h1,h2,h3{text-wrap:balance}
 #board td small{display:block;color:var(--mute);font-size:12px;margin-left:30px}#board tr.you td{background:rgba(255,207,90,.08)}
 .its{display:flex;gap:2px}.its i{width:22px;height:22px;border-radius:5px;font:700 10px/22px 'Barlow Condensed';text-align:center;color:#1b140c;font-style:normal}.its sup{font-size:8px}
 @media(max-width:640px){#board th:nth-child(4),#board td:nth-child(4){display:none}}
+@media (max-height:500px) and (orientation:landscape){
+  #shop{display:flex;flex-direction:column;overflow:hidden;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  #shop .sh{position:relative;top:auto;flex:none;padding:2px 0 4px;gap:8px}
+  #shop .sh h2{font-size:20px}
+  #shop .shInv{flex:none;margin:2px 0 0}
+  #shop .slots{flex:none;max-width:none;margin:4px 0 6px;gap:4px}
+  #shop .slot{min-height:40px;font-size:11px;padding:2px}
+  #shop .tabs{flex:none;padding-bottom:4px}
+  #shop .items{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:2px;padding-bottom:8px}
+  #board{overflow:hidden;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column}
+  #board .bwrap{max-width:none;width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
+  #board .bar{flex:none;margin-bottom:4px}
+  #board .bar h1{font-size:22px}
+  #boardBody{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;overflow:auto;-webkit-overflow-scrolling:touch}
+  #board h3{margin:2px 0;font-size:14px}
+  #board table{font-size:12px}
+  #board th,#board td{padding:2px 3px}
+  #board td small{margin-left:22px;font-size:10px}
+  #board .mp{width:18px;height:18px}
+  #board .its i{width:18px;height:18px;line-height:18px}
+}
+@media (max-height:380px) and (orientation:landscape){
+  #shop .slot{min-height:34px}
+  #board .bar h1{font-size:18px}
+  #board table{font-size:11px}
+}
 .swrap .bar .back:first-of-type{margin-left:auto}
 .sr{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-bottom:1px solid var(--line);font-size:17px}.sr span{display:flex;justify-content:space-between}.sr b{color:var(--gold)}
 .sr.ck{flex-direction:row;justify-content:space-between;align-items:center}.sr input[type=checkbox]{width:26px;height:26px;accent-color:var(--gold)}
@@ -1343,7 +1370,7 @@ html{color-scheme:dark}
 </style>
 <div id="shop" class="screen" hidden>
   <div class="sh"><h2>Shop</h2><span class="gold" id="sGold">0</span><input id="sSearch" type="search" placeholder="Search items" aria-label="Search items"><button class="back" id="sClose">Back to battle</button></div>
-  <div class="slots" id="slots"></div><div class="tabs" id="tabs"></div><div class="items" id="items"></div>
+  <p class="shInv">Your inventory</p><div class="slots" id="slots"></div><div class="tabs" id="tabs"></div><div class="items" id="items"></div>
 </div>
 
 <style>

@@ -55,7 +55,8 @@ HOOK.frame.push(()=>{if(!perkNote||!G.running||G.me!==perkNote.h)return;const t=
 {const _d=die;die=function(t,src){const was=t.dead,n=G.fx.length;_d(t,src);if(!was&&t.kind==='hero'&&isSkin(t.skin))for(let i=n;i<G.fx.length;i++)if(G.fx[i].k==='corpse'&&G.fx[i].s)G.fx[i].s.skin=t.skin}}
 
 // ---------- mastery skins: earned at the end of a match ----------
-function earn(){if(!window.Wallet)return;for(const id of HERO_SKINS.checkEarned(Wallet.mastery())){const[h,l]=id.split('.');toast(L[l].n+' '+HEROES[h].name+' skin earned!')}}
+function earn(){if(!window.Wallet)return;for(const id of HERO_SKINS.checkEarned(Wallet.mastery())){const[h,l]=id.split('.');toast(L[l].n+' '+HEROES[h].name+' skin earned!');
+  if(signed()&&ACCOUNT.api)ACCOUNT.api('POST','/skins/veteran',{hero:h}).then(d=>{ACCOUNT.profile.skins=d.skins}).catch(()=>{})}}
 {const _end=UI.end;UI.end=function(win){_end(win);earn()}}
 setTimeout(earn,1500);
 
@@ -65,14 +66,22 @@ function wrap(){let el=$('skinx');if(!el){el=document.createElement('div');el.id
   el.addEventListener('click',onClick)}return el}
 const perkLine=s=>s.perk?`<span class="skperk">${esc(s.perk.s)}</span>`:'';
 const perkInfo=s=>s.perk?`<p class="skpk"><b>${esc(s.perk.n)}</b> ${esc(s.perk.d)}${HERO_SKINS.PERKS.on?'':' (perks are off)'}</p>`:'';
+const signed=()=>!!(window.ACCOUNT&&ACCOUNT.token&&ACCOUNT.profile);
+const serverSkins=()=>signed()&&ACCOUNT.profile.skins||null;
+function skinCoins(){const S=serverSkins();return S&&typeof S.coins==='number'?S.coins:window.Wallet?Wallet.coins():0}
+function skinList(k){const list=HERO_SKINS.list(k),S=serverSkins();if(!S)return list;
+  const own=Array.isArray(S.own)?S.own:[],eq=S.eq&&S.eq[k]||'classic';
+  const on=eq&&(eq==='classic'||own.includes(k+'.'+eq))?eq:'classic';
+  return list.map(x=>Object.assign({},x,{owned:x.line==='classic'||own.includes(k+'.'+x.line),on:on===x.line}))}
 function status(key,s){if(s.on)return'<span class="skon">Equipped</span>';if(s.owned)return'<span class="skown">Owned</span>';
-  if(s.cost!=null)return`<span class="skc">${s.cost} coins</span>`;if(!s.mast)return'<span class="skc">Reward</span>';const m=(window.Wallet&&Wallet.mastery()[key]||{pts:0}).pts;return`<span class="skc">${Math.min(m,s.mast)} / ${s.mast} mastery</span>`}
+  if(s.cost!=null)return`<span class="skc">${s.cost} coins</span>`;if(!s.mast)return'<span class="skc">Reward</span>';
+  const S=serverSkins(),m=S&&S.mast&&S.mast[key]?S.mast[key].pts||0:(window.Wallet&&Wallet.mastery()[key]||{pts:0}).pts;return`<span class="skc">${Math.min(m,s.mast)} / ${s.mast} mastery</span>`}
 function action(key,s){if(s.on)return'<button class="back" disabled>Equipped</button>';if(s.owned)return`<button class="cta" data-skeq="${s.line}">Equip</button>`;
   if(s.cost!=null){const lock=window.isUnlocked&&!isUnlocked(key);return`<button class="cta" data-skbuy="${s.line}"${lock?' disabled':''}>Buy for ${s.cost} coins</button>${lock?`<small class="nx">Unlock ${esc(HEROES[key].name)} first.</small>`:''}`}
   if(!s.mast)return'<small class="nx">Earned as a reward.</small>';
   return`<small class="nx">Play ${esc(HEROES[key].name)} to Expert mastery (${s.mast} points) and this skin is yours.</small>`}
-function render(){const k=PK.key,H=HEROES[k],list=HERO_SKINS.list(k),s=list.find(x=>x.line===PK.sel)||list[0];
-  wrap().innerHTML=`<div class="skp"><div class="skbar"><h1>${esc(H.name)} skins</h1><span class="skcoins">${window.Wallet?Wallet.coins():0} coins</span><button class="back" id="skX">Close</button></div>
+function render(){const k=PK.key,H=HEROES[k],list=skinList(k),s=list.find(x=>x.line===PK.sel)||list[0];
+  wrap().innerHTML=`<div class="skp"><div class="skbar"><h1>${esc(H.name)} skins</h1><span class="skcoins">${skinCoins()} coins</span><button class="back" id="skX">Close</button></div>
     <div class="skmain"><canvas class="skpv" id="skPv" width="280" height="250" aria-label="${esc(s.n)} preview"></canvas><div class="skinfo"><small class="sktier" style="--sc:${s.col||'#cbbda6'}">${s.tier}</small><h2>${esc(s.n)}</h2><p>${esc(s.d)}</p>${perkInfo(s)}${action(k,s)}</div></div>
     <div class="skgrid">${list.map(x=>`<button class="skc-card${x.line===s.line?' sel':''}${x.owned?'':' lockd'}" data-skl="${x.line}" style="--sc:${x.col||'#cbbda6'}" aria-pressed="${x.line===s.line}"><canvas width="120" height="160" data-skart="${x.line}" aria-hidden="true"></canvas><b>${esc(x.n)}</b>${perkLine(x)}${status(k,x)}</button>`).join('')}</div>
     <p class="nx">Each skin also gives a small perk in matches${HERO_SKINS.PERKS.ranked?'':', except in ranked'}. Coins come from matches; there is nothing to buy with money.</p></div>`;
@@ -81,9 +90,13 @@ const arts=new Set();
 function onClick(e){const t=e.target;if(t===$('skinx')||t.id==='skX'){close();return}
   const c=t.closest('[data-skl]'),q=t.closest('[data-skeq]'),b=t.closest('[data-skbuy]');if(!PK)return;
   if(c){PK.sel=c.dataset.skl;render()}
-  else if(q){HERO_SKINS.equip(PK.key,q.dataset.skeq);toast(L[q.dataset.skeq].n+' equipped');refresh();render()}
-  else if(b){const r=HERO_SKINS.buy(PK.key,b.dataset.skbuy,window.Wallet);if(!r.ok){toast(r.why==='Not enough coins'?'Not enough coins: win matches to earn more':r.why);return}
-    HERO_SKINS.equip(PK.key,b.dataset.skbuy);toast(L[b.dataset.skbuy].n+' '+HEROES[PK.key].name+' unlocked and equipped!');if(window.Snd)Snd.play('kill');refresh();render()}}
+  else if(q){equipSkin(PK.key,q.dataset.skeq)}
+  else if(b){buySkin(PK.key,b.dataset.skbuy)}}
+async function buySkin(hero,line){if(signed()&&ACCOUNT.api){try{const d=await ACCOUNT.api('POST','/skins/buy',{hero,line});ACCOUNT.profile.skins=d.skins;HERO_SKINS.grant(hero,line);HERO_SKINS.equip(hero,line);toast(L[line].n+' '+HEROES[hero].name+' unlocked and equipped!');if(window.Snd)Snd.play('kill');refresh();render()}catch(e){toast(e.message||'Could not buy that skin')}return}
+  const r=HERO_SKINS.buy(hero,line,window.Wallet);if(!r.ok){toast(r.why==='Not enough coins'?'Not enough coins: win matches to earn more':r.why);return}
+  HERO_SKINS.equip(hero,line);toast(L[line].n+' '+HEROES[hero].name+' unlocked and equipped!');if(window.Snd)Snd.play('kill');refresh();render()}
+async function equipSkin(hero,line){if(signed()&&ACCOUNT.api){try{const d=await ACCOUNT.api('POST','/skins/equip',{hero,line});ACCOUNT.profile.skins=d.skins}catch(e){toast(e.message||'Could not equip that skin');return}}
+  HERO_SKINS.equip(hero,line);toast(L[line].n+' equipped');refresh();render()}
 // draw the card portraits (a couple a frame) and the animated preview
 function frame(now){if(!PK)return;const el=$('skinx');if(!el||el.hidden){PK=null;return}const T=now/1000;
   for(const cv of el.querySelectorAll('canvas[data-skart]')){const l=cv.dataset.skart;if(arts.has(l))continue;
@@ -131,6 +144,23 @@ try{new MutationObserver(pickBar).observe($('dPick'),{childList:true})}catch(e){
 #dPick .skbtn{flex:none;margin-left:auto;min-height:44px;padding:4px 12px;white-space:nowrap;flex-direction:column;align-items:center;gap:0;line-height:1.1}#dPick .skbtn small{font-size:11px}
 @media (max-width:520px){#dPick .skbtn small{display:none}#dPick .skbtn .skperk{font-size:10px}#dPick .skbtn{padding:4px 10px}}
 @media (max-width:560px){.skmain{grid-template-columns:1fr;justify-items:center;text-align:center}.skgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-height:500px) and (orientation:landscape){.skmain{grid-template-columns:200px 1fr}.skgrid{grid-template-columns:repeat(7,minmax(0,1fr))}.skc-card b{font-size:11px}}
+@media (max-height:500px) and (orientation:landscape){
+#skinx{padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overflow-y:auto;-webkit-overflow-scrolling:touch}
+.skbar{margin-bottom:4px}.skbar h1{font-size:18px}
+.skmain{grid-template-columns:112px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:6px}
+.skpv{max-width:112px;aspect-ratio:1/1}
+.skinfo h2{font-size:18px;margin:0 0 2px}.skinfo p{margin:0 0 4px;font-size:13px;line-height:1.25}
+.skpk{margin:0 0 4px!important;font-size:13px}
+.skinfo .back,.skinfo .cta{min-height:36px;padding:4px 12px}
+.skgrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.skc-card{padding:3px 3px 5px;gap:1px;border-radius:10px}
+.skc-card canvas{aspect-ratio:1/1;max-height:68px;border-radius:8px}
+.skc-card b{font-size:10px;line-height:1.15}.skc-card span,.skc-card .skperk{font-size:9px;line-height:1.15}
+.skp>.nx{margin:6px 0 0;font-size:12px}
+}
+@media (max-height:380px) and (orientation:landscape){
+.skmain{grid-template-columns:96px minmax(0,1fr)}.skpv{max-width:96px}
+.skc-card canvas{max-height:56px}.skinfo h2{font-size:16px}
+}
 `;document.head.append(st)}
 }

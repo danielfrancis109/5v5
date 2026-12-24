@@ -4,6 +4,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { makeContext } = require('./sandbox');
 const { surrenderMsg, surrenderTick, surrenderJoin } = require('./fairplay');
+const { allowed } = require('./skins');
 
 const TICK = 1 / 20;              // the match advances 20 times a second, and every step is sent to the players
 const MAX_PLAYERS = 10;
@@ -75,6 +76,8 @@ class Room {
     // Only those accounts can join, their teams are fixed, and there is no AI: an empty seat cancels the match.
     this.ranked = o && o.ranked ? o.ranked : null;
     this.fairplay = o && o.fairplay || null;   // server/fairplay.js: who played, for honor and reports after the match
+    this.accounts = o && o.accounts || null;   // skin ownership lives on the account
+    this.skins = o && o.skins || null;
     this.roster = new Map();      // accountId -> team, in a ranked room
     this.created = Date.now();
     this.startAt = 0; this.cd = null;
@@ -105,7 +108,7 @@ class Room {
       if (this.players.size >= MAX_PLAYERS) return this.err(ws, 'This room is full (10 players).');
       // seats are fixed once heroes lock: someone new watches the loading screen and the match. Ranked teams come from the match maker.
       const team = this.ranked ? this.roster.get(acct.id) : this.state === 'lobby' || this.state === 'select' ? this.openTeam() : -1;
-      p = { pid: newPid(), name: cleanName(acct ? acct.name : msg.name), team, hero: null, lane: null, spell: 'flicker', spells: ['flicker', 'heal'], ws, seat: null, locked: false, ready: false, accountId: acct ? acct.id : null };
+      p = { pid: newPid(), name: cleanName(acct ? acct.name : msg.name), team, hero: null, lane: null, spell: 'flicker', spells: ['flicker', 'heal'], skin: 'classic', ws, seat: null, locked: false, ready: false, accountId: acct ? acct.id : null };
       this.players.set(p.pid, p);
       if (this.startAt && this.state === 'lobby' && p.team >= 0) this.startAt = Math.max(this.startAt, Date.now() + LATE_JOIN_MS);
     }
@@ -169,7 +172,7 @@ class Room {
           p.spell = p.spells[0];
         }
         if ('runes' in m) p.runes = cleanRunes(m.runes);
-        if (typeof m.skin === 'string') p.skin = (C.skins || []).includes(m.skin) ? m.skin : 'classic';   // a known line only; hooks.js gives the hero its perk
+        if (typeof m.skin === 'string' || m.hero) p.skin = this.skinFor(p, typeof m.skin === 'string' ? m.skin : p.skin);   // owned skins only; unsigned players get Classic
         if (typeof m.name === 'string') p.name = cleanName(m.name);
         return this.broadcastRoom();
       }
@@ -287,6 +290,7 @@ class Room {
     const C = catalog(), taken = new Set(seated.map(q => q.hero).filter(Boolean));
     for (const q of seated) {
       if (!q.hero) { const free = C.heroes.filter(k => !taken.has(k)); q.hero = free[testIndex(free.length)]; taken.add(q.hero) }
+      q.skin = this.skinFor(q, q.skin);
       q.locked = true; q.ready = false;
     }
     this.state = 'loading';
@@ -315,7 +319,7 @@ class Room {
     this.ctx = makeContext();
     this.SV = vm.runInContext('SV', this.ctx);
     const lanes = this.laneList();
-    const seats = this.SV.setup(Object.assign({}, this.opts, {ranked: !!this.ranked}), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, skin: q.skin, runes: q.runes || null })));
+    const seats = this.SV.setup(Object.assign({}, this.opts, {ranked: !!this.ranked}), seated.map(q => ({ pid: q.pid, team: q.team, hero: q.hero, lane: lanes.includes(q.lane) ? q.lane : lanes[0], spell: q.spell, spells: q.spells, skin: this.skinFor(q, q.skin), runes: q.runes || null })));
     this.seats = seats;
     for (const q of this.players.values()) q.seat = seats.find(s => s.pid === q.pid) || null;
     // someone who dropped out during the pick or the loading screen: the AI plays their hero until they are back
@@ -377,6 +381,7 @@ class Room {
     if (this.SV.over != null && !this.endAt) {
       this.endAt = Date.now() + END_HOLD_MS;
       if (this.fairplay) { try { this.fairplay.matchOver(this) } catch (e) { console.error('room', this.code, 'fair play record failed:', e) } }
+      if (!this.skinsAwarded) { this.skinsAwarded = true; try { this.awardSkins() } catch (e) { console.error('room', this.code, 'skin rewards failed:', e) } }
       if (this.ranked && !this.reported) {
         this.reported = true;
         const teams = [0, 1].map(t => (this.seats || []).filter(s => s.team === t).map(s => (this.players.get(s.pid) || {}).accountId).filter(Boolean));
@@ -392,7 +397,7 @@ class Room {
       for (const p of this.players.values()) { this.send(p.ws, { t: 'ranked', state: 'over', code: this.code }); if (p.ws && p.ws.room === this) p.ws.room = null }
       return this.close();
     }
-    this.state = 'lobby'; this.ctx = null; this.SV = null; this.seats = null; this.endAt = 0; this.startAt = 0;
+    this.state = 'lobby'; this.ctx = null; this.SV = null; this.seats = null; this.endAt = 0; this.startAt = 0; this.skinsAwarded = false;
     for (const p of [...this.players.values()]) { p.seat = null; p.locked = false; p.ready = false; if (!p.ws) this.players.delete(p.pid) }
     if (this.host && !this.players.has(this.host)) { const n = [...this.players.values()][0]; this.host = n ? n.pid : null }
     this.broadcastRoom();
@@ -419,6 +424,24 @@ class Room {
   broadcastRoom() { this.armCountdown(); const s = JSON.stringify(this.roomInfo()); for (const p of this.players.values()) if (p.ws && p.ws.readyState === 1) p.ws.send(s) }
   send(ws, o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)) }
   err(ws, m) { this.send(ws, { t: 'err', m }) }
+  // online matches: only a signed-in account that owns the skin gets it (and its perk)
+  skinFor(p, line) {
+    const C = catalog();
+    const want = (C.skins || []).includes(line) ? line : 'classic';
+    if (!p || !p.hero) return 'classic';
+    return allowed(this.accounts, p.accountId, p.hero, want);
+  }
+  awardSkins() {
+    if (!this.skins || !this.accounts || !this.ctx || !this.SV || this.SV.over == null) return;
+    let list;
+    try { list = vm.runInContext(`heroes().map(h=>({key:h.key,team:h.team,ai:!!h.ai,k:h.k||0,a:h.a||0}))`, this.ctx) } catch (e) { return }
+    const winner = this.SV.over;
+    for (const s of this.seats || []) {
+      const p = this.players.get(s.pid); if (!p || !p.accountId) continue;
+      const h = list.find(x => x.key === s.key && x.team === s.team); if (!h) continue;
+      this.skins.awardMatch(p.accountId, { hero: h.key, win: h.team === winner, k: h.k, a: h.a });
+    }
+  }
 }
 
 module.exports = { Room, newCode, catalog, TICK, SELECT_MS, LOCKED_MS, LOAD_MS, READY_HOLD_MS };
