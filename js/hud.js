@@ -13,7 +13,7 @@ UI.feed=(k,v,shut)=>{const el=document.createElement('div');el.className='fe';co
 
 // ---------- scoreboard (#29) ----------
 function board(){const me=G.me,rows=t=>heroes().filter(h=>h.team===t).map(h=>{statInit(h);return`<tr class="${h===me?'you':''}"><td>${mini(h)} ${esc(h.H.name)}${h===me?' (you)':''}<small>${LANE_N[h.lane]}</small></td><td>${h.lv}</td><td>${h.k}/${h.d}/${h.a}</td><td>${Math.round(h.dmgDealt/100)/10}k</td><td class="its">${h.items.map(i=>`<i style="background:${CATC[i.c]}">${i.n.split(/\s+/).map(w=>w[0]).join('').slice(0,2)}<sup>${i.tier}</sup></i>`).join('')}</td></tr>`}).join('');
-  $('boardBody').innerHTML=[0,1].map(t=>`<h3 class="${t===me.team?'al':'en'}">${t===me.team?'Your team':'Enemy team'} · ${G.kills[t]} kills</h3><table><tr><th>Hero</th><th>Lv</th><th>K/D/A</th><th>Damage</th><th>Items</th></tr>${rows(t)}</table>`).join('')}
+  $('boardBody').innerHTML=[0,1].map(t=>`<section class="bteam"><h3 class="${t===me.team?'al':'en'}">${t===me.team?'Your team':'Enemy team'} · ${G.kills[t]} kills</h3><table><tr><th>Hero</th><th>Lv</th><th>K/D/A</th><th>Damage</th><th>Items</th></tr>${rows(t)}</table></section>`).join('')}
 $('scoreChip').onclick=e=>{if(e.target.closest('button'))return;board();$('board').hidden=false};$('boardClose').onclick=()=>$('board').hidden=true;
 
 // ---------- death recap (#30) ----------

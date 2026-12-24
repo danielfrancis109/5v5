@@ -25,6 +25,7 @@ async function api(method, path, body) {
   if (!r.ok) { const e = new Error(data && data.message || 'Something went wrong.'); e.code = data && data.error; e.status = r.status; throw e }
   return data;
 }
+ACC.api = api;
 function setSession(token, profile) {
   ACC.token = token; ACC.profile = profile;
   store.set('token', token); store.set('profile', profile ? JSON.stringify(profile) : null);

@@ -14,7 +14,21 @@ function test(name, fn) {
   catch (e) { failed++; console.log(`FAIL ${name}\n     ${e && e.stack || e}`) }
 }
 const STORY = new vm.Script(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'story.js'), 'utf8'), { filename: 'story.js' });
-function boot() { const c = makeContext({ plain: true }); STORY.runInContext(c); return c }
+// Pin the calendar so daily missions do not change the story coin payout from one day to the next.
+const PINNED = Date.UTC(2026, 11, 23, 12, 0, 0);
+function pinnedDate() {
+  const RealDate = Date;
+  function FakeDate(...args) {
+    if (new.target) return args.length ? new RealDate(...args) : new RealDate(PINNED);
+    return new RealDate(PINNED).toString();
+  }
+  FakeDate.now = () => PINNED;
+  FakeDate.UTC = RealDate.UTC;
+  FakeDate.parse = RealDate.parse;
+  FakeDate.prototype = RealDate.prototype;
+  return FakeDate;
+}
+function boot() { const c = makeContext({ plain: true, globals: { Date: pinnedDate() } }); STORY.runInContext(c); return c }
 const run = (c, code) => { const v = vm.runInContext(`{${code}}`, c); return v === undefined ? v : JSON.parse(JSON.stringify(v)) };
 function step(c, n) {
   run(c, `for(let i=0;i<${n};i++){update(1/30);for(let j=__timers.length-1;j>=0;j--)if(__timers[j].at<=G.T){const t=__timers.splice(j,1)[0];try{t.f()}catch(e){}}__clock=G.T}`);

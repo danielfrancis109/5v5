@@ -92,7 +92,7 @@ class FairPlay {
     });
   }
   save() { this.store.changed() }
-  flush() { this.store.flush() }
+  flush() { return this.store.flush() }
   isAdmin(a) { return !!a && this.admins.has(String(a.name).toLowerCase()) }
 
   // ---------- after a match ----------

@@ -127,7 +127,7 @@ function renderShop(){const me=G.me;$('sGold').textContent=Math.floor(me.gold);
       ${pips(o||{t:it.t,tier:0})}<p>${fmtS(itemStats(it,k))}</p>${d?`<p class="ps">${esc(d)}</p>`:''}
       ${k<it.t?`<p class="nx">Tier ${ROMAN[it.t]}: ${fmtS(itemStats(it,it.t))}</p>`:''}${activeHTML(it)}${deltaHTML(me,it,o?oi:-1)}${btn}</div>`}).join('')||'<p class="nx">No items match.</p>'}
 $('sSearch').addEventListener('input',e=>{shopQ=e.target.value;renderShop()});
-function openShop(){if(!G.running)return;G.paused=true;selSlot=-1;renderShop();$('shop').hidden=false}
+function openShop(){if(!G.running)return;G.paused=true;selSlot=-1;renderShop();$('shop').hidden=false;$('shop').scrollTop=0}
 function closeShop(){$('shop').hidden=true;G.paused=false;hudT=0}
 $('shopB').onclick=openShop;$('sClose').onclick=closeShop;
 $('quick').onclick=()=>{const me=G.me,nx=nextBuild(me);if(nx){if(buy(me,nx.id)){UI.flash('Bought '+nx.n);hudT=0}}else{const u=bestUp(me);if(u>=0&&upgrade(me,u)){UI.flash(me.items[u].n+' '+ROMAN[me.items[u].tier]);hudT=0}}};
