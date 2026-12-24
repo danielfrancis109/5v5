@@ -103,7 +103,13 @@ class Room {
     let p = msg.pid && this.players.get(msg.pid);
     if (p && p.accountId && (!acct || acct.id !== p.accountId)) p = null;   // a signed-in seat is only taken back by the same account
     if (!p && acct) p = [...this.players.values()].find(o => o.accountId === acct.id) || null;
-    if (p) { if (p.ws && p.ws !== ws) { try { p.ws.close(4000, 'Opened in another tab') } catch (e) {} } p.ws = ws; if (!p.accountId) p.name = cleanName(msg.name || p.name) }
+    if (p) {
+      if (p.ws && p.ws !== ws) { try { p.ws.close(4000, 'Opened in another tab') } catch (e) {} }
+      p.ws = ws;
+      // a reconnect, or a sign-in that arrived after the seat was taken, still binds the account
+      if (acct && !p.accountId) { p.accountId = acct.id; p.name = cleanName(acct.name) }
+      else if (!p.accountId) p.name = cleanName(msg.name || p.name);
+    }
     else {
       if (this.players.size >= MAX_PLAYERS) return this.err(ws, 'This room is full (10 players).');
       // seats are fixed once heroes lock: someone new watches the loading screen and the match. Ranked teams come from the match maker.

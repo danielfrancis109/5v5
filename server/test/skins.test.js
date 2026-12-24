@@ -357,6 +357,103 @@ test('online: unsigned players and skins the account does not own get Classic an
   R.close(); R0.close();
 });
 
+test('online: signed-in owners keep accountId in custom, quick, ranked and reconnect paths', () => {
+  const { Room } = require('../room');
+  const { Accounts } = require('../accounts');
+  const { makeSkins } = require('../skins');
+  const { makeLobby } = require('../lobby');
+  const { Ranked } = require('../ranked');
+  const { Matchmaker } = require('../matchmaker');
+  const A = new Accounts();
+  const skins = makeSkins(A);
+  const owner = fakeAccount(A, 'PathOwn');
+  skins.grant(owner.id, 'warden', 'frost');
+  const sock = () => ({ readyState: 1, bufferedAmount: 0, msgs: [], send(s) { this.msgs.push(JSON.parse(s)) }, close() { this.readyState = 3 } });
+
+  const custom = sock(); custom.account = owner;
+  const R = new Room('PATH1', { pub: false, accounts: A, skins });
+  R.join(custom, { name: 'Own' });
+  R.handle(custom, { t: 'pick', team: 0, hero: 'warden', lane: 'top', skin: 'frost' });
+  assert.strictEqual([...R.players.values()][0].accountId, owner.id);
+  assert.strictEqual([...R.players.values()][0].skin, 'frost');
+
+  // reconnect with the same pid after the socket comes back signed in
+  const pid = [...R.players.values()][0].pid;
+  const again = sock(); again.account = owner;
+  R.join(again, { pid, name: 'Own' });
+  assert.strictEqual(R.players.get(pid).accountId, owner.id);
+  R.handle(again, { t: 'pick', hero: 'warden', skin: 'frost' });
+  assert.strictEqual(R.players.get(pid).skin, 'frost');
+  R.close();
+
+  const rooms = new Map();
+  const ranked = new Ranked(A);
+  const L = makeLobby({ rooms, accounts: A, ranked, mm: new Matchmaker(), skins });
+  const q = sock(); q.account = owner;
+  L.onMessage(q, { t: 'quick', name: 'Own' });
+  const qr = q.room; assert.ok(qr && qr.pub);
+  const qp = [...qr.players.values()][0];
+  assert.strictEqual(qp.accountId, owner.id);
+  L.onMessage(q, { t: 'pick', hero: 'warden', skin: 'frost' });
+  assert.strictEqual([...qr.players.values()][0].skin, 'frost');
+  qr.close();
+
+  // ranked rooms join the signed-in sockets the matchmaker already holds
+  const rankedRoom = new Room('PATHR', { pub: false, accounts: A, skins, ranked: { teams: [[owner.id], ['pOther']], rankOf: () => null } });
+  const other = fakeAccount(A, 'PathOther');
+  rankedRoom.roster.set(other.id, 1);
+  const rs = sock(); rs.account = owner;
+  rankedRoom.join(rs, {});
+  rankedRoom.handle(rs, { t: 'pick', hero: 'warden', skin: 'frost' });
+  assert.strictEqual([...rankedRoom.players.values()][0].accountId, owner.id);
+  assert.strictEqual([...rankedRoom.players.values()][0].skin, 'frost');
+  rankedRoom.close();
+
+  // signing in after the seat was taken still binds the account
+  const late = sock();
+  L.onMessage(late, { t: 'create', name: 'Own', pub: false });
+  const R2 = late.room; assert.ok(R2);
+  assert.strictEqual([...R2.players.values()][0].accountId, null);
+  const token = A.newSession(owner);
+  L.onMessage(late, { t: 'auth', token });
+  const seat = [...R2.players.values()][0];
+  assert.strictEqual(seat.accountId, owner.id, 'late sign-in attaches the account');
+  L.onMessage(late, { t: 'pick', hero: 'warden', skin: 'frost' });
+  assert.strictEqual(seat.skin, 'frost');
+  R2.close();
+});
+
+test('online: a one-time claim keeps locally earned skins the budget can explain', () => {
+  const { Accounts } = require('../accounts');
+  const { makeSkins } = require('../skins');
+  const A = new Accounts();
+  const skins = makeSkins(A);
+  const account = fakeAccount(A, 'Claimer');
+  const got = skins.claim(account.id, { own: ['warden.frost', 'warden.veteran', 'nope.frost'], mast: { warden: { pts: 150 } }, coins: 80, games: 4, story: ['gate'], eq: { warden: 'frost' } });
+  assert.ok(got.own.includes('warden.frost'));
+  assert.ok(got.own.includes('warden.veteran'));
+  assert.ok(!got.own.includes('nope.frost'));
+  assert.strictEqual(got.eq.warden, 'frost');
+  assert.strictEqual(got.claimed, true);
+  const again = skins.claim(account.id, { own: ['warden.gilded'], coins: 99999, games: 300 });
+  assert.ok(!again.own.includes('warden.gilded'), 'a second claim does nothing');
+  const broke = fakeAccount(A, 'BrokeClaim');
+  const denied = skins.claim(broke.id, { own: ['warden.gilded', 'warden.frost'], coins: 0, games: 0, story: [] });
+  assert.ok(!denied.own.includes('warden.gilded') && !denied.own.includes('warden.frost'), 'a new account cannot claim a skin its budget cannot explain');
+});
+
+test('online: offline and story matches credit account coins', () => {
+  const { Accounts } = require('../accounts');
+  const { makeSkins, START_COINS } = require('../skins');
+  const A = new Accounts();
+  const skins = makeSkins(A);
+  const account = fakeAccount(A, 'LocalPay');
+  const first = skins.creditLocal(account.id, { win: true, k: 0, a: 0, hero: 'warden', story: 'gate' });
+  assert.strictEqual(first.coins, 120);
+  assert.strictEqual(first.storyCoins, 100);
+  assert.strictEqual(first.skins.coins, START_COINS + 220);
+});
+
 test('online: buying a skin on the account spends server coins and records ownership', () => {
   const { Accounts } = require('../accounts');
   const { makeSkins, START_COINS } = require('../skins');

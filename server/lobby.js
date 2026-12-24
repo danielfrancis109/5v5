@@ -65,6 +65,11 @@ function makeLobby(o) {
       if (m.token && !a) return send(ws, { t: 'auth', ok: false, m: 'Your sign-in has run out. Sign in again.' });
       send(ws, { t: 'auth', ok: !!a, profile: a ? accounts.ownProfile(a) : null });
       if (a && social && ws.socialId !== a.id) social.attach(ws);
+      // signing in after joining a room still attaches the account, so owned skins can be checked
+      if (a && ws.room && ws.pid) {
+        const seat = ws.room.players.get(ws.pid);
+        if (seat && !seat.accountId) { seat.accountId = a.id; seat.name = a.name; ws.room.broadcastRoom() }
+      }
       return;
     }
     if (m.t === 'fr' || m.t === 'pt' || m.t === 'say' || m.t === 'st') { if (social) social.onMessage(ws, m); return }

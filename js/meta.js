@@ -74,7 +74,9 @@ const _end=UI.end;UI.end=win=>{if(!G.running)return;const me=G.me,mode=G.matchMo
   if(!G.tut){P.games++;if(win)P.wins++;P.coins+=coins;P.xp+=xp;const m=P.mast[me.key]=P.mast[me.key]||{pts:0,games:0,wins:0};const before=mastName(m.pts);m.pts+=mp;m.games++;if(win)m.wins++;
     P.hist.push({hero:me.key,win,mode:MODES[mode]?MODES[mode].n:mode,k:me.k,d:me.d,a:me.a,t:G.T,at:Date.now()});if(P.hist.length>20)P.hist.shift();saveP();var up=mastName(m.pts)!==before?mastName(m.pts):'';
     if(!(typeof NET!=='undefined'&&NET&&NET.spectate)){const towers=G.units.filter(u=>u.kind==='tower'&&u.dead&&u.team!==me.team&&u.team<2).length;
-      var goals=goalEvent({game:true,win:!!win,td:me.k+me.a,towers,hero:me.key,role:me.H.role,mvp:mvp===me,mast:mp,mastMax:Math.max(0,...Object.values(P.mast).map(x=>x.pts||0)),five:heroes().filter(h=>h.team===me.team).length>=5})}}
+      var goals=goalEvent({game:true,win:!!win,td:me.k+me.a,towers,hero:me.key,role:me.H.role,mvp:mvp===me,mast:mp,mastMax:Math.max(0,...Object.values(P.mast).map(x=>x.pts||0)),five:heroes().filter(h=>h.team===me.team).length>=5})}
+    // online matches are paid by the server; offline and story matches credit the account wallet here
+    if(window.ACCOUNT&&ACCOUNT.token&&ACCOUNT.api&&!G.net)ACCOUNT.api('POST','/skins/local',{win:!!win,k:me.k,a:me.a,hero:me.key,story:G.story||null}).then(d=>{if(d&&d.skins)ACCOUNT.profile.skins=d.skins}).catch(()=>{})}
   const tl=G.tl||[],diff=tl.map(p=>me.team===0?p.g0-p.g1:p.g1-p.g0),mx=Math.max(500,...diff.map(Math.abs)),Wd=600,Hd=140;
   const pts=diff.map((d,i)=>`${(i/Math.max(1,diff.length-1)*Wd).toFixed(1)},${(Hd/2-d/mx*(Hd/2-8)).toFixed(1)}`).join(' ');
   $('ovX').innerHTML=`<div class="mvp">${mini(mvp.key)}<div><small>MVP</small><b>${mvp.H.name}${mvp===me?' (you)':''}</b><span>${mvp.k}/${mvp.d}/${mvp.a} · ${Math.round(mvp.dmgDealt/100)/10}k damage</span></div></div>

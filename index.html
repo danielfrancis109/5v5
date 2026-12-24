@@ -698,14 +698,27 @@ h1,h2,h3{text-wrap:balance}
 .its{display:flex;gap:2px}.its i{width:22px;height:22px;border-radius:5px;font:700 10px/22px 'Barlow Condensed';text-align:center;color:#1b140c;font-style:normal}.its sup{font-size:8px}
 @media(max-width:640px){#board th:nth-child(4),#board td:nth-child(4){display:none}}
 @media (max-height:500px) and (orientation:landscape){
-  #shop{display:flex;flex-direction:column;overflow:hidden;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-  #shop .sh{position:relative;top:auto;flex:none;padding:2px 0 4px;gap:8px}
-  #shop .sh h2{font-size:20px}
-  #shop .shInv{flex:none;margin:2px 0 0}
-  #shop .slots{flex:none;max-width:none;margin:4px 0 6px;gap:4px}
-  #shop .slot{min-height:40px;font-size:11px;padding:2px}
-  #shop .tabs{flex:none;padding-bottom:4px}
-  #shop .items{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:2px;padding-bottom:8px}
+  #shop{display:flex;flex-direction:column;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  #shop .sh{position:relative;top:auto;flex:none;padding:0;gap:6px;flex-wrap:nowrap}
+  #shop .sh h2{font-size:18px}
+  #shop .sh .gold{padding:2px 6px;font-size:16px}
+  #shop .sh input{min-height:32px;padding:2px 8px}
+  #shop .sh .back{min-height:32px;padding:2px 10px}
+  #shop .shInv{flex:none;margin:2px 0 0;font-size:11px}
+  #shop .slots{flex:none;max-width:none;margin:2px 0 4px;gap:3px}
+  #shop .slot{min-height:28px;font-size:11px;padding:1px 2px;border-radius:7px}
+  #shop .slot b{font-size:11px}
+  #shop .slot .pips{margin:1px 0}
+  #shop .tabs{flex:none;padding-bottom:2px;gap:4px}
+  #shop .tabs button{min-height:28px;padding:2px 10px;font-size:13px}
+  #shop .items{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:2px;padding-bottom:4px;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr))}
+  #shop .it{padding:6px;gap:2px;border-radius:10px}
+  #shop .it header{gap:6px}
+  #shop .ic{width:26px;height:26px;font-size:12px}
+  #shop .it h3{font-size:14px}
+  #shop .it p,#shop .it .nx,#shop .it .ps{font-size:12px;line-height:1.2}
+  #shop .it .pips{margin:1px 0}
+  #shop .it button{min-height:32px;margin-top:4px}
   #board{overflow:hidden;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column}
   #board .bwrap{max-width:none;width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
   #board .bar{flex:none;margin-bottom:4px}
@@ -719,7 +732,9 @@ h1,h2,h3{text-wrap:balance}
   #board .its i{width:18px;height:18px;line-height:18px}
 }
 @media (max-height:380px) and (orientation:landscape){
-  #shop .slot{min-height:34px}
+  #shop .slot{min-height:24px}
+  #shop .it p.nx,#shop .it .ps{display:none}
+  #shop .it button{min-height:30px}
   #board .bar h1{font-size:18px}
   #board table{font-size:11px}
 }

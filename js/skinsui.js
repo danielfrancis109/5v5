@@ -84,7 +84,7 @@ function render(){const k=PK.key,H=HEROES[k],list=skinList(k),s=list.find(x=>x.l
   wrap().innerHTML=`<div class="skp"><div class="skbar"><h1>${esc(H.name)} skins</h1><span class="skcoins">${skinCoins()} coins</span><button class="back" id="skX">Close</button></div>
     <div class="skmain"><canvas class="skpv" id="skPv" width="280" height="250" aria-label="${esc(s.n)} preview"></canvas><div class="skinfo"><small class="sktier" style="--sc:${s.col||'#cbbda6'}">${s.tier}</small><h2>${esc(s.n)}</h2><p>${esc(s.d)}</p>${perkInfo(s)}${action(k,s)}</div></div>
     <div class="skgrid">${list.map(x=>`<button class="skc-card${x.line===s.line?' sel':''}${x.owned?'':' lockd'}" data-skl="${x.line}" style="--sc:${x.col||'#cbbda6'}" aria-pressed="${x.line===s.line}"><canvas width="120" height="160" data-skart="${x.line}" aria-hidden="true"></canvas><b>${esc(x.n)}</b>${perkLine(x)}${status(k,x)}</button>`).join('')}</div>
-    <p class="nx">Each skin also gives a small perk in matches${HERO_SKINS.PERKS.ranked?'':', except in ranked'}. Coins come from matches; there is nothing to buy with money.</p></div>`;
+    <p class="nx">${signed()?'Signed in: this page spends account coins ('+skinCoins()+'). Skins already earned in this browser are claimed once onto the account. ':''}Each skin also gives a small perk in matches${HERO_SKINS.PERKS.ranked?'':', except in ranked'}. Coins come from matches; there is nothing to buy with money.</p></div>`;
   arts.clear();}
 const arts=new Set();
 function onClick(e){const t=e.target;if(t===$('skinx')||t.id==='skX'){close();return}
@@ -107,7 +107,14 @@ function frame(now){if(!PK)return;const el=$('skinx');if(!el||el.hidden){PK=null
     const h={H:HEROES[PK.key],key:PK.key,r:17,team:0,x:140,y:150,fx:1,fy:0,mv:false,atkA:0,castA:0,finA:0,hitT:-9,col:HEROES[PK.key].c1,skin:PK.sel};
     g.save();g.translate(140,150);g.scale(2,2);g.translate(-140,-150);drawHeroSprite(g,h,T);g.restore()}
   budget=2;PK.raf=requestAnimationFrame(frame)}
-function open(key){if(!HEROES[key])return;if(window.Wallet)HERO_SKINS.checkEarned(Wallet.mastery());PK={key,sel:HERO_SKINS.equipped(key),raf:0};const el=wrap();render();el.hidden=false;cancelAnimationFrame(PK.raf);PK.raf=requestAnimationFrame(frame)}
+async function claimLocal(){if(!signed()||!ACCOUNT.api)return;if(ACCOUNT.profile.skins&&ACCOUNT.profile.skins.claimed)return;
+  let own=[],eq={},mast={},coins=0,games=0,story=[];
+  try{const v=JSON.parse(localStorage.getItem('aa_skins')||'{}');own=Array.isArray(v.own)?v.own:[];eq=v.eq&&typeof v.eq==='object'?v.eq:{}}catch(e){}
+  try{const p=JSON.parse(localStorage.getItem('aa_profile')||'{}');mast=p.mast||{};coins=p.coins|0;games=p.games|0}catch(e){}
+  try{const st=JSON.parse(localStorage.getItem('aa_story')||'{}');story=Array.isArray(st.done)?st.done:st.won&&typeof st.won==='object'?Object.keys(st.won):[]}catch(e){}
+  try{const d=await ACCOUNT.api('POST','/skins/claim',{own,eq,mast,coins,games,story});ACCOUNT.profile.skins=d.skins}catch(e){}}
+function open(key){if(!HEROES[key])return;if(window.Wallet)HERO_SKINS.checkEarned(Wallet.mastery());PK={key,sel:HERO_SKINS.equipped(key),raf:0};const el=wrap();render();el.hidden=false;cancelAnimationFrame(PK.raf);PK.raf=requestAnimationFrame(frame);
+  claimLocal().then(()=>{if(PK)render()})}
 function close(){const el=$('skinx');if(el)el.hidden=true;if(PK)cancelAnimationFrame(PK.raf);PK=null}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PK)close()});
 window.openSkins=open;
