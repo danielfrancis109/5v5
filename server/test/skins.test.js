@@ -9,10 +9,17 @@ const vm = require('vm');
 const { makeContext } = require('../sandbox');
 
 let failed = 0;
+const pending = [];
 function test(name, fn) {
   const t0 = Date.now();
-  try { fn(); console.log(`ok   ${name} (${Date.now() - t0} ms)`) }
-  catch (e) { failed++; console.log(`FAIL ${name}\n     ${e && e.stack || e}`) }
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') {
+      pending.push(r.then(() => console.log(`ok   ${name} (${Date.now() - t0} ms)`)).catch(e => { failed++; console.log(`FAIL ${name}\n     ${e && e.stack || e}`) }));
+      return;
+    }
+    console.log(`ok   ${name} (${Date.now() - t0} ms)`);
+  } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e && e.stack || e}`) }
 }
 const UI_SRC = fs.readFileSync(path.join(__dirname, '../../js/skinsui.js'), 'utf8');
 function step(c, n, dt) {
@@ -423,35 +430,42 @@ test('online: signed-in owners keep accountId in custom, quick, ranked and recon
   R2.close();
 });
 
-test('online: a one-time claim keeps locally earned skins the budget can explain', () => {
+test('online: the skins API does not grant skins or coins from client-reported play', async () => {
+  const http = require('http');
   const { Accounts } = require('../accounts');
-  const { makeSkins } = require('../skins');
-  const A = new Accounts();
-  const skins = makeSkins(A);
-  const account = fakeAccount(A, 'Claimer');
-  const got = skins.claim(account.id, { own: ['warden.frost', 'warden.veteran', 'nope.frost'], mast: { warden: { pts: 150 } }, coins: 80, games: 4, story: ['gate'], eq: { warden: 'frost' } });
-  assert.ok(got.own.includes('warden.frost'));
-  assert.ok(got.own.includes('warden.veteran'));
-  assert.ok(!got.own.includes('nope.frost'));
-  assert.strictEqual(got.eq.warden, 'frost');
-  assert.strictEqual(got.claimed, true);
-  const again = skins.claim(account.id, { own: ['warden.gilded'], coins: 99999, games: 300 });
-  assert.ok(!again.own.includes('warden.gilded'), 'a second claim does nothing');
-  const broke = fakeAccount(A, 'BrokeClaim');
-  const denied = skins.claim(broke.id, { own: ['warden.gilded', 'warden.frost'], coins: 0, games: 0, story: [] });
-  assert.ok(!denied.own.includes('warden.gilded') && !denied.own.includes('warden.frost'), 'a new account cannot claim a skin its budget cannot explain');
-});
-
-test('online: offline and story matches credit account coins', () => {
-  const { Accounts } = require('../accounts');
+  const { Ranked } = require('../ranked');
+  const { makeApi } = require('../api');
   const { makeSkins, START_COINS } = require('../skins');
   const A = new Accounts();
   const skins = makeSkins(A);
-  const account = fakeAccount(A, 'LocalPay');
-  const first = skins.creditLocal(account.id, { win: true, k: 0, a: 0, hero: 'warden', story: 'gate' });
-  assert.strictEqual(first.coins, 120);
-  assert.strictEqual(first.storyCoins, 100);
-  assert.strictEqual(first.skins.coins, START_COINS + 220);
+  assert.strictEqual(skins.claim, undefined);
+  assert.strictEqual(skins.creditLocal, undefined);
+  const api = makeApi({ accounts: A, ranked: new Ranked(A), routes: [ctx => skins.route(ctx)] });
+  const srv = http.createServer((req, res) => { if (!api(req, res)) { res.writeHead(404); res.end() } });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const call = async (method, p, body, token) => {
+    const r = await fetch(base + p, { method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}), body: body ? JSON.stringify(body) : undefined });
+    const text = await r.text();
+    return { status: r.status, body: text ? JSON.parse(text) : null };
+  };
+  try {
+    const signed = await call('POST', '/api/signup', { name: 'NoClaim', password: 'password ok' });
+    assert.strictEqual(signed.status, 201);
+    const token = signed.body.token;
+    const id = signed.body.profile.id;
+    let r = await call('POST', '/api/skins/claim', { own: ['warden.gilded', 'lancer.gilded', 'reaver.gilded'], coins: 5000, games: 300, mast: { warden: { pts: 150 }, lancer: { pts: 150 } }, story: ['gate', 'crown'] }, token);
+    assert.strictEqual(r.status, 404);
+    r = await call('POST', '/api/skins/local', { win: true, k: 40, a: 40, hero: 'warden', story: 'crown' }, token);
+    assert.strictEqual(r.status, 404);
+    r = await call('POST', '/api/skins/veteran', { hero: 'warden' }, token);
+    assert.strictEqual(r.status, 400);
+    const view = skins.view(id);
+    assert.strictEqual(view.coins, START_COINS);
+    assert.deepStrictEqual(view.own, []);
+    assert.strictEqual(skins.owns(id, 'warden', 'gilded'), false);
+    assert.strictEqual(skins.owns(id, 'warden', 'veteran'), false);
+  } finally { srv.close() }
 });
 
 test('online: buying a skin on the account spends server coins and records ownership', () => {
@@ -473,4 +487,6 @@ test('online: buying a skin on the account spends server coins and records owner
   assert.strictEqual(skins.allowed(account.id, 'lancer', 'frost'), 'classic');
 });
 
-if (failed) { console.log(`\n${failed} failed`); process.exit(1) } else console.log('\nall passed');
+Promise.all(pending).then(() => {
+  if (failed) { console.log(`\n${failed} failed`); process.exit(1) } else console.log('\nall passed');
+});

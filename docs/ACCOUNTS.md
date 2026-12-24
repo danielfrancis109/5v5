@@ -76,8 +76,8 @@ JSON in and out, under `/api/`. Signed-in calls send `Authorization: Bearer <tok
 | `POST /api/skins/buy` | `{hero, line}` (token) | 200 `{skins}`; 400 `broke`/`owned`/`bad_skin`/`earned` |
 | `POST /api/skins/equip` | `{hero, line}` (token) | 200 `{skins}`; 400 `not_owned`/`bad_skin` |
 | `POST /api/skins/veteran` | `{hero}` (token) | 200 `{skins}` when that hero has Expert mastery on the account |
-| `POST /api/skins/claim` | `{own, eq, mast, coins, games, story}` (token) | 200 `{skins}`. Once per account: copies browser skins and coins the reported games could have paid for |
-| `POST /api/skins/local` | `{win, k, a, hero, story}` (token) | 200 `{skins, coins, storyCoins}`. Credits an offline or story match to the account wallet |
+
+Account coins, mastery and Veteran come only from online matches the server runs. Offline and story matches keep using the browser wallet. Skins bought only in the browser do not carry over to online play.
 
 A profile is `{id, name, created, ranked}`. Your own view adds `seen`, and `ranked.rating`, `ranked.peak` and `ranked.recent` (your last 10 ranked matches). `ranked` is `{season, rank, wins, losses, games, past}`, where `rank` is `{tier, name, div, label, lp}` (`label` is what to show, such as `Gold II`; `lp` is the points into the division) and `past` holds your last seasons' ranks.
 
