@@ -94,7 +94,7 @@ function events(){for(const e of CB.drain(S)){
   else if(e.k==='play'){snd(e.side===0?'gold':'shot',.05)}
   else if(e.k==='wake'){banner={t:e.side===0?'Your keep wakes up':'Their keep wakes up',s:'',T:1.4}}
   else if(e.k==='ot'){banner={t:'Overtime',s:'Next crown wins · elixir x2, x3 in the last minute',T:2.2}}}}
-function over(){const P=S.p,w=S.win;
+function over(){const P=S.p,w=S.win;if(w===0&&window.Unlocks)Unlocks.mini('cards',true);   // Hero Road: card battle wins unlock heroes
   if(S.stage&&camp){const res={win:w===0,crowns:P[0].crowns,time:S.time},award=w===0?CB.campAward(camp,S.stage,res):{stars:camp.stars[S.stage]||0,gold:0,unlocks:[],chest:0};
     if(w===0)saveCamp();showReward(S.stage,res,award);return}
   const rec=store.get('cbrec',{w:0,l:0,d:0});if(w===0)rec.w++;else if(w===1)rec.l++;else rec.d++;store.set('cbrec',rec);
