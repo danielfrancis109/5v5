@@ -159,7 +159,7 @@ The service file sets these. Change them there, then run `sudo systemctl restart
 | `LOCKED_MS` | 3000 | How long the pick still runs once everyone has locked in |
 | `LOAD_MS` | 20000 | The most the loading screen waits for a slow player |
 | `READY_HOLD_MS` | 1200 | The moment between everyone being ready and the match starting |
-| `DATA_DIR` | server/data (/var/lib/ascent-arena in the service file) | Where accounts are kept |
+| `DATA_DIR` | server/data (/var/lib/ascent-arena in the service file; `/data` in a container) | Where accounts and reports are kept. Mount a writable folder here; the app folder can stay read-only |
 | `TRUST_PROXY` | off (1 in the service file) | Read the player's address from Caddy, for the sign-in limits |
 | `RANKED_PARTY_MAX` | 2 | The largest party that can look for a ranked match |
 | `PARTY_GRACE_MS` | 60000 | How long a player can be offline before they leave their party |

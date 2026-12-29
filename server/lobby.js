@@ -19,6 +19,7 @@ function makeLobby(o) {
   const { rooms, accounts, ranked, mm } = o;
   const social = o.social || null;
   const fairplay = o.fairplay || null;   // server/fairplay.js: who played each match, for honor and reports
+  const skins = o.skins || null;
   const maxRooms = o.maxRooms || 30;
   const now = o.now || Date.now;
   const locked = new Map();   // accountId -> time the ranked queue opens again for them
@@ -28,7 +29,7 @@ function makeLobby(o) {
   function newRoom(opts) {
     if (rooms.size >= maxRooms) return null;
     let code; do code = newCode(); while (rooms.has(code));
-    const room = new Room(code, Object.assign({ fairplay }, opts)); rooms.set(code, room); return room;
+    const room = new Room(code, Object.assign({ fairplay, accounts, skins }, opts)); rooms.set(code, room); return room;
   }
   // the queue entry this connection waits in, and its own place in it
   function queued(ws) {
@@ -64,6 +65,11 @@ function makeLobby(o) {
       if (m.token && !a) return send(ws, { t: 'auth', ok: false, m: 'Your sign-in has run out. Sign in again.' });
       send(ws, { t: 'auth', ok: !!a, profile: a ? accounts.ownProfile(a) : null });
       if (a && social && ws.socialId !== a.id) social.attach(ws);
+      // signing in after joining a room still attaches the account, so owned skins can be checked
+      if (a && ws.room && ws.pid) {
+        const seat = ws.room.players.get(ws.pid);
+        if (seat && !seat.accountId) { seat.accountId = a.id; seat.name = a.name; ws.room.broadcastRoom() }
+      }
       return;
     }
     if (m.t === 'fr' || m.t === 'pt' || m.t === 'say' || m.t === 'st') { if (social) social.onMessage(ws, m); return }

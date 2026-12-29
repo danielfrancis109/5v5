@@ -31,8 +31,7 @@ const PERK={
   veteran:{n:'Battle Rhythm',d:'+15% attack speed.',s:'+15% attack speed',st:{as:.15}}};
 for(const k in PERK)LINES[k].perk=PERK[k];
 // Switches: on turns every perk on or off; ranked decides whether perks count in ranked matches.
-// Online the server can't check that a player owns the skin they send (skins are saved in the browser),
-// so set ranked to false to keep ranked matches to the heroes' own numbers.
+// Online the server checks account ownership and drops a skin the player does not own (Classic, no perk).
 const PERKS={on:true,ranked:true};
 const perkOn=(line,o)=>PERKS.on&&!!PERK[line]&&!(o&&o.ranked&&!PERKS.ranked);
 const hasBoots=h=>h.items.some(i=>i.c==='Boots');

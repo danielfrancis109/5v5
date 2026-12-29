@@ -13,6 +13,15 @@ const NET = window.NET = {ws: null, code: null, pid: null, room: null, cat: null
   U: new Map(), T: {}, serverT: 0, snapAt: 0, gap: SNAP_MS, started: false, wantFull: false, retry: 0, lockSent: null, inSent: '', inAt: 0, pingMs: 0, seen: {}};
 for (const k of ['p', 'fd', 'tr', 'wl', 'ar', 'ul', 'cp', 'rn', 'sh']) NET.T[k] = new Map();
 const store = {get: (k, d) => { try { const v = localStorage.getItem('aa_' + k); return v == null ? d : v } catch (e) { return d } }, set: (k, v) => { try { localStorage.setItem('aa_' + k, v) } catch (e) {} }};
+// online, the server only keeps a skin the signed-in account owns; unsigned players send Classic
+function onlineSkin(hero) {
+  if (!(window.ACCOUNT && ACCOUNT.token && ACCOUNT.profile && ACCOUNT.profile.skins)) return 'classic';
+  const S = ACCOUNT.profile.skins, own = Array.isArray(S.own) ? S.own : [];
+  const local = typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(hero) : 'classic';
+  if (local && local !== 'classic' && own.includes(hero + '.' + local)) return local;
+  const eq = S.eq && S.eq[hero];
+  return eq && own.includes(hero + '.' + eq) ? eq : 'classic';
+}
 
 // ---------- connection ----------
 function send(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)) }
@@ -172,7 +181,7 @@ document.addEventListener('click', e => {
     NET.err = ''; connect(() => send(k !== 'join' ? {t: k, name: n} : {t: 'join', code, name: n, pid: store.get('pid_' + code, null)}));
   }
   else if (k === 'team') send(withRunes({t: 'pick', team: +v}));
-  else if (k === 'hero') send(withRunes({t: 'pick', hero: v, skin: typeof HERO_SKINS === 'object' ? HERO_SKINS.equipped(v) : 'classic', lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]}));
+  else if (k === 'hero') send(withRunes({t: 'pick', hero: v, skin: onlineSkin(v), lane: (R && R.players.find(p => p.pid === NET.pid) || {}).lane || R.lanes[0]}));
   else if (k === 'lane') send({t: 'pick', lane: v});
   else if (k === 'runes' && window.rpPick) send({t: 'pick', runes: rpPick(v)});
   else if (k === 'spell') { const cur = nextSpells(R.players.find(p => p.pid === NET.pid), b.dataset.slot === '1' ? 1 : 0, v); send({t: 'pick', spells: cur, spell: cur[0]}) }

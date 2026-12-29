@@ -67,7 +67,7 @@ class Accounts {
   on(ev, fn) { (this.listeners[ev] || (this.listeners[ev] = [])).push(fn) }
   emit(ev, a) { for (const fn of this.listeners[ev] || []) { try { fn(a) } catch (e) { console.error('accounts', ev, e) } } }
   save() { this.store.changed() }
-  flush() { this.store.flush() }
+  flush() { return this.store.flush() }
 
   get(id) { return typeof id === 'string' && Object.prototype.hasOwnProperty.call(this.d.accounts, id) ? this.d.accounts[id] : null }
   byName(name) { const id = typeof name === 'string' ? this.d.names[name.toLowerCase()] : null; return id ? this.get(id) : null }
