@@ -2,7 +2,7 @@
 // Loaded after engine.js. Wraps engine functions so new rules stay in one place.
 
 // ---------- settings (#37, #45, #50, #40) ----------
-const SET_DEF={zoom:1,joyFixed:false,autoAtk:true,fx:'high',cb:false,ui:1,sfx:.7,music:.35,free:true,diff:'normal'};
+const SET_DEF={zoom:1,joyFixed:false,autoAtk:true,fx:'high',cb:false,ui:1,sfx:.7,music:.35,free:false,diff:'normal'};
 const SET=Object.assign({},SET_DEF,(()=>{try{return JSON.parse(localStorage.getItem('aa_settings')||'{}')}catch(e){return{}}})());
 function saveSet(){try{localStorage.setItem('aa_settings',JSON.stringify(SET))}catch(e){}applySet()}
 function applySet(){const cb=SET.cb,old=TC.join();TC[0]=cb?'#2f7fff':'#3d8bff';TC[1]=cb?'#ff9f1c':'#ff4d5e';const ch=old!==TC.join();document.documentElement.style.setProperty('--red',TC[1]);

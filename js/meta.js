@@ -2,7 +2,7 @@
 // Loaded last.
 {
 const $=id=>document.getElementById(id),esc=uiEsc;
-const P=Object.assign({xp:0,coins:200,games:0,wins:0,hist:[],mast:{},owned:['warden','lancer','reaver','mystic','ranger','lumen'],tut:false},(()=>{try{return JSON.parse(localStorage.getItem('aa_profile')||'{}')}catch(e){return{}}})());
+const P=Object.assign({xp:0,coins:200,games:0,wins:0,hist:[],mast:{},owned:['warden','bastion','lancer','vael','reaver','mystic','pyra','ranger','rook','lumen'],tut:false},(()=>{try{return JSON.parse(localStorage.getItem('aa_profile')||'{}')}catch(e){return{}}})());
 const saveP=()=>{try{localStorage.setItem('aa_profile',JSON.stringify(P))}catch(e){}};
 window.toast=t=>{const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.append(el);setTimeout(()=>el.classList.add('out'),2600);setTimeout(()=>el.remove(),3100)};
 
@@ -25,9 +25,17 @@ function goalEvent(ev){if(window.__server)return null;const r=Ascent.record(P.go
   const say=[];if(r.asc.up)say.push(`Ascent level ${r.asc.up.i+1} done: ${r.asc.up.n}! +${r.asc.up.coins} coins`);
   for(const m of r.daily.done)say.push(`Daily mission done: ${m.goal}. +${m.coins} coins`);if(r.daily.bonus)say.push(`All three daily missions done! +${Ascent.BONUS} coins`);
   for(const x of r.ach.got)say.push(`Achievement: ${x.n}! +${x.coins} coins`);
-  say.forEach((t,i)=>setTimeout(()=>toast(t),300+i*900));if(say.length&&window.Snd)Snd.play('lvl');renderTop();return r}
+  // the reward cards (js/unlocks.js) when they are loaded, plain notices otherwise
+  if(window.rewardPop){if(r.asc.up)rewardPop({kind:'ascent',title:'Ascent level '+(r.asc.up.i+1),sub:r.asc.up.n,coins:r.asc.up.coins});
+    for(const m of r.daily.done)rewardPop({kind:'daily',title:'Daily mission done',sub:m.goal,coins:m.coins});if(r.daily.bonus)rewardPop({kind:'daily',title:'All three daily missions!',sub:'Daily bonus',coins:Ascent.BONUS});
+    for(const x of r.ach.got)rewardPop({kind:'ach',title:'Achievement: '+x.n,sub:x.goal,coins:x.coins,ach:x})}
+  else say.forEach((t,i)=>setTimeout(()=>toast(t),300+i*900));
+  if(say.length&&window.Snd)Snd.play('lvl');renderTop();return r}
 window.goalEvent=goalEvent;window.goalState=()=>JSON.parse(JSON.stringify({goals:P.goals||{},coins:P.coins}));
 // coins and mastery for other features (skins.js); spend() refuses when the player is short
+// the profile for the hero unlocks (js/unlocks.js): account level, owned heroes, and a way to add one
+window.Profile={level:()=>lvOf(P.xp).l,owned:()=>P.owned.slice(),games:()=>P.games,
+  own(k){if(!HEROES[k]||P.owned.includes(k))return false;P.owned.push(k);saveP();return true}};
 window.Wallet={coins:()=>P.coins,spend(n){n=Math.max(0,Math.round(n)||0);if(P.coins<n)return false;P.coins-=n;saveP();renderTop();return true},earn(n){n=Math.max(0,Math.round(n)||0);P.coins+=n;saveP();renderTop();return P.coins},mastery:()=>P.mast};
 const _rl=renderLobby;window.renderLobby=()=>{_rl();renderTop()};renderTop();SCREENS.push('profile');if(!P.tut)setTimeout(()=>toast('New here? Try the Tutorial from the main menu'),1200);
 function openProfile(){renderProfile();uiShow('profile')}
@@ -45,14 +53,15 @@ const mini=k=>`<span class="mp" style="--c:${HEROES[k].c1}">${portrait(HEROES[k]
 const MT=[[0,'Novice'],[50,'Adept'],[150,'Expert'],[300,'Master'],[500,'Grandmaster']];
 const mastName=p=>MT.filter(m=>p>=m[0]).pop()[1];
 const mastLv=p=>MT.filter(m=>p>=m[0]).length;
-window.heroBadge=h=>{const m=P.mast[h.key];const lock=!isUnlocked(h.key);return(m&&m.pts>=50?`<span class="mb" title="${mastName(m.pts)}">${'★'.repeat(mastLv(m.pts)-1)}</span>`:'')+(lock?`<span class="lk">${price(h.key)} coins</span>`:'')};
+window.heroBadge=h=>{const m=P.mast[h.key];const lock=!isUnlocked(h.key);return(m&&m.pts>=50?`<span class="mb" title="${mastName(m.pts)}">${'★'.repeat(mastLv(m.pts)-1)}</span>`:'')+(lock?`<span class="lk">${window.Unlocks?uiEsc(Unlocks.short(h.key)):price(h.key)+' coins'}</span>`:'')};
 window.isUnlocked=k=>SET.free||P.owned.includes(k);
-const price=k=>({Tank:400,Fighter:450,Assassin:550,Mage:500,Marksman:500,Support:400})[HEROES[k].role];
+// heroes are earned on the Hero Road (js/unlocks.js); coins only unlock one early
+const price=k=>window.Unlocks?Unlocks.PRICE:({Tank:400,Fighter:450,Assassin:550,Mage:500,Marksman:500,Support:400})[HEROES[k].role];
 window.previewHTML=h=>{const m=P.mast[h.key]||{pts:0,games:0,wins:0},nxt=MT.find(x=>x[0]>m.pts);
   return`<canvas class="pv" id="pv" width="300" height="220" aria-label="${h.name} animation preview"></canvas><div class="mast"><b>${mastName(m.pts)}</b> mastery · ${m.pts} pts${nxt?` <small>(${nxt[0]-m.pts} to ${nxt[1]})</small>`:''}<br><small>${m.games} games · ${m.wins} wins</small></div>
-    ${isUnlocked(h.key)?'':`<button class="cta" data-unlock="${h.key}">Unlock for ${price(h.key)} coins</button><small class="nx">You have ${P.coins} coins. Or turn on Free play in Settings.</small>`}`};
+    ${isUnlocked(h.key)?'':window.Unlocks?Unlocks.detailHTML(h.key,P.coins):`<button class="cta" data-unlock="${h.key}">Unlock for ${price(h.key)} coins</button><small class="nx">You have ${P.coins} coins. Or turn on Free play in Settings.</small>`}`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-unlock]');if(!b)return;const k=b.dataset.unlock;if(P.coins<price(k)){toast('Not enough coins: win matches to earn more');return}
-  P.coins-=price(k);P.owned.push(k);saveP();toast(HEROES[k].name+' unlocked!');Snd.play('kill');openDetail(k);renderGallery();renderTop()});
+  P.coins-=price(k);P.owned.push(k);saveP();if(window.heroUnlockedPop)heroUnlockedPop(k,'Unlocked with coins');else toast(HEROES[k].name+' unlocked!');Snd.play('kill');openDetail(k);renderGallery();renderTop()});
 
 // ---------- animated hero preview (#44) ----------
 let pvRaf=0;
