@@ -149,16 +149,44 @@ test('duel and small custom stay quiet; brawl scales the guardians', () => {
 test('egg hunt is a shard race and guardian raid is on a clock', () => {
   const c = makeContext({ plain: true });
   vm.runInContext(`beginFeatMini('egghunt','warden');G.running=true;SET.autoAtk=false;`, c);
-  const hunt = vm.runInContext(`({on:G.eggOn,g:G.units.filter(u=>u.guardian).length,heroes:heroes().length,foes:heroes().filter(h=>h.team===1).length,me:G.me.team})`, c);
+  const hunt = vm.runInContext(`({on:G.eggOn,g:G.units.filter(u=>u.guardian).length,heroes:heroes().length,allies:heroes().filter(h=>h.team===0).length,foes:heroes().filter(h=>h.team===1).length,me:G.me.team,round:G.eggRound,wins:G.eggWins.slice()})`, c);
   assert.strictEqual(hunt.on, 1);
   assert.strictEqual(hunt.g, 0);
   assert.strictEqual(hunt.me, 0);
-  assert.strictEqual(hunt.foes, 3);
-  vm.runInContext(`G.shards=[];G.eggT=999;for(const h of heroes())if(h!==G.me)h.dead=true;`, c);
-  for (let i = 0; i < 4; i++) { vm.runInContext(`G.me.shard=${i};G.me.x=ALTAR[0][0];G.me.y=ALTAR[0][1];`, c); step(c, 1, 0.05) }
+  assert.strictEqual(hunt.allies, 4, 'you and three AI allies');
+  assert.strictEqual(hunt.foes, 4);
+  assert.strictEqual(hunt.round, 1);
+  same(hunt.wins, [0, 0]);
+  // round 1: our hatch makes it 1-0 and starts round 2, with everyone home and no companions
+  const hatchMine = () => {
+    vm.runInContext(`G.shards=[];G.eggT=999;for(const h of heroes())if(h!==G.me){h.dead=true;h.respawn=999}`, c);
+    for (let i = 0; i < 4; i++) { vm.runInContext(`G.me.dead=false;G.me.shard=${i};G.me.x=ALTAR[0][0];G.me.y=ALTAR[0][1];`, c); step(c, 1, 0.05) }
+  };
+  hatchMine();
   assert.ok(vm.runInContext('G.units.some(u=>u.companion&&u.owner===G.me&&!u.dead)', c));
-  step(c, 40, 0.05);
-  assert.strictEqual(vm.runInContext('G.running', c), false);
+  step(c, 50, 0.05);
+  const r2 = vm.runInContext(`({run:G.running,round:G.eggRound,wins:G.eggWins.slice(),pets:G.units.filter(u=>u.companion).length,dead:heroes().filter(h=>h.dead).length,shards:G.shards.length,t:G.eggT,home:Math.hypot(G.me.x-FOUNT[0][0],G.me.y-FOUNT[0][1])})`, c);
+  assert.strictEqual(r2.run, true, 'one hatch does not end a best of three');
+  assert.strictEqual(r2.round, 2);
+  same(r2.wins, [1, 0]);
+  assert.strictEqual(r2.pets, 0);
+  assert.strictEqual(r2.dead, 0);
+  assert.strictEqual(r2.shards, 0);
+  assert.ok(r2.t > 0 && r2.t <= 4, 'short gap before the round ' + r2.t);
+  assert.ok(r2.home < 200, 'back at the fountain ' + r2.home);
+  // a split in Egg Hunt waits 24 seconds, double the old 12
+  vm.runInContext(`G.eggT=999;G.shards=[];G.eggBits=[3,12];for(const h of heroes())h.shard=null;`, c);
+  step(c, 1, 0.05);
+  const split = vm.runInContext('G.eggStall', c);
+  assert.ok(split > 23 && split <= 24, 'split wait ' + split);
+  vm.runInContext('G.eggStall=0;G.eggBits=[0,0];', c);
+  // round 2: our second hatch wins it 2-0
+  hatchMine();
+  step(c, 50, 0.05);
+  const end = vm.runInContext(`({run:G.running,wins:G.eggWins.slice(),closed:G.eggClosed})`, c);
+  assert.strictEqual(end.run, false);
+  same(end.wins, [2, 0]);
+  assert.strictEqual(end.closed, 1);
   vm.runInContext(`beginFeatMini('raid','lumen');G.running=true;`, c);
   const raid = vm.runInContext(`({g:G.units.filter(u=>u.guardian&&!u.dead).length,t:G.raidT,phase:G.raidPhase,allies:heroes().filter(h=>h.team===0).length,boss:G.units.filter(u=>u.M&&u.M.boss).length})`, c);
   assert.strictEqual(raid.g, 5);
@@ -170,6 +198,41 @@ test('egg hunt is a shard race and guardian raid is on a clock', () => {
   const go = vm.runInContext(`({col:G.units.some(u=>u.colossus&&!u.dead&&u.team===0),phase:G.raidPhase})`, c);
   assert.strictEqual(go.col, true);
   assert.strictEqual(go.phase, 'march');
+});
+
+test('egg hunt split: take a rival shard, and when time runs out the bigger altar takes the round', () => {
+  const c = makeContext({ plain: true });
+  vm.runInContext(`beginFeatMini('egghunt','warden');G.running=true;SET.autoAtk=false;for(const h of heroes())h.ai=false;`, c);
+  vm.runInContext(`G.eggT=999;G.shards=[];G.eggBits=[3,12];for(const h of heroes())h.shard=null;`, c);
+  step(c, 1, 0.05);
+  assert.ok(vm.runInContext('G.eggStall', c) > 23);
+  // walk onto the rival altar: one of their shards comes with you and the split clock stops
+  vm.runInContext(`G.me.x=ALTAR[1][0];G.me.y=ALTAR[1][1];`, c);
+  step(c, 1, 0.05);
+  const st = vm.runInContext(`({stall:G.eggStall,mine:G.me.shard,bits:G.eggBits.slice()})`, c);
+  assert.strictEqual(st.stall, 0);
+  assert.strictEqual(st.mine, 2);
+  same(st.bits, [3, 8]);
+  // a 3-1 split that runs out of time goes to the altar with three
+  vm.runInContext(`G.me.shard=null;G.me.x=FOUNT[0][0];G.me.y=FOUNT[0][1];G.eggBits=[7,8];`, c);
+  step(c, 1, 0.05);
+  vm.runInContext('G.eggStall=0.02', c);
+  step(c, 1, 0.05);
+  const won = vm.runInContext(`({wins:G.eggWins.slice(),hold:G.eggHold>0,bits:G.eggBits.slice()})`, c);
+  same(won.wins, [1, 0]);
+  assert.strictEqual(won.hold, true);
+  same(won.bits, [0, 0]);
+  step(c, 50, 0.05);
+  assert.strictEqual(vm.runInContext('G.eggRound', c), 2);
+  // a 2-2 tie still breaks loose
+  vm.runInContext(`G.eggT=999;G.shards=[];G.eggBits=[3,12];`, c);
+  step(c, 1, 0.05);
+  vm.runInContext('G.eggStall=0.02', c);
+  step(c, 1, 0.05);
+  const tie = vm.runInContext(`({wins:G.eggWins.slice(),n:G.shards.length,bits:G.eggBits.slice()})`, c);
+  same(tie.wins, [1, 0]);
+  assert.strictEqual(tie.n, 4);
+  same(tie.bits, [0, 0]);
 });
 
 test('online snapshot carries shards, seals and the colossus', () => {
